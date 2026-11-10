@@ -13,6 +13,7 @@ import NextImage from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import { CopyCommand } from '@/components/ui/copy-command';
 import themeStyles from '@/components/ui/theme.module.css';
+import { withBasePath } from '@/lib/shared';
 
 const docs = 'https://ton-blockchain.github.io/acton/docs';
 const installCommand =
@@ -189,14 +190,14 @@ function ActonLogo() {
   return (
     <>
       <NextImage
-        src="/logo/acton-light.svg"
+        src={withBasePath('/logo/acton-light.svg')}
         alt=""
         width={28}
         height={28}
         className={`size-7 rounded-md ${themeStyles.dark}`}
       />
       <NextImage
-        src="/logo/acton-dark.svg"
+        src={withBasePath('/logo/acton-dark.svg')}
         alt=""
         width={28}
         height={28}

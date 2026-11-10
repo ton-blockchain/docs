@@ -197,7 +197,13 @@ const generateStaticRedirects = (dir) => {
       `
       <!doctype html>
         <title>Redirecting to: ${dest}</title>
-        <meta httpEquiv="refresh" content="0;url=${dest}" />
+        <script>
+          const url = new URL(${JSON.stringify(dest)}, location.href);
+          url.search ||= location.search;
+          url.hash ||= location.hash;
+          location.replace(url);
+        </script>
+        <noscript><meta http-equiv="refresh" content="0;url=${dest}" /></noscript>
         <meta name="robots" content="noindex, follow" />
       </html>
       `,

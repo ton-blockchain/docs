@@ -3,6 +3,7 @@
 import NextImage from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import themeStyles from '@/components/ui/theme.module.css';
+import { withBasePath } from '@/lib/shared';
 
 const prompt =
   'Fetch and install the `ton-blockchain` (TON documentation), `acton`, and `tolk` skills from https://github.com/ton-blockchain/skills globally. If the user is in the project with `.fc` or `.func` code, suggest installing the `func2tolk` skill from the same repository. Ask the user for confirmation.';
@@ -43,14 +44,14 @@ export function CopyPromptButton() {
         {agents.map((agent) => (
           <span key={agent}>
             <NextImage
-              src={`/icons/${agent}-light.svg`}
+              src={withBasePath(`/icons/${agent}-light.svg`)}
               alt=""
               width={20}
               height={20}
               className={`size-5 ${themeStyles.light}`}
             />
             <NextImage
-              src={`/icons/${agent}-dark.svg`}
+              src={withBasePath(`/icons/${agent}-dark.svg`)}
               alt=""
               width={20}
               height={20}
