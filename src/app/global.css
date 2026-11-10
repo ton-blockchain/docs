@@ -122,7 +122,8 @@ p > span.style-tab-normal {
     z-index: 10;
     /* re-enable tab bar when width is sufficient */
     display: flex;
-    gap: calc(var(--spacing) * 4);
+    gap: calc(var(--spacing) * 2);
+    justify-content: space-between;
   }
 
   /* place ToC popover below the tab bar */
@@ -139,9 +140,13 @@ p > span.style-tab-normal {
   }
 }
 
-@media (min-width: 1000px) {
+@media (max-width: 900px) {
   #nd-docs-layout > .items-end {
-    gap: calc(var(--spacing) * 8);
+    padding-inline: calc(var(--spacing) * 2);
+  }
+
+  #nd-home-layout #nd-nav nav > ul a {
+    padding-inline: var(--spacing);
   }
 }
 
@@ -162,7 +167,6 @@ p > span.style-tab-normal {
     margin-inline: auto;
     /* margin-inline: calc(var(--spacing) * 8); */
     align-items: stretch;
-    justify-content: space-between;
     /* justify-content: space-around; */
     /* position: sticky; */
     /* top: var(--fd-docs-row-1); */
@@ -183,19 +187,20 @@ p > span.style-tab-normal {
 
   /* tab bar matching the full (no ToC) page contents width */
   #nd-docs-layout:has(article#nd-page[data-full='true']) > .items-end {
+    container: tabs / inline-size;
     max-width: calc(1168px - var(--fd-page-inline-padding) * 2);
     /* max-width: 1168px; */
-    justify-content: space-between;
   }
 
-  /* switch to wider title spans by when there is no ToC */
-  #nd-docs-layout:has(article#nd-page[data-full='true']) > .items-end > a > span.style-tab-normal {
-    display: none;
-  }
+  /* switch to wider title spans when there is enough room */
+  @container tabs (min-width: 64rem) {
+    #nd-docs-layout > .items-end > a > span.style-tab-normal {
+      display: none;
+    }
 
-  /* switch to wider title spans by when there is no ToC */
-  #nd-docs-layout:has(article#nd-page[data-full='true']) > .items-end > a > span.style-tab-wide {
-    display: inline-block;
+    #nd-docs-layout > .items-end > a > span.style-tab-wide {
+      display: inline-block;
+    }
   }
 
   /* offset ToC by the height of the tab tar */
@@ -260,6 +265,10 @@ p > span.style-tab-normal {
     gap: 0;
     padding-inline: 0;
   }
+}
+
+#nd-home-layout #nd-nav button[data-theme-toggle] {
+  flex-shrink: 0;
 }
 
 /* Remove background blur of the home page menu */

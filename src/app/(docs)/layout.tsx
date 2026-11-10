@@ -21,6 +21,7 @@ const tabUrls: Record<string, Set<string>> = {
   Nodes: new Set(pagePaths.filter((it) => it.startsWith('/nodes/'))),
   Applications: new Set(pagePaths.filter((it) => it.startsWith('/applications/'))),
   APIs: new Set(pagePaths.filter((it) => it.startsWith('/api/'))),
+  Web3: new Set(pagePaths.filter((it) => it.startsWith('/web3/'))),
   Contracts: new Set(pagePaths.filter((it) => it.startsWith('/contracts/'))),
   Tolk: new Set(pagePaths.filter((it) => it.startsWith('/tolk/'))),
   TVM: new Set(pagePaths.filter((it) => it.startsWith('/tvm/'))),
@@ -46,7 +47,12 @@ export default function Layout({ children }: { children: ReactNode }) {
           urls: tabUrls.Nodes,
         },
         {
-          title: 'Applications',
+          title: (
+            <>
+              <span className="style-tab-normal">Apps</span>
+              <span className="style-tab-wide">Applications</span>
+            </>
+          ),
           url: '/applications/overview',
           urls: tabUrls.Applications,
         },
@@ -54,6 +60,16 @@ export default function Layout({ children }: { children: ReactNode }) {
           title: 'APIs',
           url: '/api/overview',
           urls: tabUrls.APIs,
+        },
+        {
+          title: (
+            <>
+              <span className="style-tab-normal">Web3</span>
+              <span className="style-tab-wide">Web3 services</span>
+            </>
+          ),
+          url: '/web3/overview',
+          urls: tabUrls.Web3,
         },
         {
           title: (
