@@ -17,8 +17,7 @@ import themeStyles from '@/components/ui/theme.module.css';
 const docs = 'https://ton-blockchain.github.io/acton/docs';
 const installCommand =
   'curl -LsSf https://github.com/ton-blockchain/acton/releases/latest/download/acton-installer.sh | sh';
-
-const media = 'https://strapi-images-data.s3.eu-central-1.amazonaws.com/tolk';
+const media = 'https://cdn.actonscan.com/tolk';
 
 const features = [
   {
