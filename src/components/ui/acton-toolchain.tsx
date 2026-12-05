@@ -73,29 +73,69 @@ function FeatureVideo({
   const [started, setStarted] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
-  const [posterLoaded, setPosterLoaded] = useState(false);
+  const [posterState, setPosterState] = useState<'loading' | 'loaded' | 'failed'>('loading');
 
   useEffect(() => {
     if (video.current?.error) setVideoFailed(true);
     else if (video.current && video.current.readyState >= 3) setVideoReady(true);
-    if (posterImage.current?.complete && posterImage.current.naturalWidth > 0) {
-      setPosterLoaded(true);
+    if (posterImage.current?.complete) {
+      setPosterState(posterImage.current.naturalWidth > 0 ? 'loaded' : 'failed');
     }
   }, []);
+
+  useEffect(() => {
+    const player = video.current;
+    if (!started || !player) return;
+
+    const onSpace = (event: KeyboardEvent) => {
+      if (
+        event.key !== ' ' ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        (event.composedPath()[0] !== player &&
+          !(document.fullscreenElement === player && event.target === document.body))
+      )
+        return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.type === 'keyup' || event.repeat) return;
+      if (player.paused) {
+        void player.play().catch(() => {});
+      } else {
+        player.pause();
+      }
+    };
+
+    document.addEventListener('keydown', onSpace, true);
+    document.addEventListener('keyup', onSpace, true);
+    return () => {
+      document.removeEventListener('keydown', onSpace, true);
+      document.removeEventListener('keyup', onSpace, true);
+    };
+  }, [started]);
 
   function play() {
     const player = video.current;
     if (!player) return;
     setStarted(true);
     void player.play().catch(() => setStarted(false));
+    player.focus({ preventScroll: true });
 
     const nativePlayer = player as HTMLVideoElement & { webkitEnterFullscreen?: () => void };
     if (nativePlayer.webkitEnterFullscreen) {
       nativePlayer.webkitEnterFullscreen();
     } else {
-      void player.requestFullscreen?.();
+      void player.requestFullscreen?.().then(
+        () => player.focus({ preventScroll: true }),
+        () => {},
+      );
     }
   }
+
+  const previewReady = videoReady && posterState !== 'loading';
 
   return (
     <div className="relative aspect-video min-w-0 overflow-hidden rounded-lg border border-fd-border bg-fd-card sm:col-span-2">
@@ -106,7 +146,7 @@ function FeatureVideo({
         <video
           ref={video}
           aria-label={`${title} video`}
-          className={`absolute inset-0 size-full object-cover ${started ? '' : 'invisible'}`}
+          className={`absolute inset-0 size-full object-cover ${previewReady ? '' : 'invisible'}`}
           controls={started}
           controlsList="nodownload noplaybackrate"
           onCanPlay={() => setVideoReady(true)}
@@ -114,6 +154,7 @@ function FeatureVideo({
           playsInline
           preload="auto"
           src={src}
+          tabIndex={-1}
         >
           Your browser does not support video playback.
         </video>
@@ -123,17 +164,17 @@ function FeatureVideo({
           ref={posterImage}
           src={poster}
           alt=""
-          className={`absolute inset-0 size-full object-cover ${posterLoaded ? '' : 'invisible'}`}
-          onLoad={() => setPosterLoaded(true)}
-          onError={() => setPosterLoaded(false)}
+          className={`absolute inset-0 size-full object-cover ${previewReady && posterState === 'loaded' ? '' : 'invisible'}`}
+          onLoad={() => setPosterState('loaded')}
+          onError={() => setPosterState('failed')}
         />
       )}
-      {!videoFailed && videoReady && !started && (
+      {!videoFailed && previewReady && !started && (
         <button
           type="button"
           aria-label={`Play ${title} video in fullscreen`}
           onClick={play}
-          className={`absolute inset-0 flex cursor-pointer focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-fd-primary ${posterLoaded ? 'items-center justify-center' : 'items-end justify-end p-3'}`}
+          className="absolute inset-0 flex cursor-pointer items-center justify-center focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-fd-primary"
         >
           <span className="flex size-12 items-center justify-center rounded-full bg-fd-primary text-fd-primary-foreground">
             <Play className="size-5 fill-current" aria-hidden="true" />
