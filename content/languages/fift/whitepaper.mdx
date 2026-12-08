@@ -135,21 +135,21 @@ This chapter provides an introduction into the basic features of the Fift progra
 
 Currently, the values of the following data types can be kept in a Fift stack:
 
-| Type         | Description                                                                                                                                                                         | Denoted by |
-| :----------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------: |
-| _`Integer`_  | A signed 257-bit integer. Usually denoted by `x`, `y`, or `z` in the stack notation (when the stack effect of a Fift word is described).                                            |     `x     | y | z` |
-| _`Cell`_     | A TVM cell, consisting of up to `1023` data bits and up to `4` references to other cells. Usually denoted by `c` or its variants, such as `c0` or `c2`.                             |     `c     | c2` |
-| _`Slice`_    | A partial view of a TVM cell, used for parsing data from Cells.                                                                                                                     |     `s`    |
-| _`Builder`_  | A partially built _Cell_, containing up to `1023` data bits and up to four references; can be used to create new Cells.                                                             |     `b`    |
-| _`Null`_     | A type with exactly one `"null"` value. Used to initialize new _Box_'es. Usually denoted by `⊥`.                                                                                    |     `⊥`    |
-| _`Tuple`_    | An ordered collection of values of any of these types (not necessarily the same); can be used to represent values of arbitrary algebraic data types and Lisp-style lists.           |            |
-| _`String`_   | A (usually printable) UTF-8 string.                                                                                                                                                 |     `S`    |
-| _`Bytes`_    | An arbitrary sequence of 8-bit bytes, typically used to represent binary data.                                                                                                      |     `B`    |
-| _`WordList`_ | A (partially created) list of word references, used for creating new Fift word definitions.                                                                                         |     `l`    |
-| _`WordDef`_  | An execution token, usually representing the definition of an existing Fift word.                                                                                                   |     `e`    |
-| _`Box`_      | A location in memory that can be used to store one stack value.                                                                                                                     |     `p`    |
-| _`Atom`_     | A simple entity uniquely identified by its name, a string. Can be used to represent identifiers, labels, operation names, tags, and stack markers.                                  |     `a`    |
-| _`Object`_   | An arbitrary C++ object of any class derived from base class `td::CntObject;` may be used by Fift extensions to manipulate other data types and interface with other C++ libraries. |            |
+| Type         | Description                                                                                                                                                                         |          Denoted by         |
+| :----------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------: |
+| _`Integer`_  | A signed 257-bit integer. Usually denoted by `x`, `y`, or `z` in the stack notation (when the stack effect of a Fift word is described).                                            |        `x \| y \| z`        |
+| _`Cell`_     | A TVM cell, consisting of up to `1023` data bits and up to `4` references to other cells. Usually denoted by `c` or its variants, such as `c0` or `c2`.                             | `c \| c1 \| c2 \| c3 \| c4` |
+| _`Slice`_    | A partial view of a TVM cell, used for parsing data from Cells.                                                                                                                     |             `s`             |
+| _`Builder`_  | A partially built _Cell_, containing up to `1023` data bits and up to four references; can be used to create new Cells.                                                             |             `b`             |
+| _`Null`_     | A type with exactly one `"null"` value. Used to initialize new _Box_'es. Usually denoted by `⊥`.                                                                                    |             `⊥`             |
+| _`Tuple`_    | An ordered collection of values of any of these types (not necessarily the same); can be used to represent values of arbitrary algebraic data types and Lisp-style lists.           |                             |
+| _`String`_   | A (usually printable) UTF-8 string.                                                                                                                                                 |             `S`             |
+| _`Bytes`_    | An arbitrary sequence of 8-bit bytes, typically used to represent binary data.                                                                                                      |             `B`             |
+| _`WordList`_ | A (partially created) list of word references, used for creating new Fift word definitions.                                                                                         |             `l`             |
+| _`WordDef`_  | An execution token, usually representing the definition of an existing Fift word.                                                                                                   |             `e`             |
+| _`Box`_      | A location in memory that can be used to store one stack value.                                                                                                                     |             `p`             |
+| _`Atom`_     | A simple entity uniquely identified by its name, a string. Can be used to represent identifiers, labels, operation names, tags, and stack markers.                                  |             `a`             |
+| _`Object`_   | An arbitrary C++ object of any class derived from base class `td::CntObject;` may be used by Fift extensions to manipulate other data types and interface with other C++ libraries. |                             |
 
 The first six types listed above are shared with TVM; the remainder are Fift-specific. Notice that not all TVM stack types are present in Fift. For instance, the TVM _Continuation_ type is not explicitly recognized by Fift; if a value of this type ends up in a Fift stack, it is manipulated as a generic _Object_.
 
@@ -655,7 +655,7 @@ Once a _Tuple_ has been constructed, we can extract any of its components, or co
 | **`unpair`**   | _`(t – x y)`_         | unpacks a pair `t = (x, y)`. Equivalent to `2 untuple`.                                                                          |
 | **`untriple`** | _`(t – x y z)`_       | unpacks a triple `t = (x, y, z)`. Equivalent to `3 untuple`.                                                                     |
 | **`explode`**  | _`(t – x1 ... xn n)`_ | unpacks a _Tuple_ `t = (x1, ... , xn)` of unknown length `n`, and returns that length.                                           |
-| **`count`**    | _`(t – n)`_           | returns the length `n =                                                                                                          | t | `of _Tuple_`t\`. |
+| **`count`**    | _`(t – n)`_           | returns the length `n = \|t\|` of _Tuple_ `t`.                                                                                   |
 | **`tuple?`**   | _`(t – ?)`_           | checks whether `t` is a _Tuple_, and returns `−1` or `0` accordingly.                                                            |
 | **`[]`**       | _`(t i – x)`_         | returns the `(i + 1)-st` component `ti+1` of _Tuple_ `t`, where `0 ≤ i < \|t\|`.                                                 |
 | **`first`**    | _`(t – x)`_           | returns the first component of `a` _Tuple_. Equivalent to `0 []`.                                                                |
@@ -1412,7 +1412,7 @@ The following words can be used to manipulate values of the type _Slice_, which 
 | **`ref@+`**               | _`(s – s' c)`_            | similar to `ref@`, but returns the remainder of `s` as well.                                                                                                                                                                                                                       |
 | **`ref@?`**               | _`(s – c −1 or 0)`_       | similar to `ref@`, but uses a flag to indicate failure instead of throwing an exception.                                                                                                                                                                                           |
 | **`ref@?+`**              | _`(s – s' c −1 or s')`_   | similar to `ref@+`, but uses a flag to indicate failure instead of throwing an exception.                                                                                                                                                                                          |
-| **`empty?`**              | _`(s – ?)`_               | checks whether a _Slice_ is empty (i.e., has no data bits and no references left)\`\_                                                                                                                                                                                              | and returns −1 or 0 accordingly. |
+| **`empty?`**              | _`(s – ?)`_               | checks whether a _Slice_ is empty (i.e., has no data bits and no references left), and returns `-1`  or `0` accordingly.                                                                                                                                                           |
 | **`remaining`**           | _`(s – x y)`_             | returns both the number of data bits `x` and the number of cell references `y` remaining in _Slice_ `s`.                                                                                                                                                                           |
 | **`sbits`**               | _`(s – x)`_               | returns the number of data bits `x` remaining in _Slice_ `s`.                                                                                                                                                                                                                      |
 | **`srefs`**               | _`(s – x)`_               | returns the number of cell references `x` remaining in _Slice_ `s`.                                                                                                                                                                                                                |
@@ -2125,8 +2125,8 @@ execute implicit RET
 
 ## References
 
-- L. Brodie, Starting Forth: Introduction to the FORTH Language and Operating System for Beginners and Professionals, 2nd edition, Prentice Hall, 1987. Available at https://www.forth.com/starting-forth/.
-- L. Brodie, Thinking Forth: A language and philosophy for solving problems, Prentice Hall, 1984. Available at http://thinking-forth.sourceforge.net/.
+- L. Brodie, Starting Forth: Introduction to the FORTH Language and Operating System for Beginners and Professionals, 2nd edition, Prentice Hall, 1987. Available at [forth.com](https://www.forth.com/starting-forth/).
+- L. Brodie, Thinking Forth: A language and philosophy for solving problems, Prentice Hall, 1984. Available at [thinking-forth.sourceforge.net](http://thinking-forth.sourceforge.net/).
 - N. Durov, Telegram Open Network, 2017.
 - N. Durov, Telegram Open Network Virtual Machine, 2018.
 - N. Durov, Telegram Open Network Blockchain, 2018.
