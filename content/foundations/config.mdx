@@ -238,11 +238,13 @@ This parameter controls the Gram rewards for producing blocks. The `masterchain_
 
 ## Param 15: elections timing \[#15]
 
-This parameter contains the duration of different stages of elections and validators' work in the TON Blockchain.
+This parameter contains the duration of different stages of elections and validators' work. For each validation period, there is an `election_id` equal to the UNIX-format time at the start of the validation.
 
-For each validation period, there is an `election_id` equal to the UNIX-format time at the start of the validation.
+Validation periods are typically divided into **even** and **odd** rounds that alternate. Voting for the next round occurs during the previous one, so a validator must allocate their funds into two separate pools to participate in both rounds.
 
-You can get the current `election_id` (if elections are ongoing) or the past one by invoking the elector smart contract's respective get-methods `active_election_id` and `past_election_ids`.
+Get the current `election_id` (if elections are ongoing) or the past one by invoking the elector smart contract's respective get-methods `active_election_id` and `past_election_ids`.
+
+[Parameter #15 on mainnet](https://actonscan.com/config?network=mainnet#config-parameter-15)
 
 ### Election and validation timing parameters
 
@@ -258,11 +260,7 @@ You can get the current `election_id` (if elections are ongoing) or the past one
   Each value in the arguments is determined by the `uint32` data type.
 </Callout>
 
-### Examples
-
-In the TON Blockchain, validation periods are typically divided into **even** and **odd** rounds that alternate. Voting for the next round occurs during the previous one, so a validator must allocate their funds into two separate pools to participate in both rounds.
-
-#### Mainnet
+### Mainnet
 
 Current values:
 
@@ -296,7 +294,7 @@ hold_end = hold_start + constants['stake_held_for'] = 1600098304 + 32768 = 16001
 
 Therefore, at this time, the length of one round of one parity is `1600131072 - 1600000000 = 131072 seconds = 36.40888... hours`
 
-#### Testnet
+### Testnet
 
 Current values:
 
@@ -317,8 +315,6 @@ Scheme:
   alt="Election timing scheme (Testnet)"
 />
 
-#### How to calculate periods?
-
 Let `election_id = validation_start = 160002400`. Then:
 
 ```python
@@ -330,11 +326,9 @@ hold_end = hold_start + constants['stake_held_for'] = 160009600 + 900 = 16001050
 
 Therefore, at this time, the length of one round of one parity is `160010500 - 160000000 = 10500 seconds = 175 minutes = 2.91666... hours`
 
-[Parameter #15 on mainnet](https://actonscan.com/config?network=mainnet#config-parameter-15)
-
 ## Param 16: validators limits \[#16]
 
-This parameter represents the limits on the number of validators in the TON Blockchain. It is directly used by the elector smart contract.
+This parameter represents the limits on the number of validators. It is directly used by the elector smart contract.
 
 ### Configuration parameters for the number of validators for elections
 
@@ -344,7 +338,7 @@ This parameter represents the limits on the number of validators in the TON Bloc
 
 - `min_validators`: This parameter represents the minimum number of validators that must support the network operation.
 
-#### Notes
+### Limitations on allowed values
 
 - The maximum number of validators is greater than or equal to the maximum number of masterchain validators.
 

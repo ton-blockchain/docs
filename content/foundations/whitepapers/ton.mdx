@@ -285,7 +285,7 @@ A collection of constructor and type definitions is called a _TL-scheme_. It is 
 
 An important feature of TL-schemes is that they determine an unambiguous way of serializing and deserializing values (or objects) of algebraic types defined. Namely, when a value needs to be serialized into a stream of bytes, first the name of the constructor used for this value is serialized. Recursively computed serializations of each field follow.
 
-The description of a previous version of TL, suitable for serializing arbitrary objects into sequences of 32-bit integers, is available at https://core.telegram.org/mtproto/TL. A new version of TL, called _TL-B_, is being developed for the purpose of describing the serialization of objects used by the TON Project. This new version can serialize objects into streams of bytes and even bits (not just 32-bit integers), and offers support for serialization into a tree of [TVM cells](#2314-tvm-cells). A description of TL-B will be a part of the formal specification of the TON Blockchain.
+The description of a previous version of TL, suitable for serializing arbitrary objects into sequences of 32-bit integers, is available at [core.telegram.org](https://core.telegram.org/mtproto/TL). A new version of TL, called _TL-B_, is being developed for the purpose of describing the serialization of objects used by the TON Project. This new version can serialize objects into streams of bytes and even bits (not just 32-bit integers), and offers support for serialization into a tree of [TVM cells](#2314-tvm-cells). A description of TL-B will be a part of the formal specification of the TON Blockchain.
 
 #### 2.2.6. Blocks and transactions as state transformation operators
 
@@ -1301,19 +1301,19 @@ We conclude our brief discussion of the TON Blockchain and its most important an
 
 **Table 1:** A summary of some notable blockchain projects. The columns are: _Project_ — project name; _Year_ — year announced and year deployed; _G._ — [generation](#2815-simplified-classification-generations-of-blockchain-projects); _Cons._ — consensus algorithm ([2.8.3](#283-creating-and-validating-blocks-proof-of-work-vs-proof-of-stake) and [2.8.4](#284-variants-of-proof-of-stake-dpos-vs-bft)); _Sm._ — support for [arbitrary code](#286-support-for-turing-complete-code-in-transactions-ie-essentially-arbitrary-smart-contracts) (smart contracts); _Ch._ — [single/multiple blockchain](#282-single-blockchain-vs-multi-blockchain-projects) system; _R._ — [heterogeneous/homogeneous](#288-blockchain-types-homogeneous-and-heterogeneous-systems) multichain systems; _Sh._ — [sharding support](#2812-sharding-support); _Int._ — interaction between blockchains, [(L)oose or (T)ight](#2814-interaction-between-blockchains-loosely-coupled-and-tightly-coupled-systems).
 
-#### 2.9.1. Bitcoin<sup>[\[12\]](#references)</sup>; https://bitcoin.org/
+#### 2.9.1. Bitcoin<sup>[\[12\]](#references)</sup>; [bitcoin.org](https://bitcoin.org/)
 
 _Bitcoin_ (2009) is the first and the most famous blockchain project. It is a typical _first-generation_ blockchain project: it is single-chain, it uses Proof-of-Work with a "longest-fork-wins" fork selection algorithm, and it does not have a Turing-complete scripting language (however, simple scripts without loops are supported). The Bitcoin blockchain has no notion of an account; it uses the UTXO (Unspent Transaction Output) model instead.
 
-#### 2.9.2. Ethereum<sup>[\[2\]](#references)</sup>; https://ethereum.org/
+#### 2.9.2. Ethereum<sup>[\[2\]](#references)</sup>; [ethereum.org](https://ethereum.org/)
 
 _Ethereum_ (2015) is the first blockchain with support for Turing-complete smart contracts. As such, it is a typical _second-generation_ project, and the most popular among them. It uses Proof-of-Work on a single blockchain, but has smart contracts and accounts.
 
-#### 2.9.3. NXT; https://nxtplatform.org/
+#### 2.9.3. NXT; [nxtplatform.org](https://nxtplatform.org/)
 
 _NXT_ (2014) is the first PoS-based blockchain and currency. It is still single-chain, and has no smart contract support.
 
-#### 2.9.4. Tezos; https://www.tezos.com/
+#### 2.9.4. Tezos; [tezos.com](https://www.tezos.com/)
 
 _Tezos_ (2018 or later) is a proposed PoS-based single-blockchain project. We mention it here because of its unique feature: its block [interpretation function](#226-blocks-and-transactions-as-state-transformation-operators) $\mathit{ev\_block}$ is not fixed, but is determined by an OCaml module, which can be upgraded by committing a new version into the blockchain (and collecting some votes for the proposed change). In this way, one will be able to create custom single-chain projects by first deploying a "vanilla" Tezos blockchain, and then gradually changing the block interpretation function in the desired direction, without any need for hard forks.
 
@@ -1323,17 +1323,17 @@ This idea, while intriguing, has the obvious drawback that it forbids any optimi
 
 _Casper_<a id="ref-fn30" /><sup>[30](#fn30)</sup> is an upcoming PoS algorithm for Ethereum; its gradual deployment in 2017 (or 2018), if successful, will change Ethereum into a single-chain PoS or mixed PoW+PoS system with smart contract support, transforming Ethereum into a _third-generation_ project.
 
-#### 2.9.6. BitShares<sup>[\[8\]](#references)</sup>; https://bitshares.org
+#### 2.9.6. BitShares<sup>[\[8\]](#references)</sup>; [bitshares.org](https://bitshares.org)
 
 _BitShares_ (2014) is a platform for distributed blockchain-based exchanges. It is a heterogeneous multi-blockchain DPoS system without smart contracts; it achieves its high performance by allowing only a small set of predefined specialized transaction types, which can be efficiently implemented in C++, assuming the blockchain state fits into memory. It is also the first blockchain project to use Delegated Proof-of-Stake (DPoS), demonstrating its viability at least for some specialized purposes.
 
-#### 2.9.7. EOS<sup>[\[5\]](#references)</sup>; https://eos.io
+#### 2.9.7. EOS<sup>[\[5\]](#references)</sup>; [eos.io](https://eos.io)
 
 _EOS_ (2018 or later) is a proposed heterogeneous multi-blockchain DPoS system _with_ smart contract support and with some minimal support for messaging (still [loosely-coupled](#2814-interaction-between-blockchains-loosely-coupled-and-tightly-coupled-systems)). It is an attempt by the same team that has previously successfully created the BitShares and SteemIt projects, demonstrating the strong points of the DPoS consensus algorithm. Scalability will be achieved by creating specialized workchains for projects that need it (e.g., a distributed exchange might use a workchain supporting a special set of optimized transactions, similarly to what BitShares did) and by creating multiple workchains with the same rules [confederations](#2810-heterogeneous-systems-with-several-workchains-having-the-same-rules-or-confederations)). The drawbacks and limitations of this approach to scalability have been discussed in _loc. cit._ also [2.8.5](#285-comparison-of-dpos-and-bft-pos), [2.8.12](#2812-sharding-support), and [2.8.14](#2814-interaction-between-blockchains-loosely-coupled-and-tightly-coupled-systems) for a more detailed discussion of DPoS, sharding, interaction between workchains and their implications for the scalability of a blockchain system.
 
 At the same time, even if one will not be able to "create a [Facebook](#2913-is-it-possible-to-upload-facebook-into-a-blockchain) inside a blockchain", EOS or otherwise, we think that EOS might become a convenient platform for some highly-specialized weakly interacting distributed applications, similar to BitShares (decentralized exchange) and SteemIt (decentralized blog platform).
 
-#### 2.9.8. PolkaDot<sup>[\[17\]](#references)</sup>; https://polkadot.io/
+#### 2.9.8. PolkaDot<sup>[\[17\]](#references)</sup>; [polkadot.io](https://polkadot.io/)
 
 _PolkaDot_ (2019 or later) is one of the best thought-out and most detailed proposed multichain Proof-of-Stake projects; its development is led by one of the Ethereum co-founders. This project is one of the closest projects to the TON Blockchain on our map. (In fact, we are indebted for our terminology for "fishermen" and "nominators" to the PolkaDot project.)
 
@@ -1345,11 +1345,11 @@ As such, PolkaDot might become a platform for large-scale _private_ blockchains,
 
 However, PolkaDot has no sharding support and is not tightly-coupled. This somewhat hampers its scalability, which is similar to that of EOS. (Perhaps a bit better, because PolkaDot uses BFT PoS instead of DPoS.)
 
-#### 2.9.9. Universa; https://universablockchain.com/
+#### 2.9.9. Universa; [universablockchain.com](https://universablockchain.com/)
 
 The only reason we mention this unusual blockchain project here is because it is the only project so far to make in passing an explicit reference to something similar to our [Infinite Sharding Paradigm](#212-infinite-sharding-paradigm). Its other peculiarity is that it bypasses all complications related to Byzantine Fault Tolerance by promising that only trusted and licensed partners of the project will be admitted as validators, hence they will never commit invalid blocks. This is an interesting decision; however, it essentially makes a blockchain project deliberately _centralized_, something blockchain projects usually want to avoid (why does one need a blockchain at all to work in a trusted centralized environment?).
 
-#### 2.9.10. Plasma; https://plasma.io
+#### 2.9.10. Plasma; [plasma.io](https://plasma.io)
 
 _Plasma_ (2019?) is an unconventional blockchain project from another co-founder of Ethereum. It is supposed to mitigate some limitations of Ethereum without introducing sharding. In essence, it is a separate project from Ethereum, introducing a hierarchy of (heterogeneous) workchains, bound to the Ethereum blockchain (to be used as an external masterchain) at the top level. Funds can be transferred from any blockchain up in the hierarchy (starting from the Ethereum blockchain as the root), along with a description of a job to be done. Then the necessary computations are done in the child workchain (possibly requiring forwarding of parts of the original job further down the tree), their results are passed up, and a reward is collected. The problem of achieving consistency and validating these workchains is circumvented by a (payment channel-inspired) mechanism allowing users to unilaterally withdraw their funds from a misbehaving workchain to its parent workchain (albeit slowly), and re-allocate their funds and their jobs to another workchain.
 
@@ -1749,7 +1749,7 @@ For example, there might exist a registry (which might also be called a "market"
 
 #### 4.1.10. Example: "fog computing" platforms as decentralized mixed services
 
-Another example of such a decentralized mixed application arises when one wants to perform some specific computations (e.g., 3D rendering or training neural networks), often requiring specific and expensive hardware. Then those having such equipment might offer their services through a similar "exchange", and those needing such services would rent them, with the obligations of the sides registered by means of smart contracts. This is similar to what "fog computing" platforms, such as Golem (https://golem.network/) or SONM (https://sonm.io/), promise to deliver.
+Another example of such a decentralized mixed application arises when one wants to perform some specific computations (e.g., 3D rendering or training neural networks), often requiring specific and expensive hardware. Then those having such equipment might offer their services through a similar "exchange", and those needing such services would rent them, with the obligations of the sides registered by means of smart contracts. This is similar to what "fog computing" platforms, such as Golem ([golem.network](https://golem.network/)) or SONM ([sonm.io](https://sonm.io/)), promise to deliver.
 
 #### 4.1.11. Example: TON Proxy is a fog service
 
@@ -2229,27 +2229,27 @@ The "bulk sales" mechanism will probably be used extensively during the initial 
 
 1. K. Birman, _Reliable Distributed Systems: Technologies, Web Services and Applications_, Springer, 2005.
 
-1. V. Buterin, _Ethereum: A next-generation smart contract and decentralized application platform_, https://ethereum.org/en/whitepaper/, 2013.
+1. V. Buterin, _Ethereum: A next-generation smart contract and decentralized application platform_, [ethereum.org](https://ethereum.org/en/whitepaper/), 2013.
 
 1. M. Ben-Or, B. Kelmer, T. Rabin, _Asynchronous secure computations with optimal resilience_, in _Proceedings of the thirteenth annual ACM symposium on Principles of distributed computing_, p. 183–192. ACM, 1994.
 
-1. M. Castro, B. Liskov, et al., _Practical byzantine fault tolerance_, Proceedings of the Third Symposium on Operating Systems Design and Implementation (1999), p. 173–186, available at http://pmg.csail.mit.edu/papers/osdi99.pdf.
+1. M. Castro, B. Liskov, et al., _Practical byzantine fault tolerance_, Proceedings of the Third Symposium on Operating Systems Design and Implementation (1999), p. 173–186, available at [pmg.csail.mit.edu](http://pmg.csail.mit.edu/papers/osdi99.pdf).
 
-1. EOS.IO, _EOS.IO technical white paper_, https://github.com/EOSIO/Documentation/blob/master/TechnicalWhitePaper.md, 2017.
+1. EOS.IO, _EOS.IO technical white paper_, [github.com](https://github.com/EOSIO/Documentation/blob/master/TechnicalWhitePaper.md), 2017.
 
-1. D. Goldschlag, M. Reed, P. Syverson, _Onion Routing for Anonymous and Private Internet Connections_, Communications of the ACM, **42**, num. 2 (1999), http://www.onion-router.net/Publications/CACM-1999.pdf.
+1. D. Goldschlag, M. Reed, P. Syverson, _Onion Routing for Anonymous and Private Internet Connections_, Communications of the ACM, **42**, num. 2 (1999), [onion-router.net](http://www.onion-router.net/Publications/CACM-1999.pdf).
 
 1. L. Lamport, R. Shostak, M. Pease, _The byzantine generals problem_, ACM Transactions on Programming Languages and Systems, **4/3** (1982), p. 382–401.
 
-1. S. Larimer, _The history of BitShares_, https://docs.bitshares.org/en/latest/technology/history_bitshares.html, 2013.
+1. S. Larimer, _The history of BitShares_, [docs.bitshares.org](https://docs.bitshares.org/en/latest/technology/history_bitshares.html), 2013.
 
-1. M. Luby, A. Shokrollahi, et al., _RaptorQ forward error correction scheme for object delivery_, IETF RFC 6330, https://tools.ietf.org/html/rfc6330, 2011.
+1. M. Luby, A. Shokrollahi, et al., _RaptorQ forward error correction scheme for object delivery_, IETF RFC 6330, [tools.ietf.org](https://tools.ietf.org/html/rfc6330), 2011.
 
-1. P. Maymounkov, D. Mazières, _Kademlia: A peer-to-peer information system based on the XOR metric_, in _IPTPS '01 revised papers from the First International Workshop on Peer-to-Peer Systems_, p. 53–65, available at http://pdos.csail.mit.edu/~petar/papers/maymounkov-kademlia-lncs.pdf, 2002.
+1. P. Maymounkov, D. Mazières, _Kademlia: A peer-to-peer information system based on the XOR metric_, in _IPTPS '01 revised papers from the First International Workshop on Peer-to-Peer Systems_, p. 53–65, available at [pdos.csail.mit.edu](http://pdos.csail.mit.edu/~petar/papers/maymounkov-kademlia-lncs.pdf), 2002.
 
-1. A. Miller, Yu Xia, et al., _The honey badger of BFT protocols_, Cryptology e-print archive 2016/99, https://eprint.iacr.org/2016/199.pdf, 2016.
+1. A. Miller, Yu Xia, et al., _The honey badger of BFT protocols_, Cryptology e-print archive 2016/99, [eprint.iacr.org](https://eprint.iacr.org/2016/199.pdf), 2016.
 
-1. S. Nakamoto, _Bitcoin: A peer-to-peer electronic cash system_, https://bitcoin.org/bitcoin.pdf, 2008.
+1. S. Nakamoto, _Bitcoin: A peer-to-peer electronic cash system_, [bitcoin.org](https://bitcoin.org/bitcoin.pdf), 2008.
 
 1. S. Peyton Jones, _Implementing lazy functional languages on stock hardware: the Spineless Tagless G-machine_, Journal of Functional Programming **2** (2), p. 127–202, 1992.
 
@@ -2257,19 +2257,19 @@ The "bulk sales" mechanism will probably be used extensively during the initial 
 
 1. M. van Steen, A. Tanenbaum, _Distributed Systems, 3rd ed._, 2017.
 
-1. The Univalent Foundations Program, _Homotopy Type Theory: Univalent Foundations of Mathematics_, Institute for Advanced Study, 2013, available at https://homotopytypetheory.org/book.
+1. The Univalent Foundations Program, _Homotopy Type Theory: Univalent Foundations of Mathematics_, Institute for Advanced Study, 2013, available at [homotopytypetheory.org](https://homotopytypetheory.org/book).
 
-1. G. Wood, _PolkaDot: vision for a heterogeneous multi-chain framework_, draft 1, https://github.com/w3f/polkadot-white-paper/raw/master/PolkaDotPaper.pdf, 2016.
+1. G. Wood, _PolkaDot: vision for a heterogeneous multi-chain framework_, draft 1, [github.com](https://github.com/w3f/polkadot-white-paper/raw/master/PolkaDotPaper.pdf), 2016.
 
 ## Footnotes
 
-<span id="fn1">**1.**</span> https://github.com/ethereum/wiki/wiki/Sharding-FAQ [Back ↑](#ref-fn1)
+<span id="fn1">**1.**</span> [github.com](https://github.com/ethereum/wiki/wiki/Sharding-FAQ) [Back ↑](#ref-fn1)
 
 <span id="fn2">**2.**</span> Actually, two-thirds by stake is enough to achieve consensus, but an effort is made to collect as many signatures as possible. [Back ↑](#ref-fn2)
 
-<span id="fn3">**3.**</span> https://coq.inria.fr [Back ↑](#ref-fn3)
+<span id="fn3">**3.**</span> [coq.inria.fr](https://coq.inria.fr) [Back ↑](#ref-fn3)
 
-<span id="fn4">**4.**</span> https://core.telegram.org/mtproto/TL [Back ↑](#ref-fn4)
+<span id="fn4">**4.**</span> [core.telegram.org](https://core.telegram.org/mtproto/TL) [Back ↑](#ref-fn4)
 
 <span id="fn5">**5.**</span> One can show that this encoding is optimal for approximately half of all edge labels of a Patricia tree with random or consecutive indices. Remaining edge labels are likely to be long (i.e., almost 256 bits long). Therefore, a nearly optimal encoding for edge labels is to use the above code with prefix 0 for "short" bit strings, and encode 1, then nine bits containing length $l=|s|$ of bitstring $s$, and then the $l$ bits of $s$ for "long" bitstrings (with $l\geq10$). [Back ↑](#ref-fn5)
 
@@ -2321,18 +2321,18 @@ The "bulk sales" mechanism will probably be used extensively during the initial 
 
 <span id="fn29">**29.**</span> There are sharding proposals for Ethereum dating back to 2015; it is unclear how they might be implemented and deployed without disrupting Ethereum or creating an essentially independent parallel project. [Back ↑](#ref-fn29)
 
-<span id="fn30">**30.**</span> https://blog.ethereum.org/2015/08/01/introducing-casper-friendly-ghost/ [Back ↑](#ref-fn30)
+<span id="fn30">**30.**</span> [blog.ethereum.org](https://blog.ethereum.org/2015/08/01/introducing-casper-friendly-ghost/) [Back ↑](#ref-fn30)
 
-<span id="fn31">**31.**</span> https://geti2p.net/en/docs/how/garlic-routing [Back ↑](#ref-fn31)
+<span id="fn31">**31.**</span> [geti2p.net](https://geti2p.net/en/docs/how/garlic-routing) [Back ↑](#ref-fn31)
 
 <span id="fn32">**32.**</span> If there are sufficiently many nodes in a bucket, it can be subdivided further into, say, eight sub-buckets depending on the top four bits of the Kademlia distance. This would speed up DHT lookups. [Back ↑](#ref-fn32)
 
 <span id="fn33">**33.**</span> Alternatively, the abstract address might be stored in the DHT as explained in 3.2.12. [Back ↑](#ref-fn33)
 
-<span id="fn34">**34.**</span> https://core.telegram.org/mtproto [Back ↑](#ref-fn34)
+<span id="fn34">**34.**</span> [core.telegram.org](https://core.telegram.org/mtproto) [Back ↑](#ref-fn34)
 
-<span id="fn35">**35.**</span> https://telegram.org/ [Back ↑](#ref-fn35)
+<span id="fn35">**35.**</span> [telegram.org](https://telegram.org/) [Back ↑](#ref-fn35)
 
-<span id="fn36">**36.**</span> TL-schemes can be TL-serialized themselves; cf. https://core.telegram.org/mtproto/TL-tl. [Back ↑](#ref-fn36)
+<span id="fn36">**36.**</span> TL-schemes can be TL-serialized themselves; cf. [core.telegram.org](https://core.telegram.org/mtproto/TL-tl). [Back ↑](#ref-fn36)
 
 <span id="fn37">**37.**</span> This estimate can be justified as follows: a validator typically needs to stake between two and ten times more than it hopes to earn per year by participating in the validation process. If the projected annual return is 20%, the stakes will constitute between 40% and 200% of the annual return; that is, between 8% and 40% of the total supply. We estimate the average at about 10%. The maximum total amount of validator stakes is a configurable parameter, so the restriction can be enforced by the blockchain if necessary. [Back ↑](#ref-fn37)
