@@ -1,0 +1,57 @@
+---
+title: "TON in Telegram"
+sidebarTitle: "Overview"
+---
+
+Telegram Mini Apps and widgets in chat can request TON wallet actions through different interfaces. The choice affects the user experience, available wallets, and where wallet results arrive.
+
+<Callout type="tip">
+  [Telegram Serverless](https://core.telegram.org/bots/serverless) allows running backend code for a bot and a Mini App directly on Telegram's infrastructure.
+</Callout>
+
+## Application surfaces
+
+|          | [Mini App](/applications/telegram/mini-apps)                                                                  | [Chat widget](/applications/telegram/widgets)                                                                                         |
+| -------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Use case | A full application, such as a checkout with user input or a wallet dashboard.                                 | An action in a chat message, such as approving an order or initiating a payment.                                                      |
+| Runtime  | A hosted web application opened in Telegram.                                                                  | A self-contained HTML document displayed in a message. Its sandbox has no network access; requests to the backend go through the bot. |
+| Wallet   | TON Connect communicates with [Telegram Money](/onboarding/wallet-apps/telegram) or another supported wallet. | `TelegramWidget.wallet` requests actions from Telegram Money without a TON Connect session.                                           |
+| Outcome  | Wallet responses, when available, reach the Mini App, which can send relevant data to its backend.            | Telegram delivers the wallet outcome to the bot; the widget receives the bot's answer.                                                |
+
+A bot can offer both interfaces and use the same backend for both.
+
+<Callout type="note">
+  A widget can [open a Mini App](/applications/telegram/widgets#continue-in-a-mini-app) with a transfer request, but it cannot carry wallet connection over since it does not use TON Connect.
+</Callout>
+
+<Callout type="tip">
+  Telegram Money wallet can be opened through [its deep links](/onboarding/wallet-apps/deep-links#telegram-money).
+</Callout>
+
+## Identity and payments
+
+Associate a wallet with the user:
+
+- For a Mini App, [validate the Telegram user and bind them to a wallet](/applications/ton-connect/how-to/ton-proof#bind-a-telegram-user-to-a-wallet).
+- For a widget in chat, identify the Telegram user from the query in the bot and [verify a wallet signature](/applications/telegram/widgets#verify-a-widget-signature).
+
+Successful transfer requests do not guarantee successful payments. Verify the expected transfer and its outcome as described in [payment processing](/applications/payments/overview).
+
+## Platform rules
+
+Telegram's [Blockchain Guidelines](https://core.telegram.org/bots/blockchain-guidelines) apply to Mini Apps and their bots, but exempt bots without a Mini App. Sales of digital goods and services inside Telegram **must** use [Telegram Stars](https://core.telegram.org/bots/payments-stars), whereas the use of TON-based wallets and tokens is permitted in other cases.
+
+## Learn more
+
+TON:
+
+- [Wallet integration in Telegram Mini Apps](/applications/telegram/mini-apps)
+- [Wallets and Telegram bot widgets in chats](/applications/telegram/widgets)
+
+Telegram:
+
+- [Mini Apps](https://core.telegram.org/bots/webapps)
+- [Bot widgets](https://core.telegram.org/bots/widgets)
+- [Serverless](https://core.telegram.org/bots/serverless)
+- [Stars](https://core.telegram.org/bots/payments-stars)
+- [Blockchain guidelines](https://core.telegram.org/bots/blockchain-guidelines)
