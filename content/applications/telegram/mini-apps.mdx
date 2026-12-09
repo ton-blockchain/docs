@@ -1,0 +1,244 @@
+---
+title: "TON wallet integration in Telegram Mini Apps"
+sidebarTitle: "Mini Apps"
+---
+
+Telegram Mini Apps use [TON Connect](/applications/ton-connect/overview) to connect to wallets on TON and request transactions or signatures. Telegram opens the Mini App and provides navigation controls.
+
+<Callout type="note">
+  The shared integration steps are listed in the [TON Connect's wallet connection guide](/applications/ton-connect/how-to/connect).
+</Callout>
+
+<Callout type="note">
+  Telegram provides a **separate** wallet interface for [bot widgets](/applications/telegram/widgets).
+</Callout>
+
+## URLs and their roles
+
+| Value                   | Example                                        | Used for                                                                                                   |
+| ----------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Hosted Mini App address | `https://app.example/checkout`                 | The address of the page Telegram loads.                                                                    |
+| Mini App launch link    | `https://t.me/example_bot/app?startapp=ord_42` | Opens the Mini App in Telegram for order `ord_42`. The same link can open the order after a wallet action. |
+| `manifestUrl`           | `https://app.example/tonconnect-manifest.json` | Lets the wallet load details about the Mini App.                                                           |
+| Manifest `url`          | `https://app.example`                          | Identifies the app to the wallet.                                                                          |
+| `ton_proof` domain      | `app.example`                                  | The host the backend checks when verifying wallet ownership.                                               |
+
+For Telegram Money, use the same `https://` host in `manifestUrl` and the manifest's [`url`](/applications/ton-connect/core-concepts#manifest). That host is the domain for the `ton_proof`: check it on the backend during [wallet proof verification](/applications/ton-connect/how-to/ton-proof#final-checks).
+
+## Configuration
+
+Mini Apps use the same `TonConnectUI` object as the [`@tonconnect/ui`](/applications/ton-connect/api-reference/ui#tonconnectuioptionswithmanifest) and [`@tonconnect/ui-react`](/applications/ton-connect/api-reference/ui-react) libraries:
+
+| `TonConnectUI` option                 | Location                                                                       | Effect                                                                                                                          |
+| ------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `manifestUrl`                         | Constructor when creating the connector through TON Connect UI                 | Sets the address of the manifest the wallet loads.                                                                              |
+| `actionsConfiguration.twaReturnUrl`   | Constructor or `uiOptions` setter. Use `twaReturnUrl` in per-action options.   | Sets the return link for a Telegram wallet opened from a Mini App.                                                              |
+| `actionsConfiguration.returnStrategy` | Constructor or `uiOptions` setter. Use `returnStrategy` in per-action options. | Sets the general return behavior to `'back'`, `'none'`, or a custom URL. The default is `'back'`.                               |
+| `restoreConnection`                   | Constructor                                                                    | Restores a previous connection. The default is `true`.                                                                          |
+| `walletsRequiredFeatures`             | Constructor or `uiOptions` setter                                              | Shows wallets with the capabilities the app requires. [Examples of filtering](/applications/ton-connect/how-to/filter-wallets). |
+
+The following example assumes the Mini App is open in Telegram and has loaded the [Telegram WebApp script](https://core.telegram.org/bots/webapps#initializing-mini-apps). Set `<MANIFEST_URL>` to the manifest's address and `<MINI_APP_LINK>` to the `t.me` launch link.
+
+```ts title="Mini App configuration"
+// Not runnable: replace the placeholder links and load the Telegram WebApp script.
+import { TonConnectUI } from '@tonconnect/ui';
+
+const manifestUrl = '<MANIFEST_URL>';
+const miniAppLink = '<MINI_APP_LINK>';
+
+const tonConnectUI = new TonConnectUI({
+    manifestUrl,
+    actionsConfiguration: {
+        twaReturnUrl: miniAppLink,
+        returnStrategy: 'back',
+    },
+});
+```
+
+In React, pass the same options to [`TonConnectUIProvider`](/applications/ton-connect/api-reference/ui-react#tonconnectuiprovider) and access the instance with the `useTonConnectUI()` hook.
+
+## Check the wallet connection
+
+TON Connect UI attempts to restore a previous connection when `restoreConnection` is enabled. Wait for `tonConnectUI.connectionRestored` before reading `tonConnectUI.account`. The promise resolves after the restoration status callback.
+
+```ts title="Check for a connected account"
+// Not runnable: initialize tonConnectUI as shown in the configuration example.
+await tonConnectUI.connectionRestored;
+
+const account = tonConnectUI.account;
+```
+
+If `account` is `null`, call `openModal()` from a wallet selection button. Wait for `onStatusChange` to report a connected wallet before sending or signing.
+
+<Callout type="note">
+  When using the underlying SDK directly, call [`restoreConnection()`](/applications/ton-connect/api-reference/sdk#restoreconnection).
+</Callout>
+
+## Navigation and return routing
+
+Call `sendTransaction()` or `signData()` from the button's tap or click handler. Read the result that the method returns. `TonConnectUI` opens the wallet as part of the call.
+
+<Callout type="caution">
+  Opening a second wallet link can open the wallet twice.
+</Callout>
+
+For Telegram wallet links from a Mini App, `twaReturnUrl` sets where the wallet returns. Other wallet links use `returnStrategy`, and can also return through Telegram's back navigation.
+
+Telegram passes the `startapp` value as `start_param` in the Mini App launch data. Use `tgWebAppStartParam` to choose the frontend view. The link parameters are defined in [Telegram's direct Mini App link reference](https://core.telegram.org/api/links#direct-mini-app-links).
+
+On the backend, validate the Mini App launch data and check that the Telegram user can access the order identified by `start_param`. Use the saved order to recover payment status, so the Mini App can load it again after reopening. The authentication steps are in [Bind a Telegram user to a wallet](/applications/ton-connect/how-to/ton-proof#bind-a-telegram-user-to-a-wallet).
+
+## Wallet and Mini App statuses
+
+| Signal                                    | Where to read it                                                                                  | What to check                                                                                                       |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Wallet connects, disconnects, or restores | `tonConnectUI.onStatusChange(callback)`                                                           | The callback receives the wallet state or `null`. Prepare requests for the connected wallet address and network.    |
+| Mini App becomes active or inactive       | `Telegram.WebApp.isActive`, `onEvent('activated', handler)`, or `onEvent('deactivated', handler)` | Refresh the order status when the app becomes active again.                                                         |
+| Transaction request resolves              | `sendTransaction()` result                                                                        | Use the wallet response to [look up the submitted transaction](/applications/ton-connect/how-to/message-lookup).    |
+| Signing request resolves                  | `signData()` result                                                                               | Check the payload and expected context during [signature verification](/applications/ton-connect/how-to/sign-data). |
+
+The activation and deactivation events require Bot API version 8.0 or later, so check `isVersionAtLeast('8.0')` before subscribing. For the complete events list, see the [Telegram's Mini App event reference](https://core.telegram.org/bots/webapps#events-available-for-mini-apps).
+
+## Example Gram checkout
+
+<Callout type="caution">
+  [Telegram's platform rules](/applications/telegram/overview#platform-rules) state that sales of _digital goods and services_ must use [Telegram Stars](https://core.telegram.org/bots/payments-stars), whereas the use of TON-based wallets and tokens is permitted in other cases. Ensure that transactions in the Mini App comply with these requirements.
+</Callout>
+
+The checkout example below passes the backend's order reference as `checkout.orderRef` and supplies `checkout.transaction` when the order is ready to pay. There, `payButton` is the checkout button and `paymentStatus` shows the status of an order.
+
+```ts title="Request a payment and refresh the order on return"
+// Not runnable: supply the configured Mini App, checkout controls,
+//               and backend functions — see below for more details.
+const webApp = Telegram.WebApp;
+const { initData } = webApp;
+const { orderRef } = checkout;
+let transaction = checkout.transaction;
+let submitting = false;
+let refreshing = false;
+const returnLink = new URL(miniAppLink);
+returnLink.searchParams.set('startapp', orderRef);
+
+async function refreshOrder() {
+    if (refreshing) return;
+    refreshing = true;
+    try {
+        const order = await readOrderStatus(initData, orderRef);
+        transaction = order.transaction;
+        payButton.disabled = submitting || order.status !== 'ready' || !transaction;
+        paymentStatus.textContent = order.status === 'paid' ? 'Paid'
+            : order.status === 'ready' ? 'Ready to pay'
+            : 'Checking payment';
+    } catch {
+        payButton.disabled = true;
+        paymentStatus.textContent = 'Could not check payment';
+    } finally {
+        refreshing = false;
+    }
+}
+
+payButton.disabled = true;
+paymentStatus.textContent = 'Checking payment';
+payButton.addEventListener('click', async () => {
+    if (!transaction || payButton.disabled) {
+        return;
+    }
+
+    submitting = true;
+    payButton.disabled = true;
+    paymentStatus.textContent = 'Checking payment';
+    try {
+        const response = await tonConnectUI.sendTransaction(transaction, {
+            twaReturnUrl: `https://${returnLink.host}${returnLink.pathname}${returnLink.search}`,
+        });
+        await recordSubmission(initData, orderRef, response);
+    } catch {
+        console.error('Could not submit or record the transaction');
+    }
+    submitting = false;
+    await refreshOrder();
+});
+
+if (webApp.isVersionAtLeast('8.0')) {
+    webApp.onEvent('activated', refreshOrder);
+}
+await refreshOrder();
+setInterval(refreshOrder, 5000);
+```
+
+To use it:
+
+1. Open the sample [Mini App launch link](#urls-and-their-roles), changing `example_bot` to your bot ID: `https://t.me/example_bot/app?startapp=ord_42`.
+
+1. After the wallet connects, reserve a payment attempt on the backend before returning a transaction for `ord_42`. Use a dedicated deposit address or invoice payload to match the transfer to the order. On a return visit, check the existing attempt before offering another payment.
+
+   Example code above uses 2 backend functions:
+
+   - `recordSubmission(initData, orderRef, response)` stores the wallet response for transaction lookup when the response arrives.
+   - `readOrderStatus(initData, orderRef)` checks access and returns `status: 'paid'` only after [verifying a successful, final transfer](/applications/payments/overview) for the expected recipient, asset, and amount.
+     - Return `status: 'pending'` while an earlier payment may still succeed.
+     - Return `status: 'ready'` and a fresh `transaction` only when another attempt is safe.
+
+1. Validate `initData` and authorize access to `orderRef` on the backend for both functions.
+   - On a fresh launch, use the verified `start_param` to load `ord_42`.
+   - When Telegram returns through back navigation, use the Mini App's open order or the pending order on the backend for the verified user.
+
+1. When the transfer becomes final, the next order refresh displays **Paid**. Stop polling when the checkout is closed.
+
+If the Mini App closes before the wallet response comes in, the backend can still confirm the transfer using the saved order.
+
+When returning to the app, make sure to check:
+
+- if a wallet is connected,
+- if the Telegram login is still active,
+- and if the order has been paid.
+
+<Callout
+  type="danger"
+  title="Mainnet transfers"
+>
+  Telegram Money only uses mainnet, with [network ID `-239`](/applications/ton-connect/api-reference/protocol#tonaddressitem). Always check the recipient and amount before approving a mainnet transfer.
+
+  Additionally, mock `sendTransaction()` during development — an approved transfer can move real Gram from the connected wallet and cannot be reversed.
+</Callout>
+
+## Embedded requests
+
+To connect a wallet and send or sign in the same action, use an [embedded request](/applications/ton-connect/how-to/embedded-request). With `enableEmbeddedRequest: true`, the `sendTransaction()` and the `signData()` functions return an object with a `hasResponse` field.
+
+- When `hasResponse` is `true`, read the wallet's `response`.
+- When `hasResponse` is `false`, check `connectResult.dispatched`. If it is `true`, check the earlier request's status before trying again.
+
+The fields are defined in the [embedded request response reference](/applications/ton-connect/how-to/embedded-request#the-response-shape).
+
+## Persisted state
+
+By default, TON Connect SDK stores wallet information and the data it uses to restore connections in browser `localStorage`. Wallet signing keys stay in the wallet. The SDK stores the separate [transport session keys](/applications/ton-connect/core-concepts#sessions-and-keypairs).
+
+To change storage, implement the asynchronous `getItem`, `setItem`, and `removeItem` methods of [`IStorage`](/applications/ton-connect/api-reference/sdk#istorage). Set `storage` on a `TonConnect` instance and pass it to `TonConnectUI` as `connector`.
+
+<Callout type="note">
+  Telegram's storage options require a custom implementation. Their scopes and limits are in the [DeviceStorage, SecureStorage, and CloudStorage references](https://core.telegram.org/bots/webapps#initializing-mini-apps).
+</Callout>
+
+Keep verified user and wallet associations, authentication challenges, and payment results on the backend so the app can load them after reopening.
+
+## Payment messages and receipts
+
+To open the wallet transfer form directly, use a [Telegram Money transfer link](/onboarding/wallet-apps/deep-links#telegram-money-transfer-links).
+
+A bot can [prepare an inline message](https://core.telegram.org/bots/api#savepreparedinlinemessage) containing a payment link, then the Mini App can let the user share it with `Telegram.WebApp.shareMessage`. The callback reports whether sharing succeeded — it does not return the destination chat or the sent message's identifiers.
+
+<Callout type="caution">
+  The `chat_instance` in the callback is not a Bot API's `chat_id`.
+</Callout>
+
+To send or update a receipt after the Mini App closes, retain a bot-accessible `chat_id` or an editable message's identifiers obtained separately. For example, [`sendMessage()`](https://core.telegram.org/bots/api#sendmessage) returns message identifiers, while [`editMessageText()`](https://core.telegram.org/bots/api#editmessagetext) requires the relevant chat and message IDs or an inline message ID.
+
+With a valid launch `query_id`, [`answerWebAppQuery()`](https://core.telegram.org/bots/api#answerwebappquery) sends a message on the user's behalf and closes the Mini App. The returned inline message ID is present only when the message has an inline keyboard.
+
+<Callout type="caution">
+  Bot's messaging and editing permissions apply for the [Mini App sharing and write access](https://core.telegram.org/bots/webapps#initializing-mini-apps) too.
+</Callout>
+
+Finally, Telegram exposes [TON transfer service messages](https://core.telegram.org/bots/api#tonwallettransfer) and [TON address entities](https://core.telegram.org/bots/api#messageentity), but these are **not** a substitute for on-chain verification. Always base a receipt on a [verified payment](/applications/payments/overview).

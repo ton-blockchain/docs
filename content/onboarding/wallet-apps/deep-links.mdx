@@ -2,18 +2,18 @@
 title: "Deep links"
 ---
 
-Deep links allow directing users from a dApp to a meaningful location within a TON wallet and invoking corresponding actions.
+A dApp or bot can use _deep links_ to open a wallet's transfer screen, connect to a wallet, or open an account or transaction in an explorer.
 
 Choose a link based on what the user needs to do:
 
-| Goal                                             | Format                                                            |
-| ------------------------------------------------ | ----------------------------------------------------------------- |
-| Prepare a one-time payment                       | [`ton://transfer/...`, Deep links invoices](#deep-links-invoices) |
-| Connect a dApp to a wallet                       | [`tc://?...`, TON Connect invoices](#ton-connect-invoices)        |
-| Target a specific wallet, such as Telegram Money | [Wallet-specific links](#wallet-specific-invoices)                |
-| View an account, transaction, or block           | [Explorer links](#explorer-links)                                 |
+| Goal                                             | Format                                          |
+| ------------------------------------------------ | ----------------------------------------------- |
+| Prepare a one-time transfer                      | [`ton://transfer/...`](#transfer-links)         |
+| Connect a dApp to a wallet                       | [`tc://?...`](#ton-connect-links)               |
+| Target a specific wallet, such as Telegram Money | [Wallet-specific links](#wallet-specific-links) |
+| View an account, transaction, or block           | [Explorer links](#explorer-links)               |
 
-## TON Connect invoices
+## TON Connect links
 
 Use TON Connect when a dApp needs a persistent wallet connection and responses to transaction or signing requests.
 
@@ -35,16 +35,12 @@ tc://?v=2&id=<ID>&r=<REQUEST>
 
 See [TON Connect universal links](/applications/ton-connect/core-concepts#universal-links) for parameter definitions and other TON Connect link formats.
 
-<Callout type="note">
-  Most Telegram clients support opening `tc://` links from outside Telegram, but the operating system may open another registered wallet. To target Telegram Money, use its [Telegram-specific TON Connect links](#ton-connect-in-telegram).
-</Callout>
-
-## Deep links invoices
+## Transfer links
 
 The `ton://` scheme is part of the broader standard, enabling interoperability across different TON-based wallets and services.
 
 <Callout type="caution">
-  The `ton://` link is less common in the ecosystem than `tc://`, but it may be useful for a simple, one-time payment flow.
+  Wallets and operating systems can differ in their handling of `ton://` links and transfer parameters. Always check that the intended wallet supports the format.
 </Callout>
 
 ```bash
@@ -58,10 +54,9 @@ ton://transfer/<ADDRESS>
 
 **Disadvantages**
 
-- Users must scan a new QR code for each payment.
-- Cannot track if the user signed the transaction.
-- No information about the user's address.
-- Requires workarounds for platforms where links are not clickable (e.g., Telegram Desktop bots).
+- Each transfer requires the user to open the link and confirm in the wallet.
+- The link provides no response indicating whether the user signed the transfer.
+- The link does not provide the user's wallet address.
 
 ### Example workflows
 
@@ -250,11 +245,13 @@ ton://transfer/<ADDRESS>?amount=<AMOUNT>&bin=<BINARY_DATA>
 ton://transfer/UQDYzZmfsrGzhObKJUw4gzdeIxEai3jAFbiGKGwxvxHinf4K?amount=5000000&bin=te6cckECBQEAARUAAUWIAMEY4jHsfgXgPZLLJhtH/oPEOBKZZb6Y4/RJaJnbXc4GDAEBnBSf8D7P51eitphXHiTNAS6WXVDOgcxIxFWf7JICcG9ooFRNCDzTZbHg0mlW6782P8huKd5wzYK3huSVDMGTrQgpqaMXaMF9SAAAACsAAwIBaGIAV+9GxkYnezSj7VSw9vtlmc5RJ5lsyyItoKd5rFDpJZUgL68IAAAAAAAAAAAAAAAAAAEDAaFfzD0Ug3czLfk9/4aAArAmxHNbYrurO/IYyD89+mJZ/XDMnkMemHy/nTsrzYDwAYIxxGPY/AvAeyWWTDaP/QeIcCUyy30xx+iS0TO2u5wMIDgEACIAAAAAUmVmI05PTmQxZ0pCUK4fW14=
 ```
 
-## Wallet-specific invoices
+## Wallet-specific links
 
-Use specific links for each wallet to initiate jetton and Gram transfers. The format usually resembles `ton://transfer` links, but make sure to consult the documentation for each wallet.
+Wallet-specific deep links target a particular wallet and differ in their supported actions and parameters.
 
-Example: transferring 1 USDT to `EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs`:
+### Example \[#wallet-specific-link-example]
+
+The following link prepares a transfer of 1 USDT to `UQDYzZmfsrGzhObKJUw4gzdeIxEai3jAFbiGKGwxvxHinf4K`. The `jetton` parameter identifies the USDT jetton master:
 
 ```bash title="MyTonWallet"
 https://my.tt/transfer/UQDYzZmfsrGzhObKJUw4gzdeIxEai3jAFbiGKGwxvxHinf4K?amount=1000000&jetton=EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs
@@ -262,57 +259,81 @@ https://my.tt/transfer/UQDYzZmfsrGzhObKJUw4gzdeIxEai3jAFbiGKGwxvxHinf4K?amount=1
 
 ### Telegram Money
 
-[Telegram Money](/onboarding/wallet-apps/telegram) links open the native wallet in the installed Telegram app, including when opened from another app or a browser.
-
-```bash title="Open Telegram Money"
-tg://sendgrams
-```
-
-The HTTPS form, `https://t.me/sendgrams`, accepts the same parameters as the `tg://sendgrams` deep link.
-
-<Callout type="tip">
-  Telegram Money also handles regular [Gram transfer links](#gram-transfer) on mainnet.
-</Callout>
+[Telegram Money](/onboarding/wallet-apps/telegram) is Telegram's native mainnet wallet. Its links can [prepare a Gram transfer](#telegram-money-transfer-links), [start a TON Connect connection](#telegram-money-ton-connect-links), or reopen a pending request. These links open Telegram Money from within Telegram or from other apps on the same system.
 
 <Callout type="note">
-  The `tg://ton` link opens Telegram's separate TON balance screen, associated with [channel monetization](https://telegram.org/blog/monetization-for-channels). It does not open Telegram Money.
+  Telegram Money also supports standard mainnet [Gram transfer links](#gram-transfer) in the form of `ton://transfer/<ADDRESS>?amount=<AMOUNT>&text=<TEXT>`.
 </Callout>
 
-#### Gram transfer in Telegram
+<Callout type="caution">
+  For all link types, use lowercase parameter names and supply each parameter only once.
+</Callout>
 
-Add `to` and optionally `amount` to prepare a transfer:
+#### Transfer links \[#telegram-money-transfer-links]
 
-```bash title="scheme"
+```text title="Transfer link formats"
 tg://sendgrams?to=<RECIPIENT>&amount=<AMOUNT>
+https://t.me/sendgrams?to=<RECIPIENT>&amount=<AMOUNT>
 ```
 
-| Parameter     | Description                                                                                                     | Required |
-| ------------- | --------------------------------------------------------------------------------------------------------------- | -------- |
-| `<RECIPIENT>` | An `@username` or a mainnet TON address in raw or URL-safe friendly format.                                     | required |
-| `<AMOUNT>`    | A positive decimal amount in Gram, using ASCII digits and `.` with at most nine fractional digits, e.g., `1.5`. | optional |
+URL-encode the query values:
 
-- For `@username`, the recipient must be another ordinary Telegram user.
-- TON address recipients can use wallets outside Telegram.
-- TON DNS names such as `alice.ton` are **not resolved**.
+| Parameter | Meaning                                                                                                                                                                                |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `to`      | Required. Another ordinary Telegram user's `@username`, or a mainnet TON address in raw or URL-safe user-friendly form. TON DNS names are not resolved, so `acton.ton` is not allowed. |
+| `amount`  | Optional. A positive decimal amount in Gram, using ASCII digits and `.` with up to nine fractional digits. If omitted, the amount is chosen by the user.                               |
 
-Supply each parameter once, using lowercase names. Omit the amount to use its default value: `0`.
+<Callout type="caution">
+  In Telegram Money `sendgrams` transfer links, `amount=1.5` means 1.5 Gram. In [`ton://transfer` requests](#gram-transfer), the amount is given in nanograms.
+</Callout>
 
-```bash title="1.5 Gram"
-tg://sendgrams?to=@monk&amount=1.5
-tg://sendgrams?to=UQDYzZmfsrGzhObKJUw4gzdeIxEai3jAFbiGKGwxvxHinf4K&amount=1.5
-```
+The link opens the send form without submitting a transfer or returning a TON Connect response. Users can add a comment using the extra UI buttons, but they cannot specify one directly in the link.
 
-#### TON Connect in Telegram
+#### TON Connect links \[#telegram-money-ton-connect-links]
 
-These links open Telegram Money's native TON Connect flow:
+These links open Telegram Money's native TON Connect flow. The `<PACKED>` value is a [TON Connect query](/applications/ton-connect/core-concepts#parameters) encoded for the [`startapp` parameter](#startupp-encoding):
 
-```bash title="Telegram Money TON Connect"
+```text title="Telegram Money TON Connect formats"
 tg://sendgrams?startapp=tonconnect-<PACKED>
 tg://resolve?domain=sendgrams&startapp=tonconnect-<PACKED>
 https://t.me/sendgrams?startapp=tonconnect-<PACKED>
 ```
 
-There, `<PACKED>` is a [TON Connect query](/applications/ton-connect/core-concepts#universal-links) encoded for Telegram's `startapp` parameter. For packing and reopening pending requests, see how to [create TON Connect links for Telegram Money](/onboarding/wallet-apps/telegram#create-ton-connect-links).
+#### `startapp` encoding
+
+TON Connect [UI](/applications/ton-connect/api-reference/ui) and [React](/applications/ton-connect/api-reference/ui-react) SDKs automatically create wallet links for connections and action handoffs. Use them unless manual link construction is necessary.
+
+To construct the `startapp` parameter manually using the [`encodeTelegramUrlParameters()`](/applications/ton-connect/api-reference/sdk#url-helpers) helper from the TON Connect [SDK](/applications/ton-connect/api-reference/sdk), first serialize the parameter names and values as a URL query. The helper packs the serialized query, but it does not encode raw parameter values.
+
+To construct the `startapp` parameter without helpers, use these steps:
+
+1. Start with a TON Connect query without a leading `?` or `#` fragment. Percent-encode parameter names and values once, keeping the `&` and `=` separators. Encode spaces as `%20` and literal plus signs as `%2B`.
+1. In the query components, replace literal `-`, `.`, `_`, and `~` with `%2D`, `%2E`, `%5F`, and `%7E`. Preserve existing percent escapes.
+1. Replace `&` with `-`, `=` with `__`, and `%` with `--`, in that order. Append the result to `tonconnect-`.
+
+To decode the value, remove `tonconnect-`, then replace `--` with `%`, `__` with `=`, and `-` with `&`, in that order. Parse and percent-decode the resulting query. Note that this encoding **does not** match Base64.
+
+#### Complete pending-request example
+
+For a working link to a request already submitted over TON Connect, use the existing session ID and the `trace_id` sent with the pending request. The session ID and trace ID in the example are sample values.
+
+<Callout type="note">
+  A new [connection query](/applications/ton-connect/core-concepts#parameters) requires `r`. For an existing HTTP bridge session, omit the `r` and use the existing session's `id` and the request's `trace_id`.
+</Callout>
+
+```text title="TON Connect query before encoding"
+v=2&id=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef&trace_id=019a2a92-a884-7cfc-b1bc-caab18644b6f&ret=back
+```
+
+After encoding, the query key `trace_id` becomes `trace--5Fid`, and each hyphen in its value becomes `--2D`. The query separators `&` and `=` become `-` and `__`.
+
+```text title="Telegram Money pending-request link"
+https://t.me/sendgrams?startapp=tonconnect-v__2-id__0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef-trace--5Fid__019a2a92--2Da884--2D7cfc--2Db1bc--2Dcaab18644b6f-ret__back
+```
+
+<Callout type="note">
+  Some Telegram clients require `trace_id` to match the pending request. The [`traceId` option in the TON Connect SDK](/applications/ton-connect/how-to/connect#trace-id-for-analytics) explicitly sets the `trace_id` when composing the request.
+</Callout>
 
 ## Explorer links
 
