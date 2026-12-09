@@ -1,0 +1,387 @@
+---
+title: "TON wallet integration with Telegram bot widgets in chats"
+sidebarTitle: "Bot widgets"
+---
+
+A Telegram _bot widget_ is a self-contained HTML document with inline CSS and JavaScript. It runs inside a chat message in a sandbox that blocks network access and external scripts. Telegram redraws the widget when the user or bot changes its state.
+
+Use a bot widget to let users pay in Gram or sign data. Both actions use Telegram Money directly in a chat: Telegram sends the wallet outcome to the bot in a query, and the bot's answer goes back to the widget.
+
+<Callout type="note">
+  Telegram's [chat widget guide](https://core.telegram.org/bots/widgets) covers **general** widget setup and Bot API methods. The following page describes how to work with widgets from the perspective of the TON blockchain and its Gram wallets.
+</Callout>
+
+<Callout type="note">
+  The wallet request formats resemble TON Connect, but widgets do not use a TON Connect session, manifest, bridge, or wallet picker. [Mini Apps](/applications/telegram/mini-apps) use TON Connect and receive wallet responses through that connection.
+</Callout>
+
+## Availability
+
+In production, bot widgets are [available](https://core.telegram.org/bots/widgets#availability) only in private chats with a bot. Telegram's test server also supports [group, inline-mode, and forwarded widgets](#message-state-and-forwards).
+
+Widgets require [Bot API 10.4](https://core.telegram.org/bots/api#november-9-2026) or later. When using a software development kit (SDK), ensure it supports that version.
+
+## `TelegramWidget`
+
+Send the widget with [`sendWidget`](https://core.telegram.org/bots/api#sendwidget) and set `allow_queries: true`. Include a checkout link in the caption for Telegram clients that cannot display the widget.
+
+| Call on `TelegramWidget`                    | Query type received by the bot | Wallet information                                         |
+| ------------------------------------------- | ------------------------------ | ---------------------------------------------------------- |
+| `request(data)`                             | `data`                         | None required.                                             |
+| `request(data, { wallet: true })`           | `data`                         | The user's profile wallet card.                            |
+| `wallet.sendTransaction(transaction, data)` | `sent_transaction`             | The sending wallet and `msg_hash` to find the transaction. |
+| `wallet.signData(payload, data)`            | `sign_data`                    | The signing wallet and a signature result.                 |
+
+<Callout type="caution">
+  Check `TelegramWidget.wallet` before offering a wallet action: it can be `null` when the wallet or bot queries are unavailable or the widget is a preview. If the wallet interface is unavailable, let users [continue in a Mini App](#continue-in-a-mini-app).
+</Callout>
+
+<Callout type="danger">
+  Telegram Money uses TON mainnet. A submitted transfer can move real funds and cannot be reversed. [Mock wallet calls](https://core.telegram.org/bots/widgets#testing) during development. For an actual test, use a controlled recipient and a small amount.
+</Callout>
+
+### Common arguments and responses
+
+Pass a well-formed `data` string of 1 to 64 UTF-8 bytes, such as `order:123`. The bot receives the string with the query, separately from the transaction or signature. Treat it as untrusted input. Each call returns a promise that resolves to `{ result: string | null }`.
+
+### Incoming queries
+
+Authenticate the Telegram update before processing the query. When filtering update types, subscribe to `widget_query`. Identify the Telegram user from the query's `from.id`. Use that identifier and the `data` string to look up the operation and check that the user can perform it.
+
+<Callout type="caution">
+  Treat frontend `viewer` data as **untrusted**.
+</Callout>
+
+### Answer a query
+
+Call [`answerWidgetQuery`](https://core.telegram.org/bots/api#answerwidgetquery) within 15 seconds, even if processing fails. Set `widget_query_id` to the query's `id`.
+
+The optional `data` string in the bot's reply becomes the widget's `result`. It can contain up to 1024 UTF-8 bytes and must exclude the null character (`U+0000`). For JSON replies, apply the limit to the string returned by `JSON.stringify`.
+
+Sending an empty string returns `''`. Omitting `data` returns `null`.
+
+### Update message state
+
+A reply reaches only the requesting widget. To change the message state for its viewers, call [`editMessageWidgetData`](https://core.telegram.org/bots/api#editmessagewidgetdata) with the original message identifiers supplied by the query and the new `chat_data`.
+
+Viewers of the original chat can read `chat_data`. Keep credentials, private payment details, and records used to track orders and payments on the backend. Widgets can be recreated, and local storage can be cleared. Replies and state updates can arrive in either order.
+
+### Interaction requirements
+
+Start `request(data, { wallet: true })` or a wallet call directly in a tap or click handler, before waiting for any other work:
+
+- A successful reply to a call started in that handler, including `request(data)`, opens a 10-second window for 1 follow-up wallet call.
+- A successful reply to that follow-up opens another 10-second window.
+
+The wallet still asks the user to confirm. Wait for each call to be confirmed and finished before starting another.
+
+### `TelegramWidget.request(data)`
+
+A regular `request(data)` can also run in the background under the limits described in Telegram's [request reference](https://core.telegram.org/bots/widgets#requests-to-the-bot). A reply to a background request gives no new window for a wallet call.
+
+<Callout type="note">
+  Telegram limits each user to 5 queries per 5 seconds per bot, including background queries.
+</Callout>
+
+### `TelegramWidget.request(data, { wallet: true })`
+
+A `request(data, { wallet: true })` can create a profile wallet if the user has none. The bot receives its [address](/foundations/addresses/overview), balance, and display information as a `wallet_card`. The card can describe a different wallet from the one used on the current device to pay or sign, and it does not prove wallet control.
+
+<Callout type="note">
+  A private chat's [`getChat`](https://core.telegram.org/bots/api#getchat) result can also contain a profile card.
+</Callout>
+
+## `TelegramWidget.wallet.sendTransaction(transaction, data)`
+
+The `wallet.sendTransaction()` makes the wallet ask the user to confirm before submitting the `transaction`:
+
+| Transaction field | Type and restrictions                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------- |
+| `messages`        | Required array of 1 to 255 messages.                                                                          |
+| `valid_until`     | Optional UNIX timestamp in seconds, an integer from `1` through `4294967295`. An expired request is rejected. |
+| `network`         | Optional ID: `'-239'` for mainnet or `'-3'` for testnet. Telegram Money only supports the mainnet, `'-239'`.  |
+| `from`            | Optional [raw][ra] or [user-friendly][uf] address. If supplied, it must match the device's sending wallet.    |
+
+[ra]: /foundations/addresses/formats#raw-format
+[uf]: /foundations/addresses/formats#user-friendly-format
+
+<Callout type="note">
+  The `transaction` object in the widget uses `valid_until`, not the TON Connect SDK's convenience field `validUntil`.
+</Callout>
+
+Each entry in the `messages` array has these fields:
+
+| Message field | Type and restrictions                                                                                             |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `address`     | Required 48-character [user-friendly address][uf]. Raw addresses are rejected.                                    |
+| `amount`      | Required nanogram amount as a decimal string: `0` or a positive integer without leading zeros, at most 37 digits. |
+| `payload`     | Optional Base64-encoded message-body [bag of cells (BoC)][boc], at most 8192 encoded characters.                  |
+| `stateInit`   | Optional Base64-encoded `StateInit` BoC, at most 8192 encoded characters.                                         |
+
+[boc]: /foundations/serialization/boc
+
+The combined encoded length of all `payload` and `stateInit` values is at most 65,536 characters. Additional fields, including structured `items`, `extra_currency`, and `validUntil`, are rejected.
+
+A transaction returned in `answerWidgetQuery` must also fit within the 1024-byte answer limit, including JSON overhead.
+
+<Callout type="note">
+  The [TON Connect's `transaction` construction guide](/applications/ton-connect/how-to/send-transaction) describes message bodies and token transfers. Use **raw** `messages` with the widget.
+</Callout>
+
+For a simple transfer, replace `<RECIPIENT_ADDRESS>` with the destination and `<AMOUNT_IN_NANOGRAMS>` with the amount. `1` Gram is equal to `1_000_000_000` nanograms.
+
+```js title="Simple transaction payload"
+// Not runnable: replace the placeholders and invoke from a widget.
+const transaction = {
+  valid_until: Math.floor(Date.now() / 1000) + 300, // 5 minutes
+  network: '-239', // mainnet
+  messages: [{
+    address: '<RECIPIENT_ADDRESS>', // where to send the Grams to
+    amount: '<AMOUNT_IN_NANOGRAMS>', // e.g. 1_000_000_000 to send 1 Gram
+  }],
+};
+```
+
+<Callout
+  type="note"
+  title="Sender-dependent transactions"
+>
+  The profile wallet card in Telegram Money can describe a different wallet from the device wallet used to pay or sign, so it cannot reliably determine `from`. For a sender-dependent transaction, such as a jetton transfer, a verified `signData` result can identify the device wallet before the bot prepares the transaction.
+
+  Set `from` to the wallet address from the verified signature. If the user switches wallets, verify a new signature and build a new transaction.
+</Callout>
+
+### Track and verify a payment
+
+A `sent_transaction` query provides `query.type.wallet` and `query.type.msg_hash`, the normalized external message hash as 64 lowercase hexadecimal characters. To use the [TON Connect's message lookup guide](/applications/ton-connect/how-to/message-lookup), parse those values instead of deriving the account and hash from a wallet response BoC:
+
+```ts title="Inputs from a sent_transaction query"
+// Not runnable: set query to a sent_transaction update.
+import { Address } from '@ton/core';
+import { Buffer } from 'node:buffer';
+
+const account = Address.parse(query.type.wallet.address);
+const targetInMessageHash = Buffer.from(query.type.msg_hash, 'hex');
+```
+
+The bot can reply with a status such as `pending` while its backend verifies the payment. After finding the transaction, check the recipient, asset, amount, execution outcome, and finality before crediting the order.
+
+<Callout type="note">
+  The [payment processing guide](/applications/payments/overview) describes these checks.
+</Callout>
+
+Record a payment attempt for the order before returning the transaction. If Telegram delivers the same query again, reuse that attempt since the `data` string travels with the query. To match an on-chain transfer to an order, use a dedicated deposit address, an invoice payload, or a contract operation containing an order identifier.
+
+<Callout type="note">
+  The [Gram deposits](/applications/payments/gram) and [jetton deposits](/applications/payments/jettons) guides describe deposit processing.
+</Callout>
+
+After submission, the transfer can still go through if the widget times out, the bot reply fails, or Telegram loses the update. Before letting the user pay again, check whether the first transfer went through. Account for transaction expiry, on-chain finality, and delays in the lookup results. Credit an order once and retain a recovery path for duplicate or unmatched deposits.
+
+### Example Gram checkout
+
+- Use a separate deposit address for each order.
+- Store the address in user-friendly format, the amount as a string in nanograms, and the attempt's expiry as a UNIX timestamp in seconds.
+- Prepare `widgetMessage` with the chat, the widget HTML, and a caption with a checkout link. For example, use `{"orderRef":"order:123","status":"ready"}` as the initial `chat_data` string.
+
+```js title="Send the checkout widget"
+// Not runnable: initialize bot and widgetMessage before sending.
+await bot.sendWidget({ ...widgetMessage, allow_queries: true });
+```
+
+At the first draw and after each state update, pass the current `chat_data` string to `renderCheckout(chatData)`. The function reads the order reference and payment status from that string. When the user taps <kbd>Pay</kbd>, the widget asks the bot for a transaction and calls the wallet as soon as the reply arrives, subject to the [interaction requirements](#interaction-requirements).
+
+```html title="Widget checkout"
+<!-- Not runnable: embed in a widget and call renderCheckout with chat_data. -->
+<button id="pay" type="button" hidden>Pay</button>
+<p id="payment-status" role="status"></p>
+
+<script>
+  function renderCheckout(chatData) {
+    const { orderRef, status } = JSON.parse(chatData || '{}');
+    const pay = document.getElementById('pay');
+    const paymentStatus = document.getElementById('payment-status');
+    const wallet = TelegramWidget.wallet;
+
+    pay.hidden = status !== 'ready' || wallet === null;
+    if (pay.hidden) {
+      paymentStatus.textContent =
+        status === 'paid'
+        ? 'Paid'
+        : 'Open the checkout link to pay.';
+      return;
+    }
+
+    pay.onclick = async () => {
+      pay.disabled = true;
+      let message = 'Open the checkout link to check the order status.';
+
+      try {
+        const { result } = await TelegramWidget.request(orderRef);
+        const { transaction } = JSON.parse(result ?? '{}');
+        if (transaction) {
+          const { result: answer } = await wallet.sendTransaction(
+            transaction,
+            orderRef,
+          );
+          if (answer === 'pending') {
+            message = 'Checking payment…';
+          }
+        }
+      } catch {
+        // A payment may still be in progress.
+      }
+
+      if (!pay.hidden) {
+        paymentStatus.textContent = message;
+        pay.disabled = false;
+      }
+    };
+  }
+</script>
+```
+
+For checkout queries, call `handleCheckoutUpdate(update, kind, orderRef)` from the bot's update handler. Pass the authenticated Telegram update, the query's type as `kind`, and its `data` label as `orderRef`. The handler reads `update.widget_query` and routes `data` to transaction preparation and `sent_transaction` to payment verification.
+
+The `orders` store checks that the user identified by `query.from.id` can access the order on both paths. `reservePayment` atomically reserves one attempt per order before returning a transaction. It rejects new queries while an earlier attempt may still succeed, including after a timeout or widget recreation.
+
+Reuse the result for a redelivered query. Release the reservation only after resolving the attempt and checking for delayed transfers. The `verificationQueue` passes the submission to the backend's payment worker:
+
+```js title="Process widget queries in the bot"
+// Not runnable: initialize bot, orders, and verificationQueue, then call the handler.
+async function handleCheckoutUpdate(update, kind, orderRef) {
+  const query = update.widget_query;
+  if (!query) {
+    return;
+  }
+
+  const answer = { widget_query_id: query.id };
+
+  try {
+    if (kind === 'data') {
+      const attempt = await orders.reservePayment(
+        orderRef,
+        query.from.id,
+        query.id,
+      );
+      if (attempt) {
+        answer.data = JSON.stringify({
+          transaction: {
+            valid_until: attempt.validUntil,
+            network: '-239',
+            messages: [{
+              address: attempt.depositAddress,
+              amount: attempt.amountNanograms,
+            }],
+          },
+        });
+      }
+    } else if (kind === 'sent_transaction') {
+      const attempt = await orders.findPaymentAttempt(
+        orderRef,
+        query.from.id,
+      );
+      if (attempt) {
+        await verificationQueue.enqueue({
+          attemptId: attempt.id,
+          walletAddress: query.type.wallet.address,
+          messageHash: query.type.msg_hash,
+        });
+        answer.data = 'pending';
+      }
+    }
+  } catch (error) {
+    console.error('Checkout query failed', error);
+  }
+
+  await bot.answerWidgetQuery(answer);
+}
+```
+
+Update `chat_data` to `pending` when an attempt is reserved. After the payment worker [verifies the transfer](#track-and-verify-a-payment) and credits the order, update the message with the original message identifiers and the same order reference.
+
+The new `chat_data` makes `renderCheckout` display "Paid":
+
+```js title="Show the credited order in the widget"
+// Not runnable: initialize bot and provide the credited order.
+await bot.editMessageWidgetData({
+  ...order.messageIds,
+  chat_data: JSON.stringify({ orderRef: order.ref, status: 'paid' }),
+});
+```
+
+## `TelegramWidget.wallet.signData(payload, data)`
+
+The wallet asks the user to confirm before signing 1 payload. It does not submit a transaction.
+
+| `type`     | Required fields  | Limits                                                                                                                              |
+| ---------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `'text'`   | `text`           | Nonempty UTF-8 text, at most 4096 UTF-8 bytes.                                                                                      |
+| `'binary'` | `bytes`          | Nonempty Base64, at most 4096 encoded characters.                                                                                   |
+| `'cell'`   | `schema`, `cell` | [TL-B](/foundations/tlb/overview) schema of 1 to 1024 UTF-8 bytes or a nonempty Base64 cell BoC of at most 4096 encoded characters. |
+
+- Text and schema strings must be well-formed and contain no null character (`U+0000`).
+- Each variant accepts optional `network` and `from`, subject to the transaction's wallet constraints.
+- An application-supplied `domain` and other extra fields are rejected. Telegram sets the signing domain to `bot<BOT_ID>`, where `<BOT_ID>` is the sending bot's numeric identifier. For example, the domain can be `bot123456789`.
+
+### Wallet result fields
+
+The Bot API's [`WidgetQueryWallet`](https://core.telegram.org/bots/api#widgetquerywallet) describes the wallet that performed the action. It contains `address`, a cached `amount` in nanograms, and optional `public_key` and `state_init`. The key is hexadecimal and the `StateInit` is a Base64-encoded BoC — they are omitted together.
+
+<Callout type="caution">
+  The cached balance cannot serve as verification of a payment — it is only meant to display past data.
+</Callout>
+
+- For a `sign_data` query, `query.type.sign_data` is a JSON string containing `signature`, `address`, `timestamp`, `domain`, and `payload`. Its `signature` is Base64-encoded and its `address` is **raw**.
+- For a `sent_transaction` query, `query.type.msg_hash` identifies the normalized external message.
+
+### Verify a widget signature
+
+The bot can use a signature to authenticate wallet control or approve an operation:
+
+1. In an authenticated widget query, use `from.id` to issue a short-lived, unique, single-use challenge for that Telegram user, network, and operation. Include the challenge in the payload to be signed, because the separate `data` label is **not** signed.
+1. On the resulting `sign_data` query, require `from.id` to match the challenge user. Parse `query.type.sign_data` as JSON. Parse and compare its `address` with `query.type.wallet.address`, since one address can be **raw** and the other **user-friendly**.
+1. Check the exact expected payload, the configured `bot<BOT_ID>` domain, and the timestamp. Bind the expected network to the challenge and use that network when verifying the wallet: the signed message **does not** contain a network identifier.
+1. Establish the signing key for that wallet using the [wallet-specific rules](/applications/ton-connect/how-to/ton-proof#obtain-the-public-key). Verify the signature using the [text and binary signature verifier](/applications/ton-connect/how-to/sign-data#verifying-text-and-binary-signatures) or [cell signature verifier](/applications/ton-connect/how-to/sign-data#verifying-cell-signatures). If `state_init` is absent, require another trusted method to establish the key for the address. Reject the result otherwise.
+1. Check that the challenge matches, is unused, and is still valid in the same operation that marks it used. A database transaction can perform both steps together. Accept the authentication or approval after the operation succeeds.
+
+<Callout type="note">
+  [WalletTg](/contracts/standard/wallets/telegram/overview) can rotate its signing key without changing its address. Verify its current key according to the linked wallet-specific rules for every new signature.
+</Callout>
+
+## Message state and forwards
+
+Telegram's [state and forwarding reference](https://core.telegram.org/bots/widgets#the-widgets-state) describes how shared state appears. Viewers can read `public_data` wherever it does. As such, apply the same [privacy rules as for `chat_data`](#update-message-state):
+
+- When filtering update types, subscribe to `shared_widget_query` to receive queries from forwarded shared widgets.
+- To update a shared widget, call [`editSharedWidgetData`](https://core.telegram.org/bots/api#editsharedwidgetdata) with the `widget_id` supplied by the query.
+
+<Callout type="caution">
+  Currently, group, inline-mode, and forwarded widgets are only [supported on the Telegram's test server](https://core.telegram.org/bots/widgets#availability).
+</Callout>
+
+## Continue in a Mini App
+
+Call [`openTelegramLink()`](https://core.telegram.org/bots/widgets#storage-links-and-haptics) directly in the tap or click handler for the button that opens the Mini App. Put the `order` reference in the link's `startapp` parameter. The Mini App must [validate the Telegram user](/applications/ton-connect/how-to/ton-proof#bind-a-telegram-user-to-a-wallet) and authorize access to the order.
+
+<Callout type="note">
+  For other links and haptics, see the [Telegram's widget link reference](https://core.telegram.org/bots/widgets#storage-links-and-haptics).
+</Callout>
+
+## Errors and what they mean
+
+Any invalid arguments throw `TypeError`, including bad URLs, request `data` beyond [required limits](https://core.telegram.org/bots/widgets#limits), malformed `transaction` or a field outside of TON Connect's set.
+
+Additionally, there are [various limits](https://core.telegram.org/bots/widgets#limits) that, if exceeded in a widget, would result in an error. For instance, `WIDGET_RESULT_TOO_LARGE` means that the answer `data` went beyond the required limit.
+
+Finally, if a call starts and later fails, its promise rejects with [`WidgetRequestError`](https://core.telegram.org/bots/widgets#widgetrequesterror). In particular:
+
+- `REJECTED` means the user declined,
+- `BAD_REQUEST` means the wallet refused the request,
+- and `TIMEOUT` means the bot did not answer in time.
+
+For the complete list, see the Telegram's [widget request error reference](https://core.telegram.org/bots/widgets#widgetrequesterror) and [widget limits](https://core.telegram.org/bots/widgets#limits).
+
+<Callout type="caution">
+  For an uncertain payment outcome, [check whether the previous transfer went through](#track-and-verify-a-payment) before allowing a retry.
+</Callout>
