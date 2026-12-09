@@ -71,6 +71,11 @@ paths:
           description: Account address in hex, base64, or base64url form.
           schema:
             type: string
+        - name: initiated_by_account
+          in: query
+          description: Filter by whether the trace root transaction belongs to `account`. Requires `account`.
+          schema:
+            type: boolean
         - name: tx_hash
           in: query
           description: Find actions by transaction hash.
@@ -149,6 +154,10 @@ paths:
                 enum:
                 - call_contract
                 - contract_deploy
+                - change_wallet_key
+                - create_pq_keys
+                - dedust_v2_claim_fees
+                - dedust_v2_claim_reward
                 - gasless_request
                 - ton_transfer
                 - auction_bid
@@ -212,6 +221,15 @@ paths:
                 - nft_cancel_sale
                 - nft_discovery
                 - nft_finish_auction
+                - nft_fixed_sale_cancel
+                - nft_fixed_sale_create
+                - nft_fixed_sale_purchase
+                - nft_fixed_sale_update
+                - nft_offer_accept
+                - nft_offer_cancel
+                - nft_offer_create
+                - nft_offer_expire
+                - nft_offer_signed_cancel
                 - nft_purchase
                 - nft_put_on_auction
                 - nft_put_on_sale
@@ -243,6 +261,10 @@ paths:
                 enum:
                 - call_contract
                 - contract_deploy
+                - change_wallet_key
+                - create_pq_keys
+                - dedust_v2_claim_fees
+                - dedust_v2_claim_reward
                 - gasless_request
                 - ton_transfer
                 - auction_bid
@@ -306,6 +328,15 @@ paths:
                 - nft_cancel_sale
                 - nft_discovery
                 - nft_finish_auction
+                - nft_fixed_sale_cancel
+                - nft_fixed_sale_create
+                - nft_fixed_sale_purchase
+                - nft_fixed_sale_update
+                - nft_offer_accept
+                - nft_offer_cancel
+                - nft_offer_create
+                - nft_offer_expire
+                - nft_offer_signed_cancel
                 - nft_purchase
                 - nft_put_on_auction
                 - nft_put_on_sale
@@ -395,6 +426,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RequestError"
+        "422":
+          description: Invalid query parameters or `initiated_by_account` without `account`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndexError"
   /api/v3/addressBook:
     get:
       security:
@@ -524,7 +561,7 @@ paths:
             type: string
       responses:
         "200":
-          description: Balance changes. An action absent from the selected trace returns null maps.
+          description: Balance changes for the selected trace or action.
           content:
             application/json:
               schema:
@@ -536,7 +573,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/IndexError"
         "404":
-          description: The action ID could not be resolved to a trace.
+          description: The trace or action was not found, or the action does not belong to the supplied trace.
           content:
             application/json:
               schema:
@@ -3543,6 +3580,11 @@ components:
           - $ref: '#/components/schemas/ActionDetailsAuctionOutbid'
           - $ref: '#/components/schemas/ActionDetailsCallContract'
           - $ref: '#/components/schemas/ActionDetailsChangeDns'
+          - $ref: '#/components/schemas/ActionDetailsChangeWalletKey'
+          - $ref: '#/components/schemas/ActionDetailsCreatePqKeys'
+          - $ref: '#/components/schemas/ActionDetailsDedustV2ClaimFees'
+          - $ref: '#/components/schemas/ActionDetailsDedustV2ClaimReward'
+          - $ref: '#/components/schemas/ActionDetailsGaslessRequest'
           - $ref: '#/components/schemas/ActionDetailsCocoonClientChangeSecretHash'
           - $ref: '#/components/schemas/ActionDetailsCocoonClientIncreaseStake'
           - $ref: '#/components/schemas/ActionDetailsCocoonClientRegister'
@@ -5234,6 +5276,8 @@ components:
           type: string
         frozen_hash:
           type: string
+          nullable: true
+          description: Frozen account state hash, or null when the account is not frozen.
         last_transaction_hash:
           type: string
         last_transaction_lt:
@@ -8038,6 +8082,123 @@ components:
           format: byte
           nullable: true
         comment:
+          type: string
+    ActionDetailsChangeWalletKey:
+      type: object
+      properties:
+        source:
+          type: string
+          nullable: true
+        destination:
+          type: string
+          nullable: true
+        new_public_key:
+          type: string
+          nullable: true
+        rotation_signature:
+          type: string
+          nullable: true
+        encrypted_old_private_key:
+          type: string
+          nullable: true
+    ActionDetailsDedustV2ClaimFees:
+      type: object
+      properties:
+        dex:
+          type: string
+          nullable: true
+        source:
+          type: string
+          nullable: true
+        pool:
+          type: string
+          nullable: true
+        position:
+          type: string
+          nullable: true
+        asset_1:
+          type: string
+          nullable: true
+        asset_2:
+          type: string
+          nullable: true
+        amount_1:
+          type: string
+          nullable: true
+        amount_2:
+          type: string
+          nullable: true
+        user_jetton_wallet_1:
+          type: string
+          nullable: true
+        user_jetton_wallet_2:
+          type: string
+          nullable: true
+        dex_jetton_wallet_1:
+          type: string
+          nullable: true
+        dex_jetton_wallet_2:
+          type: string
+          nullable: true
+    ActionDetailsDedustV2ClaimReward:
+      type: object
+      properties:
+        dex:
+          type: string
+          nullable: true
+        source:
+          type: string
+          nullable: true
+        pool:
+          type: string
+          nullable: true
+        position:
+          type: string
+          nullable: true
+        asset:
+          type: string
+          nullable: true
+        amount:
+          type: string
+          nullable: true
+        user_jetton_wallet:
+          type: string
+          nullable: true
+        dex_jetton_wallet:
+          type: string
+          nullable: true
+    ActionDetailsGaslessRequest:
+      type: object
+      properties:
+        source:
+          type: string
+          nullable: true
+        destination:
+          type: string
+          nullable: true
+        value:
+          type: string
+          nullable: true
+    ActionDetailsCreatePqKeys:
+      type: object
+      description: RSVK public key commitments. Version 2 uses SHA-512 hashes encoded as 128 hex digits.
+      properties:
+        wallet:
+          type: string
+          nullable: true
+        value:
+          type: string
+          nullable: true
+        version:
+          type: integer
+          minimum: 0
+          maximum: 255
+        network_global_id:
+          type: integer
+          format: int32
+        ml_dsa_44_hash:
+          type: string
+        slh_dsa_sha2_192s_hash:
           type: string
     BalanceChangesResult:
       type: object
