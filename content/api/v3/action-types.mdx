@@ -35,6 +35,8 @@ Use these type names with `action_type` or `exclude_action_type`. Refer to the [
 ### Contracts and currency
 
 - `call_contract`: Send a message that calls a smart contract.
+- `change_wallet_key`: Rotate a wallet key.
+- `create_pq_keys`: Publish post-quantum public key commitments.
 - `contract_deploy`: Deploy a smart contract to an account.
 - `gasless_request`: Submit a [gasless transaction](/contracts/standard/wallets/gasless) request.
 - `tick_tock`: Execute a [system](/foundations/system)-triggered tick or tock transaction.
@@ -85,6 +87,8 @@ Use these type names with `action_type` or `exclude_action_type`. Refer to the [
 
 - `dex_deposit_liquidity`: Deposit assets into a liquidity pool.
 - `dex_withdraw_liquidity`: Withdraw assets from a liquidity pool.
+- `dedust_v2_claim_fees`: Claim fees from a position.
+- `dedust_v2_claim_reward`: Claim a reward from a position.
 - `tonco_deploy_pool`: Deploy a concentrated liquidity pool.
 - `stake_deposit`: Deposit stake.
 - `stake_withdrawal`: Withdraw stake.
@@ -168,7 +172,7 @@ Use these type names with `action_type` or `exclude_action_type`. Refer to the [
 
 ## Classification presets
 
-The `supported_action_types` field works with either version presets or broad category shortcuts, not with specific action types. If neither the `supported_action_types` field nor the `X-Actions-Version` header is supplied, the following endpoints that support both default to `latest`: [`GET /actions`](/api/v3/actions-and-traces/get-actions), [`GET /traces`](/api/v3/actions-and-traces/get-traces), [`GET /pendingActions`](/api/v3/actions-and-traces/get-pending-actions), and [`GET /pendingTraces`](/api/v3/actions-and-traces/get-pending-traces). The header takes priority over the field.
+The `supported_action_types` field accepts individual action types, version presets, and category shortcuts. If neither the `supported_action_types` field nor the `X-Actions-Version` header is supplied, the following endpoints that support both default to `latest`: [`GET /actions`](/api/v3/actions-and-traces/get-actions), [`GET /traces`](/api/v3/actions-and-traces/get-traces), [`GET /pendingActions`](/api/v3/actions-and-traces/get-pending-actions), and [`GET /pendingTraces`](/api/v3/actions-and-traces/get-pending-traces). The header takes priority over the field.
 
 The `v1` version presets are always included in the list, even when an explicit `supported_action_types` value is provided and replaces `latest`. Category shortcuts extend that baseline and do not filter results to the category. For example, `supported_action_types=jettons` also supports the other `v1` types.
 
@@ -274,6 +278,8 @@ Repeat `supported_action_types` to combine selections. For instance, `supported_
       - `nft_fixed_sale_update`,
       - `nft_fixed_sale_purchase`,
       - `nft_fixed_sale_cancel`.
+    - `v7` adds:
+      - `create_pq_keys`.
   </Accordion>
 
   <Accordion
