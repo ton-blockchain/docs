@@ -1,0 +1,27 @@
+name: Setup wip-docs-tool
+inputs:
+  token:
+    description: Token for downloading the release asset
+    required: false
+runs:
+  using: composite
+  steps:
+    - name: Setup wip-docs-tool
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        IS_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        IS_DEPENDABOT_WITHOUT_TOKEN: ${{ github.actor == 'dependabot[bot]' && inputs.token == '' }}
+      run: |
+        if [ "$IS_FORK" = true ] || [ "$IS_DEPENDABOT_WITHOUT_TOKEN" = true ]; then
+          printf '#!/usr/bin/env bash\necho "Not available in forks or Dependabot."\n' > "$RUNNER_TEMP/wip-docs-tool"
+          chmod +x "$RUNNER_TEMP/wip-docs-tool"
+        else
+          gh release download v0 \
+            --repo novusnota/wip-docs-tool \
+            --pattern wip-docs-tool-x86_64-unknown-linux-musl.tar.gz \
+            --dir "$RUNNER_TEMP"
+          tar -xzf "$RUNNER_TEMP/wip-docs-tool-x86_64-unknown-linux-musl.tar.gz" -C "$RUNNER_TEMP"
+          test -x "$RUNNER_TEMP/wip-docs-tool"
+        fi
+        echo "$RUNNER_TEMP" >> "$GITHUB_PATH"

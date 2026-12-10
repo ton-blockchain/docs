@@ -46,6 +46,11 @@ jobs:
           key: ${{ runner.os }}-next-cache-node-${{ env.NODE_VERSION }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('**/*.[jt]s', '**/*.[jt]sx', '**/*.md', '**/*.mdx', 'next.config.*', 'vercel.json') }}
           restore-keys: ${{ runner.os }}-next-cache-node-${{ env.NODE_VERSION }}-${{ hashFiles('package-lock.json') }}-
 
+      - name: Setup wip-docs-tool
+        uses: ./.github/actions/setup-wip-docs-tool
+        with:
+          token: ${{ secrets.SECRET_TOOL_TOKEN }}
+
       - name: Install dependencies
         run: |
           corepack enable
