@@ -1,7 +1,7 @@
 // Node.js
-import { existsSync, readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 
 // Remark
 import { remark } from 'remark';
@@ -210,6 +210,57 @@ export function hasStub(parser, filepath) {
     }
   });
   return res;
+}
+
+/**
+ * List existing regular files tracked by Git or untracked and unignored.
+ * Run from the repository root to get repository-relative paths.
+ * @returns {string[]}
+ */
+export function getRepoFiles() {
+  return execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
+    encoding: 'utf8',
+  })
+    .split('\0')
+    .filter((file) => file && lstatSync(file, { throwIfNoEntry: false })?.isFile());
+}
+
+/**
+ * Return the supplied paths that Git would ignore as untracked files.
+ * @param paths {string[]} Repository-relative paths
+ * @returns {Set<string>}
+ */
+export function getIgnoredPaths(paths) {
+  if (paths.length === 0) return new Set();
+  const { status, stdout, stderr, error } = spawnSync('git', ['check-ignore', '--stdin', '-z'], {
+    input: paths.join('\0') + '\0',
+    encoding: 'utf8',
+  });
+  // Git exits with 1 when none of the paths are ignored.
+  if (status !== 0 && status !== 1) throw error ?? new Error(stderr);
+  return new Set(stdout.split('\0').filter(Boolean));
+}
+
+/**
+ * Resolve a content page's public route, accounting for route groups and sibling index pages.
+ * @param file {string} Repository-relative Markdown path under content/
+ * @param files {ReadonlySet<string>} Existing repository-relative paths
+ * @returns {string}
+ */
+export function getContentRoute(file, files) {
+  const route = file
+    .slice('content/'.length)
+    .replace(/\.mdx?$/i, '')
+    .split('/')
+    .filter((part) => !/^\(.+\)$/.test(part))
+    .join('/');
+  if (route === 'index') return '/';
+  if (route.endsWith('/index')) {
+    const parent = route.slice(0, -'/index'.length);
+    if (!files.has(`content/${parent}.md`) && !files.has(`content/${parent}.mdx`))
+      return `/${parent}`;
+  }
+  return `/${route}`;
 }
 
 /**
