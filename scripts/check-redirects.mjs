@@ -190,9 +190,13 @@ const checkExist = (config) => {
   const pathFindFiles = (path) => {
     const cleanedPath = path.replace(/^\/+/, '').replace(/#.*$/, '').replace(/\?.*$/, '');
     const relPath = cleanedPath === '' ? 'content' : `content/${cleanedPath}`;
-    const existingFiles = [`${relPath}/index.mdx`, `${relPath}.mdx`, `${relPath}`].filter(
-      (it) => existsSync(it) && statSync(it).isFile(),
-    );
+    const existingFiles = [
+      `${relPath}/index.mdx`,
+      `${relPath}/index.md`,
+      `${relPath}.mdx`,
+      `${relPath}.md`,
+      `${relPath}`,
+    ].filter((it) => existsSync(it) && statSync(it).isFile());
 
     if (existingFiles.length === 0) {
       return { files: 'none' };

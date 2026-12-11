@@ -12,8 +12,8 @@ function truncateText(value: ReactNode, maxLength: number) {
   return `${value.slice(0, maxLength - 1).trimEnd()}…`;
 }
 
-const interRegular = readFileSync('./public/fonts/Inter-Regular.ttf');
-const interSemiBold = readFileSync('./public/fonts/Inter-SemiBold.ttf');
+const interRegular = readFileSync('./public/fonts/inter-regular.ttf');
+const interSemiBold = readFileSync('./public/fonts/inter-semi-bold.ttf');
 const tonDocsLogomark = toSvgDataUri(readFileSync('./public/logo/dark.svg', 'utf8'));
 const bgImage = toSvgDataUri(readFileSync('./public/logo/og-image-bg.svg', 'utf8'));
 
