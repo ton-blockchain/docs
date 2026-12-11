@@ -3,7 +3,11 @@
   "info": {
     "title": "TON HTTP API C++",
     "description": "This API enables HTTP access to TON blockchain - getting accounts and wallets information, looking up blocks and transactions, sending messages to the blockchain, calling get methods of smart contracts, and more.\n\nIn addition to REST API, all methods are available through a JSON-RPC endpoint  with `method` equal to method name and `params` passed as a dictionary.\n\nThe response contains a JSON object, which always has a boolean field `ok` and either `error` or `result`. If `ok` equals true, the request was successful and the result of the query can be found in the `result` field. In case of an unsuccessful request, `ok` equals false and the error is explained in the `error`.\n\nAPI Key should be sent either as `api_key` query parameter or `X-API-Key` header\n",
-    "version": "v2.1.17-7e98895"
+    "version": "v2.1.17-7e98895",
+    "contact": {
+      "name": "TON Center support",
+      "url": "https://t.me/toncenter_help_bot"
+    }
   },
   "servers": [
     {
@@ -976,7 +980,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TonlibResponse"
+                  "$ref": "#/components/schemas/TransactionsV2Response"
                 }
               }
             }
@@ -1032,7 +1036,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TonlibResponse"
+                  "$ref": "#/components/schemas/TransactionsV2Response"
                 }
               }
             }
@@ -1878,7 +1882,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TonlibResponse"
+                  "$ref": "#/components/schemas/ShardsResponse"
                 }
               }
             }
@@ -1934,7 +1938,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TonlibResponse"
+                  "$ref": "#/components/schemas/ShardsResponse"
                 }
               }
             }
@@ -3056,7 +3060,7 @@
             "schema": {
               "type": "array",
               "items": {
-                "type": "#/components/schemas/TonHash"
+                "$ref": "#/components/schemas/TonHash"
               }
             }
           }
@@ -3148,7 +3152,7 @@
           "RPC"
         ],
         "summary": "JSON-RPC endpoint",
-        "description": "All API methods are available through this single endpoint using JSON-RPC 2.0 protocol. Send the method name in the `method` field and parameters as a dictionary in `params`. Useful for calling multiple methods in sequence or when JSON-RPC is preferred over REST.",
+        "description": "All API methods are available through this single endpoint. Send the method name in the `method` field and parameters as a dictionary in `params`. Responses do not include `jsonrpc` or `id`. Useful for calling multiple methods in sequence or when JSON-RPC-style requests are preferred over REST.",
         "operationId": "jsonRPC_post",
         "requestBody": {
           "content": {
@@ -3662,7 +3666,7 @@
         "schema": {
           "type": "string",
           "x-usrv-cpp-type": "std::int64_t",
-          "default": 0
+          "default": "0"
         }
       },
       "archivalOptional": {
@@ -3736,7 +3740,7 @@
                 },
                 "@extra": {
                   "type": "string",
-                  "description": "Extra data passed through from the request."
+                  "description": "Additional response metadata."
                 }
               }
             },
@@ -3779,7 +3783,7 @@
                 },
                 "@extra": {
                   "type": "string",
-                  "description": "Extra data passed through from the request."
+                  "description": "Additional response metadata."
                 }
               }
             },
@@ -3822,7 +3826,7 @@
                 },
                 "@extra": {
                   "type": "string",
-                  "description": "Extra data passed through from the request."
+                  "description": "Additional response metadata."
                 }
               }
             },
@@ -3865,7 +3869,7 @@
                 },
                 "@extra": {
                   "type": "string",
-                  "description": "Extra data passed through from the request."
+                  "description": "Additional response metadata."
                 }
               }
             },
@@ -3908,7 +3912,7 @@
                 },
                 "@extra": {
                   "type": "string",
-                  "description": "Extra data passed through from the request."
+                  "description": "Additional response metadata."
                 }
               }
             },
@@ -3951,7 +3955,7 @@
                 },
                 "@extra": {
                   "type": "string",
-                  "description": "Extra data passed through from the request."
+                  "description": "Additional response metadata."
                 }
               }
             },
@@ -3994,7 +3998,7 @@
                 },
                 "@extra": {
                   "type": "string",
-                  "description": "Extra data passed through from the request."
+                  "description": "Additional response metadata."
                 }
               }
             },
@@ -4088,7 +4092,7 @@
                 },
                 "@extra": {
                   "type": "string",
-                  "description": "Extra data passed through from the request."
+                  "description": "Additional response metadata."
                 }
               }
             },
@@ -4137,7 +4141,7 @@
                 },
                 "@extra": {
                   "type": "string",
-                  "description": "Extra data passed through from the request."
+                  "description": "Additional response metadata."
                 }
               }
             },
@@ -4183,7 +4187,7 @@
                 },
                 "@extra": {
                   "type": "string",
-                  "description": "Extra data passed through from the request."
+                  "description": "Additional response metadata."
                 }
               }
             },
@@ -4234,7 +4238,7 @@
                 },
                 "@extra": {
                   "type": "string",
-                  "description": "Extra data passed through from the request."
+                  "description": "Additional response metadata."
                 }
               }
             },
@@ -4281,7 +4285,7 @@
                 },
                 "@extra": {
                   "type": "string",
-                  "description": "Extra data passed through from the request."
+                  "description": "Additional response metadata."
                 }
               }
             },
@@ -4330,7 +4334,7 @@
                 },
                 "@extra": {
                   "type": "string",
-                  "description": "Extra data passed through from the request."
+                  "description": "Additional response metadata."
                 }
               }
             },
@@ -4373,7 +4377,7 @@
                 },
                 "@extra": {
                   "type": "string",
-                  "description": "Extra data passed through from the request."
+                  "description": "Additional response metadata."
                 }
               }
             },
@@ -4424,7 +4428,7 @@
                 },
                 "@extra": {
                   "type": "string",
-                  "description": "Extra data passed through from the request."
+                  "description": "Additional response metadata."
                 }
               }
             },
@@ -4470,7 +4474,7 @@
                 },
                 "@extra": {
                   "type": "string",
-                  "description": "Extra data passed through from the request."
+                  "description": "Additional response metadata."
                 }
               }
             },
@@ -4513,7 +4517,7 @@
                 },
                 "@extra": {
                   "type": "string",
-                  "description": "Extra data passed through from the request."
+                  "description": "Additional response metadata."
                 }
               }
             },
@@ -4556,7 +4560,7 @@
                 },
                 "@extra": {
                   "type": "string",
-                  "description": "Extra data passed through from the request."
+                  "description": "Additional response metadata."
                 }
               }
             },
@@ -4599,7 +4603,7 @@
                 },
                 "@extra": {
                   "type": "string",
-                  "description": "Extra data passed through from the request."
+                  "description": "Additional response metadata."
                 }
               }
             },
@@ -4650,7 +4654,7 @@
                 },
                 "@extra": {
                   "type": "string",
-                  "description": "Extra data passed through from the request."
+                  "description": "Additional response metadata."
                 }
               }
             },
@@ -4698,7 +4702,7 @@
                 },
                 "@extra": {
                   "type": "string",
-                  "description": "Extra data passed through from the request."
+                  "description": "Additional response metadata."
                 }
               }
             },
@@ -5217,9 +5221,6 @@
         },
         "description": "Request to fetch transaction history for an account with optional pagination and filtering parameters."
       },
-      "TransactionsV2Request": {
-        "$ref": "#/components/schemas/TransactionsRequest"
-      },
       "TryLocateTxRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -5410,7 +5411,7 @@
           },
           "id": {
             "type": "string",
-            "description": "Request identifier. Echoed back in the response for matching async calls."
+            "description": "Request identifier. The API accepts this field but does not include it in responses."
           },
           "method": {
             "type": "string",
@@ -7361,10 +7362,7 @@
             "$ref": "#/components/schemas/ResultOk"
           },
           {
-            "$ref": "#/components/schemas/RunGetMethodStdResult"
-          },
-          {
-            "$ref": "#/components/schemas/RunGetMethodResult"
+            "$ref": "#/components/schemas/RunGetMethodResultVariants"
           },
           {
             "$ref": "#/components/schemas/DnsResolved"
@@ -7382,7 +7380,7 @@
         "discriminator": {
           "propertyName": "@type",
           "mapping": {
-            "ext.utils.detectAddress": "#/components/schemas/DetectAddress",
+            "ext.utils.detectedAddress": "#/components/schemas/DetectAddress",
             "ext.utils.detectedHash": "#/components/schemas/DetectHash",
             "raw.fullAccountState": "#/components/schemas/AddressInformation",
             "fullAccountState": "#/components/schemas/ExtendedAddressInformation",
@@ -7408,8 +7406,7 @@
             "smc.libraryResult": "#/components/schemas/LibraryResult",
             "raw.extMessageInfo": "#/components/schemas/ExtMessageInfo",
             "ok": "#/components/schemas/ResultOk",
-            "smc.runResult": "#/components/schemas/RunGetMethodStdResult",
-            "ext.runResult": "#/components/schemas/RunGetMethodResult",
+            "smc.runResult": "#/components/schemas/RunGetMethodResultVariants",
             "dns.resolved": "#/components/schemas/DnsResolved",
             "blocks.blockSignatures.simplex": "#/components/schemas/BlockSignaturesSimplex",
             "blocks.blockData": "#/components/schemas/BlockData",
@@ -7456,15 +7453,7 @@
           "@extra": {
             "type": "string",
             "title": "Extra information",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
-          },
-          "jsonrpc": {
-            "type": "string",
-            "description": "JSON-RPC protocol version identifier."
-          },
-          "id": {
-            "type": "string",
-            "description": "Echoed request identifier from the original JSON-RPC request."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -7499,69 +7488,11 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Extra data passed through from the request.",
+            "description": "Additional response metadata.",
             "title": "Extra information"
-          },
-          "jsonrpc": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
           }
         },
         "title": "TonlibErrorResponse"
-      },
-      "JsonRpcResponse": {
-        "allOf": [
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "jsonrpc",
-              "id"
-            ],
-            "properties": {
-              "jsonrpc": {
-                "type": "string",
-                "default": "2.0",
-                "description": "JSON-RPC protocol version identifier."
-              },
-              "id": {
-                "type": "string",
-                "description": "Request ID. Pass any string and it will be echoed in the response."
-              }
-            }
-          },
-          {
-            "$ref": "#/components/schemas/TonlibResponse"
-          }
-        ]
-      },
-      "JsonRpcErrorResponse": {
-        "allOf": [
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "jsonrpc",
-              "id"
-            ],
-            "properties": {
-              "jsonrpc": {
-                "type": "string",
-                "default": "2.0",
-                "description": "JSON-RPC protocol version identifier."
-              },
-              "id": {
-                "type": "string",
-                "description": "Request ID. Pass any string and it will be echoed in the response."
-              }
-            }
-          },
-          {
-            "$ref": "#/components/schemas/TonlibErrorResponse"
-          }
-        ]
       },
       "DetectAddress": {
         "type": "object",
@@ -8366,23 +8297,6 @@
         },
         "description": "Simple success response with no additional data."
       },
-      "SendBocResult": {
-        "oneOf": [
-          {
-            "$ref": "#/components/schemas/ResultOk"
-          },
-          {
-            "$ref": "#/components/schemas/ExtMessageInfo"
-          }
-        ],
-        "discriminator": {
-          "propertyName": "@type",
-          "mapping": {
-            "ok": "#/components/schemas/ResultOk",
-            "ext.messageInfo": "#/components/schemas/ExtMessageInfo"
-          }
-        }
-      },
       "Fees": {
         "type": "object",
         "additionalProperties": false,
@@ -9090,28 +9004,16 @@
         },
         "description": "Result of executing a smart contract get method. Contains the TVM exit code (0 or 1 means success), gas used, and the output stack with return values."
       },
-      "UnpackedAddress": {
-        "type": "object",
-        "additionalProperties": false,
-        "description": "Decoded address components extracted from a packed base64 address. Contains the workchain, raw hex account ID, and flags for bounceable and testnet formats.",
-        "properties": {
-          "workchain": {
-            "type": "integer",
-            "description": "Workchain ID extracted from the address: `0` for basechain, `-1` for masterchain."
+      "RunGetMethodResultVariants": {
+        "description": "Legacy and standardized get-method response formats.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/RunGetMethodResult"
           },
-          "bounceable": {
-            "type": "boolean",
-            "description": "Returns `true` if the user-friendly address was encoded in bounceable format (flag byte `0x11`); otherwise `false` (non-bounceable, flag byte `0x51`)."
-          },
-          "testnet": {
-            "type": "boolean",
-            "description": "Returns `true` if the user-friendly address has the testnet-only flag set (flag byte includes `0x80`); otherwise `false`. This is a metadata flag in the address encoding. The underlying account can exist on both testnet and mainnet."
-          },
-          "addr_hex": {
-            "type": "string",
-            "description": "The 256-bit `account_id` in hexadecimal (64 characters). Combined with `workchain`, this forms the raw address."
+          {
+            "$ref": "#/components/schemas/RunGetMethodStdResult"
           }
-        }
+        ]
       },
       "DetectAddressResponse": {
         "type": "object",
@@ -9132,7 +9034,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9155,7 +9057,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9173,12 +9075,12 @@
             "description": "Returns `true` if the request succeeded; otherwise `false`. See the `error` field for details."
           },
           "result": {
-            "type": "string",
+            "$ref": "#/components/schemas/PackAddress",
             "description": "Response data. Present only when `ok` is `true`."
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9201,7 +9103,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9224,7 +9126,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9247,7 +9149,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9270,7 +9172,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9288,12 +9190,12 @@
             "description": "Returns `true` if the request succeeded; otherwise `false`. See the `error` field for details."
           },
           "result": {
-            "$ref": "#/components/schemas/Int256",
+            "$ref": "#/components/schemas/AddressBalance",
             "description": "Response data. Present only when `ok` is `true`."
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9311,12 +9213,12 @@
             "description": "Returns `true` if the request succeeded; otherwise `false`. See the `error` field for details."
           },
           "result": {
-            "$ref": "#/components/schemas/AccountStateEnum",
+            "$ref": "#/components/schemas/AddressState",
             "description": "Response data. Present only when `ok` is `true`."
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9339,7 +9241,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9362,7 +9264,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9385,7 +9287,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9408,7 +9310,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9431,7 +9333,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9449,12 +9351,12 @@
             "description": "Returns `true` if the request succeeded; otherwise `false`. See the `error` field for details."
           },
           "result": {
-            "$ref": "#/components/schemas/TonBlockIdExt",
+            "$ref": "#/components/schemas/LookupBlock",
             "description": "Response data. Present only when `ok` is `true`."
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9477,7 +9379,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         },
         "description": "Response containing active shardchain blocks for a masterchain block."
@@ -9501,7 +9403,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9523,7 +9425,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9546,7 +9448,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9569,7 +9471,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9587,15 +9489,12 @@
             "description": "Returns `true` if the request succeeded; otherwise `false`. See the `error` field for details."
           },
           "result": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Transaction"
-            },
+            "$ref": "#/components/schemas/Transactions",
             "description": "Array of transaction objects, ordered newest-first. Each transaction contains the triggering inbound message, all outbound messages, fees in nanograms, timestamps, and the raw BoC (base64)."
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9618,7 +9517,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         },
         "description": "Response containing account transactions in V2 format."
@@ -9642,7 +9541,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9665,7 +9564,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9688,7 +9587,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9711,7 +9610,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9734,7 +9633,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9757,7 +9656,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9780,7 +9679,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9803,7 +9702,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9826,7 +9725,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9849,7 +9748,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -9872,7 +9771,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -10311,7 +10210,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -10334,7 +10233,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       },
@@ -10357,7 +10256,7 @@
           },
           "@extra": {
             "type": "string",
-            "description": "Optional request ID that can be passed in the request and received back in the response. Useful for matching async responses."
+            "description": "Additional response metadata."
           }
         }
       }
