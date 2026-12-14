@@ -472,3 +472,86 @@ export function getRedirects(config) {
 export function getRedirectsSet(config) {
   return Object.freeze(new Set(getRedirects(config)));
 }
+
+const redirectSegment = /^:([A-Za-z]\w*)(?:\(([\w-]+(?:\|[\w-]+)*)\)|\(\.\+\)|\*)?$/;
+
+/**
+ * Validate parameter references and expand literal alternatives in source order.
+ * @param {Redirect[]} redirects
+ * @returns {Redirect[]}
+ */
+export function expandRedirects(redirects) {
+  /** @type {Redirect[]} */
+  const expanded = [];
+  for (const redirect of redirects) {
+    const { source, destination } = redirect;
+    if (/\s/.test(source) || /\s/.test(destination)) {
+      throw new Error(`Whitespace in redirect: ${source} → ${destination}`);
+    }
+    if (!source.includes('/:') && !/:[A-Za-z]/.test(destination)) {
+      expanded.push(redirect);
+      continue;
+    }
+
+    /** @type {Set<string>} */
+    const names = new Set();
+    let variants = [redirect];
+    for (const segment of source.split('/')) {
+      if (!segment.startsWith(':')) continue;
+      const match = redirectSegment.exec(segment);
+      if (!match) throw new Error(`Unsupported segment "${segment}" in ${source}`);
+      const [, name, choices] = match;
+      if (names.has(name)) throw new Error(`Duplicate parameter :${name} in ${source}`);
+      names.add(name);
+      if (!choices) continue;
+
+      const reference = new RegExp(`:${name}\\b`);
+      const values = choices.split('|');
+      const next = [];
+      for (const variant of variants) {
+        for (const value of values) {
+          next.push({
+            ...variant,
+            source: variant.source.replace(segment, value),
+            destination: variant.destination.replace(reference, value),
+          });
+        }
+      }
+      variants = next;
+    }
+
+    for (const [, name] of destination.matchAll(/:([A-Za-z]\w*)/g)) {
+      if (!names.delete(name)) {
+        throw new Error(`Unknown or repeated :${name} in ${source} → ${destination}`);
+      }
+    }
+    expanded.push(...variants);
+  }
+  return expanded;
+}
+
+/**
+ * Resolve a concrete path against an expanded redirect.
+ * @param {Redirect} redirect
+ * @param {string} path
+ * @returns {string | undefined}
+ */
+export function matchRedirect({ source, destination }, path) {
+  if (!source.includes('/:')) return source === path ? destination : undefined;
+
+  const pattern = source
+    .split('/')
+    .slice(1)
+    .map((segment) => {
+      const name = redirectSegment.exec(segment)?.[1];
+      if (!name) return '/' + segment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (segment.endsWith('*')) return `(?:/(?<${name}>.*))?`;
+      return `/(?<${name}>${segment.endsWith('(.+)') ? '.+' : '[^/]+'})`;
+    });
+  const params = new RegExp(`^${pattern.join('')}$`).exec(path)?.groups;
+  if (!params) return undefined;
+  const resolved = destination.replace(/(\/?):([A-Za-z]\w*)\*?/g, (_, slash, name) =>
+    params[name] ? slash + params[name] : '',
+  );
+  return resolved || '/';
+}

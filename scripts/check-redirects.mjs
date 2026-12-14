@@ -31,6 +31,8 @@ import {
   getConfig,
   getNavLinksSet,
   getRedirects,
+  expandRedirects,
+  matchRedirect,
   $,
   findUnignoredFiles,
 } from './common.mjs';
@@ -38,10 +40,39 @@ import {
 /**
  * Types
  * @typedef {import('./common.mjs').DocsConfig} DocsConfig
+ * @typedef {import('./common.mjs').Redirect} Redirect
  * @typedef {import('./common.mjs').Sidebars} Sidebars
  * @typedef {import('./common.mjs').SidebarItem} SidebarItem
  * @typedef {import('./common.mjs').CheckResult} CheckResult
  */
+
+/**
+ * @param config {Readonly<DocsConfig>} Local vercel.json configuration
+ * @returns {Redirect[] | {ok: false, error: string}}
+ */
+const getCheckedRedirects = (config) => {
+  try {
+    return expandRedirects(getRedirects(config));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { ok: false, error: composeError(message) };
+  }
+};
+
+/**
+ * @param {Redirect[]} redirects
+ * @param {string} link Navigation path under /content
+ * @param {RegExp} suffix Directory index suffix
+ */
+const hasRedirect = (redirects, link, suffix) => {
+  const path = link.slice('/content'.length);
+  const directory = path.replace(suffix, '');
+  return redirects.some(
+    (it) =>
+      matchRedirect(it, path) !== undefined ||
+      (directory !== path && matchRedirect(it, directory) !== undefined),
+  );
+};
 
 /**
  * Check that all sources in the redirects array are unique,
@@ -51,11 +82,17 @@ import {
  * @return {CheckResult}
  */
 const checkUnique = (config) => {
-  const redirects = getRedirects(config);
-  const redirectSources = redirects.map((it) => it.source);
-  const duplicates = redirectSources.filter(
-    (source, index) => redirectSources.indexOf(source) !== index,
-  );
+  const redirects = getCheckedRedirects(config);
+  if (!Array.isArray(redirects)) return redirects;
+
+  /** @type {Set<string>} */
+  const seen = new Set();
+  const duplicates = [];
+  for (const { source } of redirects) {
+    const pattern = source.replace(/:[A-Za-z]\w*/g, ':param');
+    if (seen.has(pattern)) duplicates.push(source);
+    seen.add(pattern);
+  }
   /** @type string[] */
   const errors = [];
   if (duplicates.length !== 0) {
@@ -70,7 +107,7 @@ const checkUnique = (config) => {
   /** @param src {string} */
   const fmt = (src) => prefixWithSlash(src).replace(/#.*$/, '').replace(/\?.*$/, '');
   const loops = redirects
-    .filter((it) => fmt(it.source) == fmt(it.destination))
+    .filter((it) => fmt(it.source.replace(/\(\.\+\)/g, '')) === fmt(it.destination))
     .map((it) => it.source);
   if (loops.length !== 0) {
     errors.push(
@@ -82,7 +119,14 @@ const checkUnique = (config) => {
     );
   }
   const navLinks = getNavLinksSet();
-  const navOverrides = redirectSources.filter((it) => navLinks.has(fmt(it)));
+  const paths = [...navLinks].map((link) => link.slice('/content'.length));
+  const navOverrides = redirects
+    .filter((it) =>
+      it.source.includes('/:')
+        ? paths.some((path) => matchRedirect(it, path) !== undefined)
+        : navLinks.has(fmt(it.source)),
+    )
+    .map((it) => it.source);
   if (navOverrides.length !== 0) {
     errors.push(
       composeErrorList(
@@ -122,8 +166,8 @@ const checkUnique = (config) => {
  * @return {CheckResult}
  */
 const checkExist = (config) => {
-  // All redirects
-  const redirects = getRedirects(config);
+  const redirects = getCheckedRedirects(config);
+  if (!Array.isArray(redirects)) return redirects;
 
   // Tracking found special destinations
   const specialDestinationsExist = {
@@ -133,7 +177,6 @@ const checkExist = (config) => {
     olderDocs: false,
     otherGithubLinks: false,
     wikiLinks: false,
-    eolWildcards: false,
     otherExternalLinks: false,
   };
 
@@ -168,11 +211,6 @@ const checkExist = (config) => {
     // Explicit 404s
     if (path === '/404') {
       specialDestinationsExist.notFound = true;
-      return true;
-    }
-    // End-of-line wildcard redirects
-    if (path.endsWith('/:slug*')) {
-      specialDestinationsExist.eolWildcards = true;
       return true;
     }
     // Auto-generated LLMs index
@@ -266,19 +304,23 @@ const checkExist = (config) => {
       };
     }
     // None, need to look in redirect sources or bail.
-    const redirectSource = redirects.find((it) => it.source === path.replace(/#.*$/, ''));
-    if (!redirectSource) {
-      return {
-        ok: false,
-        trace: trace.concat(`No file nor a deeper redirect found for this destination: ${path}`),
-      };
+    const pathname = path.replace(/[?#].*$/, '');
+    for (const redirect of redirects) {
+      const next = matchRedirect(redirect, pathname);
+      if (next !== undefined) {
+        return pathFindWithTrace(next, attemptsLeft - 1, trace.concat(path));
+      }
     }
-    // Otherwise, perform the next iteration with the new destination path.
-    return pathFindWithTrace(redirectSource.destination, attemptsLeft - 1, trace.concat(path));
+    return {
+      ok: false,
+      trace: trace.concat(`No file nor a deeper redirect found for this destination: ${path}`),
+    };
   };
 
-  // Main part
-  const uniqDests = [...new Set(redirects.map((it) => it.destination))];
+  // Only concrete paths can be checked against the filesystem.
+  const uniqDests = [...new Set(redirects.map((it) => it.destination))].filter(
+    (path) => !path.split(/[?#]/, 1)[0].includes('/:'),
+  );
   const processedDests = uniqDests.map((it) =>
     pathFindWithTrace(it, maxRecursionLevelPerRedirect, []),
   );
@@ -334,6 +376,9 @@ const checkExist = (config) => {
  * @return {Promise<CheckResult>}
  */
 const checkPrevious = async (config) => {
+  const redirects = getCheckedRedirects(config);
+  if (!Array.isArray(redirects)) return redirects;
+
   // 1. Take the sidebars.js module from the previous TON Docs
   const sidebarsPath = join('scripts', 'sidebars');
   if (!existsSync(join(sidebarsPath, 'sidebars.js'))) {
@@ -392,12 +437,8 @@ const checkPrevious = async (config) => {
     return { ok: true };
   }
 
-  const redirectSources = getRedirects(config).map((it) => prefixWithSlash(it.source));
   const missingSources = prevOnlyLinks.filter(
-    (it) =>
-      [it, it.replace(/\/index$/, ''), it.replace(/\/README$/, '')].some((variant) =>
-        redirectSources.includes(variant),
-      ) === false,
+    (it) => !hasRedirect(redirects, it, /\/(index|README)$/),
   );
   if (missingSources.length !== 0) {
     return {
@@ -424,6 +465,9 @@ const checkPrevious = async (config) => {
  * @return {Promise<CheckResult>}
  */
 const checkUpstream = async (localConfig) => {
+  const redirects = getCheckedRedirects(localConfig);
+  if (!Array.isArray(redirects)) return redirects;
+
   const findUnignoredMdxUpstream = () => {
     const originCmd = $('git config --get remote.origin.url');
     if (!originCmd.ok) return [];
@@ -458,16 +502,7 @@ const checkUpstream = async (localConfig) => {
     return { ok: true };
   }
 
-  const redirectSources = getRedirects(localConfig).map((it) => prefixWithSlash(it.source));
-  const eolWildcards = redirectSources
-    .filter((it) => it.endsWith('/:slug*'))
-    .map((it) => it.replace(/\/:slug\*$/, ''));
-  const missingSources = upstreamOnlyLinks.filter(
-    (it) =>
-      !redirectSources.includes(it) &&
-      !redirectSources.includes(it.replace(/\/index$/, '')) &&
-      !eolWildcards.some((w) => it.startsWith(w)),
-  );
+  const missingSources = upstreamOnlyLinks.filter((it) => !hasRedirect(redirects, it, /\/index$/));
   if (missingSources.length !== 0) {
     return {
       ok: false,
