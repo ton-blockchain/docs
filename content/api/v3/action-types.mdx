@@ -20,6 +20,8 @@ curl --get "https://toncenter.com/api/v3/actions" \
 
 To retrieve actions for a trace, use the `trace_id` parameter. To do the opposite, and include certain actions in a trace response, set `include_actions=true` on [`GET /traces`](/api/v3/actions-and-traces/get-traces).
 
+If the indexer cannot decode an action payload, it omits that action and returns the rest. This applies to stored results, [pending actions](/api/v3/actions-and-traces/get-pending-actions), and [pending traces](/api/v3/actions-and-traces/get-pending-traces).
+
 By default, higher-level actions replace their component actions. For example, `nft_purchase` replaces its `nft_transfer` component, even when filtering for `nft_transfer`. Include both types to find purchases **and** standalone transfers.
 
 ## Action types

@@ -5400,6 +5400,9 @@ components:
         last_transaction_lt:
           type: string
           example: "0"
+        pq_keys_published:
+          type: boolean
+          description: Whether the address has published at least one valid pair of commitments to reserved post-quantum keys on this network.
         seqno:
           type: integer
         status:
@@ -6621,7 +6624,9 @@ components:
           nullable: true
         nonce:
           type: integer
-          format: int64
+          format: uint64
+          minimum: 0
+          description: Unsigned 64-bit verification nonce.
           nullable: true
         status:
           type: string
@@ -6649,15 +6654,21 @@ components:
           nullable: true
         src_eid:
           type: integer
-          format: int32
+          format: uint32
+          minimum: 0
+          maximum: 4294967295
           nullable: true
         dst_eid:
           type: integer
-          format: int32
+          format: uint32
+          minimum: 0
+          maximum: 4294967295
           nullable: true
         nonce:
           type: integer
-          format: int64
+          format: uint64
+          minimum: 0
+          description: Unsigned 64-bit packet nonce.
           nullable: true
         guid:
           type: string
@@ -6771,7 +6782,9 @@ components:
           nullable: true
         exit_code:
           type: integer
-          format: int32
+          format: uint32
+          minimum: 0
+          maximum: 4294967295
           nullable: true
         source:
           type: string
@@ -7706,13 +7719,15 @@ components:
           nullable: true
     JettonAmountPair:
       type: object
+      description: Each missing reward field has the value `""`.
+      required:
+        - jetton
+        - amount
       properties:
         jetton:
           type: string
-          nullable: true
         amount:
           type: string
-          nullable: true
     JettonBurnBody:
       type: object
       properties:
