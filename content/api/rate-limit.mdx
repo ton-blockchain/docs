@@ -9,17 +9,33 @@ Increase limits by [requesting an API key](/api/get-api-key) and selecting a hig
 
 ## Default limits
 
-| Plan       | Tokens per network | Requests per second | Notes                                                                                                      |
-| ---------- | ------------------ | ------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Free       | 1                  | 10                  | Shared liteservers suitable for low-volume testing and small projects.                                     |
-| Plus       | 3                  | 25                  | Private liteservers that reduce contention compared to shared access.                                      |
-| Advanced   | 10                 | 100                 | Private infrastructure with capacity for higher request rates.                                             |
-| Enterprise | Custom             | Custom              | Custom throughput and support. Contact [`@toncenter_support`](https://t.me/toncenter_support) for details. |
+| Plan       | Tokens per network | Requests per second | Notes                                                                           |
+| ---------- | -----------------: | ------------------: | ------------------------------------------------------------------------------- |
+| Free       |                  1 |                  10 | Shared liteservers suitable for low-volume testing and small projects.          |
+| Plus       |                  3 |                  25 | Private liteservers that reduce contention compared to shared access.           |
+| Advanced   |                 10 |                 100 | Private infrastructure with capacity for higher request rates.                  |
+| Enterprise |             Custom |              Custom | Custom throughput and support. Contact [`@toncenter_support`][sup] for details. |
 
-Rate limits apply to all API keys in total separately for every TON network, including mainnet and testnet. For example, the Plus plan users can create three API keys for the mainnet. The total limit for these three keys will be 25 requests per second.
+[sup]: https://t.me/toncenter_support
+
+Rate limits apply to all API keys in total, separately for every TON network: mainnet and testnet. For example, the Plus plan users can create three API keys for the mainnet, and the total limit for these three keys will be 25 requests per second.
 
 <Callout>
   Each token represents an individual API key used to authenticate requests. Plans differ by how many tokens can be generated per network (mainnet and testnet). For example, the Free plan allows 1 key per network, while higher plans provide multiple keys for separate apps or environments.
+</Callout>
+
+## Webhook quotas
+
+TON Center Webhook API v1 quotas apply per account across subscriptions. However, a single address tracked in two distinct subscriptions counts twice.
+
+| Plan     | Subscriptions | Total addresses |
+| -------- | ------------: | --------------: |
+| Basic    |             1 |             100 |
+| Plus     |             3 |           1,000 |
+| Advanced |            10 |          10,000 |
+
+<Callout type="note">
+  General [request limits](#default-limits) apply separately. On top of that, [creation](/api/webhooks/subscriptions/create-a-paused-subscription#request-body) and [address updates](/api/webhooks/subscriptions/update-subscription-addresses#request-body) have their own per-request limits.
 </Callout>
 
 ## Rate limit exceeded

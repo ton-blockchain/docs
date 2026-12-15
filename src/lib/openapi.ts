@@ -7,5 +7,6 @@ export const openapi = createOpenAPI({
     v2: path.resolve('./content/api/v2.json'),
     v3: path.resolve('./content/api/v3.yaml'),
     emulate: path.resolve('./content/api/emulate.json'),
+    webhooks: path.resolve('./content/api/webhooks.yaml'),
   },
 });
