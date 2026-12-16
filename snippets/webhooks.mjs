@@ -17,6 +17,74 @@ db.exec('CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY NOT NULL, payloa
 const insert = db.prepare('INSERT INTO events VALUES (?, ?) ON CONFLICT(id) DO NOTHING');
 
 let id, secret, diagnosticId;
+const server = createServer(receive);
+const startup = start();
+let stopping = false;
+process.on('SIGINT', stop);
+process.on('SIGTERM', stop);
+
+try {
+  await startup;
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+  server.close();
+}
+
+async function start() {
+  server.listen(3000, '127.0.0.1');
+  await once(server, 'listening');
+  console.log('Listening on http://127.0.0.1:3000');
+
+  const subscription = await getOrCreate();
+  if (
+    subscription.network !== 'testnet' ||
+    subscription.event_type !== stream ||
+    subscription.url !== request.url ||
+    subscription.suspended
+  ) {
+    throw new Error('Check the subscription configuration and account access.');
+  }
+  if (subscription.status === 'active') {
+    console.log('Reconnected to active delivery.');
+    return;
+  }
+  if (subscription.status !== 'paused') throw new Error('Check subscription history and status.');
+
+  const test = await manage('/test', { method: 'POST' });
+  if (
+    test.result !== 'succeeded' ||
+    test.http_status !== 204 ||
+    !diagnosticId ||
+    test.webhook_id !== diagnosticId
+  ) {
+    throw new Error('Test failed. Check forwarding and the signing secret. Delivery stays paused.');
+  }
+  console.log('Test webhook verified.');
+  if (stopping) return;
+  const resumed = await manage('/resume', { method: 'POST' });
+  if (resumed.status !== 'active' || resumed.suspended) throw new Error('Check delivery status.');
+  console.log('Delivery active. Waiting for events.');
+}
+
+async function stop() {
+  if (stopping) return;
+  stopping = true;
+  try {
+    await startup;
+    const paused = await manage('/pause', { method: 'POST' });
+    if (paused.status !== 'paused') throw new Error();
+    console.log('Delivery paused.');
+  } catch {
+    console.error('Pause unconfirmed. Check the subscription in TON Center.');
+    process.exitCode = 1;
+  } finally {
+    server.close(() => {
+      db.close();
+      console.log('Receiver stopped.');
+    });
+  }
+}
 
 async function receive(req, res) {
   const reply = (status) => res.writeHead(status).end();
