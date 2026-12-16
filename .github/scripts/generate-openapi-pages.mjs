@@ -1,14 +1,20 @@
+// @ts-check
+
 import path from 'node:path';
 import { generateFiles } from 'fumadocs-openapi';
 import { createOpenAPI } from 'fumadocs-openapi/server';
 
+/** @import { Config, OperationOutput, OutputFile } from 'fumadocs-openapi' */
+
+const methodSuffix = /\s*\((?:GET|POST)\)\s*$/;
+
 /**
- * @type {Omit<import('fumadocs-openapi').Config, 'input' | 'output'>}
+ * @type {Omit<Config, 'input' | 'output'>}
  */
 const commonConfig = {
   frontmatter: (title) => ({
     noindex: true,
-    sidebarTitle: title.replace(/\s*\((?:GET|POST)\)\s*$/, ''),
+    sidebarTitle: title.replace(methodSuffix, ''),
   }),
   includeDescription: true,
   addGeneratedComment: true,
