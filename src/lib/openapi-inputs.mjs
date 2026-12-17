@@ -19,7 +19,7 @@ export const pageOptions = (id) => ({
   groupBy: id === 'webhooks' ? 'none' : 'tag',
   name: (entry) => {
     if (entry.type === 'webhook' && entry.item.name === 'subscriptionDelivery') {
-      return 'subscription';
+      return 'reference';
     }
     const slug = entry.info.title
       .toLowerCase()
