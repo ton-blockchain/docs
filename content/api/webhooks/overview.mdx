@@ -3,7 +3,7 @@ title: "Webhook API overview"
 sidebarTitle: "Overview"
 ---
 
-The TON Center **Webhook API** (v1) supplies [finalized](/applications/payments/overview#transaction-finality) events, such as Gram or jetton transfers, to the subscribed public HTTPS endpoints. The events are sent in [batches][receiver] which do not require a persistent connection.
+The TON Center **Webhook API** (v1) supplies [finalized](/applications/payments/overview#transaction-finality) events, such as Gram or jetton transfers, to the subscribed public HTTPS endpoints. The events are sent in [batches][reference] which do not require a persistent connection.
 
 Webhook API serves as a push subscriptions version of the [indexed access layer (API v3)](/api/v3/overview), serving only the finalized transactions with [automatic retries and backfill](#delivery-and-recovery). It's own [rate-limit quotas](/api/rate-limit#webhook-quotas) apply across subscriptions.
 
@@ -20,13 +20,13 @@ Each [subscription][create] monitors one stream for a set of addresses:
 
 ## Delivery and recovery
 
-TON Center delivers batches in order within each subscription. Verify each request and store events before acknowledging the batch. The [webhook receiver][receiver] describes the signed request sent to the subscription URL and how responses affect delivery.
+TON Center delivers batches in order within each subscription. Verify each request and store events before acknowledging the batch. The [webhook request reference][reference] describes the requests sent from TON Center to the registered subscription URL and how responses affect delivery.
+
+A [subscription][create] starts paused: [resume](/api/webhooks/subscriptions/resume-delivery) to start receiving the batches. Once active, one can [pause the delivery](/api/webhooks/subscriptions/pause-delivery) to change the endpoint, filters, or batch limits. Resuming again would preserve a pending batch.
 
 <Callout type="caution">
   Retries can repeat events — deduplicate them by event ID.
 </Callout>
-
-A [subscription][create] starts paused: [resume](/api/webhooks/subscriptions/resume-delivery) to start receiving the batches. Once active, one can [pause the delivery](/api/webhooks/subscriptions/pause-delivery) to change the endpoint, filters, or batch limits. Resuming again would preserve a pending batch.
 
 <Callout type="caution">
   If the subscription expires or any other issues occur in its processing, reconcile missed events with the [indexed API v3](/api/v3/overview).
@@ -78,4 +78,4 @@ Following endpoint paths are given relative to the base URL. Replace `{id}` with
 {/* END_AUTO_GENERATED: API_WEBHOOKS_ENDPOINTS */}
 
 [create]: /api/webhooks/subscriptions/create-a-paused-subscription#request-body
-[receiver]: /api/webhooks/subscription
+[reference]: /api/webhooks/reference
