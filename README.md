@@ -23,6 +23,10 @@ View the local preview at `http://localhost:3000`. Starting a local preview at l
 > \[!IMPORTANT]
 > Around 9 GiB of free RAM space is needed for local previews and around 12 GiB for builds.
 
+### Developer updates
+
+Each build fetches a few official TON dev channels on Telegram once and fills the "Developer updates" section on the landing page with just the three latest posts from those channels. If the build could not load all three posts, it omits the section entirely.
+
 ### Spell checks
 
 > \[!NOTE]

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { ActonToolchain } from '@/components/ui/acton-toolchain';
 import { CopyPromptButton } from '@/components/ui/copy-prompt-button';
+import { DeveloperUpdates } from '@/components/ui/developer-updates';
 
 export const dynamic = 'force-static';
 export const revalidate = false;
@@ -425,6 +426,8 @@ export default function HomePage() {
             ))}
           </div>
         </section>
+
+        <DeveloperUpdates />
 
         {/* troubleshooting */}
         <section className="mt-12 flex flex-col gap-4">
