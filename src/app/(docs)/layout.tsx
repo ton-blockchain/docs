@@ -7,7 +7,7 @@ import { ThemeLogo } from '@/components/ui/logo';
 
 export const dynamic = 'force-static';
 
-const pagePaths = source.getPages().map((it) => it.path.replace(/^\/*/, '/').replace(/\.mdx$/, ''));
+const pagePaths = source.getPages().map((it) => it.url);
 const tabUrls: Record<string, Set<string>> = {
   Onboarding: new Set(
     pagePaths.filter(
