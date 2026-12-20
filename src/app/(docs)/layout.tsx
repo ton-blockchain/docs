@@ -13,7 +13,9 @@ const tabUrls: Record<string, Set<string>> = {
     pagePaths.filter(
       (it) =>
         it.startsWith('/onboarding/') ||
-        ['/start-here', '/get-support', '/from-ethereum', '/tps'].includes(it),
+        ['/start-here', '/get-support', '/from-ethereum', '/tps', '/subsecond', '/audits'].includes(
+          it,
+        ),
     ),
   ),
   Nodes: new Set(pagePaths.filter((it) => it.startsWith('/nodes/'))),

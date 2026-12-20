@@ -29,12 +29,14 @@ import {
   composeErrorList,
   prefixWithSlash,
   getConfig,
+  getContentFiles,
+  getContentRoutes,
+  getNavLinks,
   getNavLinksSet,
   getRedirects,
   expandRedirects,
   matchRedirect,
   $,
-  findUnignoredFiles,
 } from './common.mjs';
 
 /**
@@ -169,6 +171,8 @@ const checkExist = (config) => {
   const redirects = getCheckedRedirects(config);
   if (!Array.isArray(redirects)) return redirects;
 
+  const contentRoutes = getContentRoutes(getContentFiles().pages);
+
   // Tracking found special destinations
   const specialDestinationsExist = {
     todos: false,
@@ -226,15 +230,8 @@ const checkExist = (config) => {
    * @returns {{ files: 'one'; path: string } | { files: 'many'; paths: string[] } | { files: 'none' }}
    */
   const pathFindFiles = (path) => {
-    const cleanedPath = path.replace(/^\/+/, '').replace(/#.*$/, '').replace(/\?.*$/, '');
-    const relPath = cleanedPath === '' ? 'content' : `content/${cleanedPath}`;
-    const existingFiles = [
-      `${relPath}/index.mdx`,
-      `${relPath}/index.md`,
-      `${relPath}.mdx`,
-      `${relPath}.md`,
-      `${relPath}`,
-    ].filter((it) => existsSync(it) && statSync(it).isFile());
+    const cleanedPath = path.replace(/#.*$/, '').replace(/\?.*$/, '');
+    const existingFiles = contentRoutes.get(cleanedPath) ?? [];
 
     if (existingFiles.length === 0) {
       return { files: 'none' };
@@ -489,7 +486,7 @@ const checkUpstream = async (localConfig) => {
       if (!gitCmd.ok) return [];
       process.chdir(repo);
     }
-    const files = findUnignoredFiles('mdx').map((it) => prefixWithSlash(it.replace(/\.mdx$/i, '')));
+    const files = getNavLinks();
     process.chdir(cwd); // NOTE: restoring the cwd
     return files;
   };

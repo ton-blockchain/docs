@@ -17,14 +17,7 @@
 import { readFileSync, writeFileSync, globSync } from 'node:fs';
 
 // Common utils
-import {
-  ansiBold,
-  composeSuccess,
-  composeWarning,
-  findUnignoredFiles,
-  getConfig,
-  getRedirects,
-} from './common.mjs';
+import { ansiBold, composeSuccess, composeWarning, getConfig, getRedirects } from './common.mjs';
 
 /** @param {string} src */
 const escapeRegExp = (src) => src.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -83,7 +76,6 @@ const main = () => {
   const requestedSource = process.argv[2];
   const config = getConfig();
   const redirects = selectRedirects(getRedirects(config), requestedSource);
-  // const files = findUnignoredFiles('mdx');
   const files = globSync('content/**/*.mdx');
 
   let count = 0;

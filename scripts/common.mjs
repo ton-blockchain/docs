@@ -1,5 +1,5 @@
 // Node.js
-import { existsSync, lstatSync, readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
+import { lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 
@@ -202,6 +202,7 @@ export function hasStub(parser, filepath) {
     return false;
   }
   const file = readFileSync(filepath, { encoding: 'utf8' });
+  if (!file.includes('<Stub')) return false;
   const parsed = parser.parse(file);
   let res = false;
   visitParents(parsed, 'mdxJsxFlowElement', (node) => {
@@ -264,110 +265,35 @@ export function getContentRoute(file, files) {
 }
 
 /**
- * Recursively finds files with a target extension `ext` starting from a given directory `dir`.
- * Ignores common and extension-specific irrelevant files — see the code for details.
+ * Get existing Markdown pages and meta.json files under content/.
+ * Includes generated pages and pages excluded from the sidebar.
  *
- * TODO: actually check meta.json files for coverage of real paths.
- *
- * @param [ext='mdx'] {string} extension of the file without a leading dot; defaults to mdx
- * @param [dir='.'] {string} directory to start with, defaults to `.` (present directory, assuming the root of the repo)
- * @returns {string[]} file paths relative to `dir` or an empty array if there is none, `dir` does not exist or `ext` is empty
+ * @returns {{ pages: Set<string>; metadata: string[] }}
  */
-export function findUnignoredFiles(ext = 'mdx', dir = './content') {
-  if (ext === '' || !existsSync(dir) || !statSync(dir).isDirectory()) {
-    return [];
+export function getContentFiles() {
+  /** @type {Set<string>} */
+  const pages = new Set();
+  /** @type {string[]} */
+  const metadata = [];
+  for (const file of getRepoFiles()) {
+    if (!file.startsWith('content/')) continue;
+    if (/\.mdx?$/i.test(file)) {
+      pages.add(file);
+    } else if (file.endsWith('/meta.json')) {
+      metadata.push(file);
+    }
   }
+  return { pages, metadata };
+}
 
-  /**
-   * `dir`-relative paths to common ignores.
-   * @type {{ files: string[]; dirs: string[] }}
-   */
-  const commonIgnoreMap = Object.freeze({
-    files: ['LICENSE-code', 'LICENSE-docs', 'package-lock.json'].map((it) => join(dir, it)),
-    dirs: [
-      '.git',
-      '.github',
-      '.idea',
-      '.vscode',
-      '__MACOSX',
-      'node_modules',
-      '__pycache__',
-      'stats',
-    ].map((it) => join(dir, it)),
-  });
-
-  /**
-   * `dir`-relative paths to extension-specific ignores.
-   * @type {{[k: string]: { files: string[]; dirs: string[] }}}
-   */
-  const extIgnoreMap = Object.freeze({
-    mdx: {
-      files: ['index.mdx', 'contribute/style-guide-extended.mdx'].map((it) => join(dir, it)),
-      dirs: [
-        // Snippets and page parts
-        ...['snippets', 'scripts', 'public'].map((it) => join(dir, it)),
-        // Pages covered in OpenAPI specs rather than in meta.json files
-        ...['api/v2', 'api/v3']
-          .map((it) => join(dir, it))
-          .flatMap((dirWithOverview) =>
-            existsSync(dirWithOverview)
-              ? readdirSync(dirWithOverview, { withFileTypes: true })
-                  .filter((it) => it.isDirectory())
-                  .map((it) => join(dirWithOverview, it.name))
-              : [],
-          ),
-      ],
-    },
-  });
-
-  /** @type string[] */
-  let results = [];
-
-  /** @param subDir {string} */
-  const recurse = (subDir) => {
-    // Collects files and dirs one level deep, excluding common ignore targets
-    const intermediates = readdirSync(subDir, {
-      withFileTypes: true,
-      encoding: 'utf8',
-      recursive: false,
-    }).filter((it) => {
-      const relPath = join(it.parentPath, it.name);
-      if (it.isFile()) {
-        return commonIgnoreMap.files.includes(relPath) === false;
-      }
-      if (it.isDirectory()) {
-        return commonIgnoreMap.dirs.includes(relPath) === false;
-      }
-      // Otherwise
-      return false;
-    });
-    // Processes collected items and filters out extension-specific ignore targets,
-    // recursively descending in directories and pushing files into `results` array
-    // if they match the target `ext` and are not ignored.
-    intermediates.forEach((it) => {
-      const relPath = join(it.parentPath, it.name);
-      if (it.isFile() && relPath.toLowerCase().endsWith(ext)) {
-        // Ignore extension-specific targets
-        if (extIgnoreMap.hasOwnProperty(ext) && extIgnoreMap[ext].files.includes(relPath)) {
-          return;
-        }
-        results.push(relPath);
-        return;
-      }
-      if (it.isDirectory()) {
-        // Ignore extension-specific targets
-        if (extIgnoreMap.hasOwnProperty(ext) && extIgnoreMap[ext].dirs.includes(relPath)) {
-          return;
-        }
-        recurse(relPath);
-        return;
-      }
-      // Otherwise
-      return;
-    });
-  };
-  recurse(dir);
-  return results;
+/**
+ * Group content files by public route, independent of sidebar membership.
+ *
+ * @param pages {ReadonlySet<string>}
+ * @returns {Map<string, string[]>}
+ */
+export function getContentRoutes(pages) {
+  return Map.groupBy(pages, (file) => getContentRoute(file, pages));
 }
 
 /**
@@ -431,11 +357,12 @@ export function getNavLinksFromFile(config) {
  * @returns {string[]}
  */
 export function getNavLinks() {
-  return findUnignoredFiles('mdx').map((it) => prefixWithSlash(it.replace(/\.mdx$/i, '')));
+  const { pages } = getContentFiles();
+  return Array.from(pages, (file) => prefixWithSlash(getContentRoute(file, pages)));
 }
 
 /**
- * Get navigation links from the meta.json files and content/ folder as a Set.
+ * Get navigation links from the content/ folder as a Set.
  * Notice that each link is prefixed by 'content' and a single slash /,
  * regardless if the latter was present originally.
  *
