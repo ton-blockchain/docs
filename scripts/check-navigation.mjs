@@ -20,7 +20,7 @@ import { posix } from 'node:path';
 
 // Fumadocs
 import { flattenTree } from 'fumadocs-core/page-tree';
-import { FileSystem, loader, PathUtils } from 'fumadocs-core/source';
+import { FileSystem, PathUtils } from 'fumadocs-core/source';
 import { metaSchema } from 'fumadocs-core/source/schema';
 import { z } from 'zod';
 
@@ -30,7 +30,8 @@ import {
   composeWarningList,
   composeErrorList,
   getContentFiles,
-  getContentRoutes,
+  getRepoFiles,
+  loadContent,
   initMdxParser,
   hasStub,
 } from './common.mjs';
@@ -45,8 +46,6 @@ import {
 
 const { dirname, joinPath } = PathUtils;
 
-/** @param file {string} */
-const contentPath = (file) => file.slice('content/'.length);
 const schema = z.strictObject({
   ...metaSchema.shape,
   $schema: z.string().optional(),
@@ -58,16 +57,13 @@ const separator = /^---(?:.+---|$)/;
 
 /** @param content {ReturnType<typeof getContentFiles>} */
 const readSource = ({ pages, metadata }) => {
-  /** @type {SourceFile[]} */
-  const files = [];
-  for (const file of pages) {
-    files.push({ type: 'page', path: contentPath(file), data: {} });
-  }
+  const files = [...pages];
   const errors = [];
-  for (const file of metadata) {
+  for (const path of metadata) {
+    const file = 'content/' + path;
     try {
       const data = schema.parse(JSON.parse(readFileSync(file, 'utf8')));
-      files.push({ type: 'meta', path: contentPath(file), data });
+      files.push({ type: 'meta', path, data });
     } catch (error) {
       const message = error instanceof z.ZodError ? z.prettifyError(error) : String(error);
       errors.push(`${file}: ${message}`);
@@ -186,11 +182,7 @@ const checkDeclarations = (files) => {
  * @returns {NavPage[]}
  */
 const renderPages = (files) => {
-  const source = loader({
-    baseUrl: '/',
-    source: { files },
-    pageTree: { generateFallback: false },
-  });
+  const source = loadContent(files);
   const tree = source.getPageTree();
   return flattenTree(tree.children).flatMap((node) => source.getNodePage(node) ?? []);
 };
@@ -247,15 +239,15 @@ const checkExist = (invalidPaths) => {
 };
 
 /**
- * @param pages {ReadonlySet<string>}
+ * @param pages {SourceFile[]}
  * @param navPages {NavPage[]}
  * @param declarations {Declarations}
  */
 const findOmitted = (pages, navPages, { hidden, owners }) => {
   const listed = new Set(navPages.map((it) => it.path));
   const omitted = new Map();
-  for (const file of pages) {
-    let path = contentPath(file);
+  for (const page of pages) {
+    let path = page.path;
     // Present in the navigation
     if (listed.has(path)) continue;
 
@@ -264,7 +256,9 @@ const findOmitted = (pages, navPages, { hidden, owners }) => {
       path = dirname(path);
       owner ??= owners.get(path);
     }
-    if (!path) omitted.set(file, owner ? `${file} (check ${owner})` : file);
+    if (path) continue;
+    const file = 'content/' + page.path;
+    omitted.set(file, owner ? `${file} (check ${owner})` : file);
   }
   return omitted;
 };
@@ -339,7 +333,7 @@ const main = async () => {
     }
   };
 
-  const content = getContentFiles();
+  const content = getContentFiles(getRepoFiles('content'));
   const { files, errors } = readSource(content);
   if (errors.length !== 0) {
     console.log(
@@ -357,16 +351,10 @@ const main = async () => {
       navPages = renderPages(files);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      const routes = getContentRoutes(content.pages);
-      const collisions = [...routes].filter(([, paths]) => paths.length > 1);
       console.log(
         composeErrorList(
           'Cannot build the sidebar:',
-          [
-            message,
-            ...declarations.invalid,
-            ...collisions.map(([route, paths]) => `${route} → ${paths.join(', ')}`),
-          ],
+          [...message.split('\n'), ...declarations.invalid],
           'Check the navigation paths and page filenames!',
         ),
       );

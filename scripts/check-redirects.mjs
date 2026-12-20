@@ -16,7 +16,8 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 
 // Node.js
-import { existsSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -27,66 +28,43 @@ import {
   composeWarning,
   composeError,
   composeErrorList,
-  prefixWithSlash,
   getConfig,
   getContentFiles,
-  getContentRoutes,
-  getNavLinks,
-  getNavLinksSet,
+  getRepoFiles,
+  loadContent,
   getRedirects,
   expandRedirects,
   matchRedirect,
-  $,
 } from './common.mjs';
 
 /**
  * Types
- * @typedef {import('./common.mjs').DocsConfig} DocsConfig
+ * @typedef {ReadonlyMap<string, string>} Routes
  * @typedef {import('./common.mjs').Redirect} Redirect
  * @typedef {import('./common.mjs').Sidebars} Sidebars
  * @typedef {import('./common.mjs').SidebarItem} SidebarItem
  * @typedef {import('./common.mjs').CheckResult} CheckResult
  */
 
-/**
- * @param config {Readonly<DocsConfig>} Local vercel.json configuration
- * @returns {Redirect[] | {ok: false, error: string}}
- */
-const getCheckedRedirects = (config) => {
-  try {
-    return expandRedirects(getRedirects(config));
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return { ok: false, error: composeError(message) };
-  }
+/** @param files {string[]} */
+const getRoutes = (files) => {
+  const { pages } = getContentFiles(files);
+  const source = loadContent(pages);
+  return new Map(source.getPages().map((page) => [page.url, 'content/' + page.path]));
 };
 
-/**
- * @param {Redirect[]} redirects
- * @param {string} link Navigation path under /content
- * @param {RegExp} suffix Directory index suffix
- */
-const hasRedirect = (redirects, link, suffix) => {
-  const path = link.slice('/content'.length);
-  const directory = path.replace(suffix, '');
-  return redirects.some(
-    (it) =>
-      matchRedirect(it, path) !== undefined ||
-      (directory !== path && matchRedirect(it, directory) !== undefined),
-  );
-};
+/** @param path {string} */
+const pathname = (path) => path.replace(/[?#].*$/, '');
 
 /**
  * Check that all sources in the redirects array are unique,
  * don't point to themselves, and don't override the existing structure paths
  *
- * @param config {Readonly<DocsConfig>} Local vercel.json configuration
+ * @param redirects {Redirect[]}
+ * @param routes {Routes}
  * @return {CheckResult}
  */
-const checkUnique = (config) => {
-  const redirects = getCheckedRedirects(config);
-  if (!Array.isArray(redirects)) return redirects;
-
+const checkUnique = (redirects, routes) => {
   /** @type {Set<string>} */
   const seen = new Set();
   const duplicates = [];
@@ -106,10 +84,8 @@ const checkUnique = (config) => {
       ),
     );
   }
-  /** @param src {string} */
-  const fmt = (src) => prefixWithSlash(src).replace(/#.*$/, '').replace(/\?.*$/, '');
   const loops = redirects
-    .filter((it) => fmt(it.source.replace(/\(\.\+\)/g, '')) === fmt(it.destination))
+    .filter((it) => pathname(it.source.replace(/\(\.\+\)/g, '')) === pathname(it.destination))
     .map((it) => it.source);
   if (loops.length !== 0) {
     errors.push(
@@ -120,13 +96,12 @@ const checkUnique = (config) => {
       ),
     );
   }
-  const navLinks = getNavLinksSet();
-  const paths = [...navLinks].map((link) => link.slice('/content'.length));
+  const paths = [...routes.keys()];
   const navOverrides = redirects
     .filter((it) =>
       it.source.includes('/:')
         ? paths.some((path) => matchRedirect(it, path) !== undefined)
-        : navLinks.has(fmt(it.source)),
+        : routes.has(pathname(it.source)),
     )
     .map((it) => it.source);
   if (navOverrides.length !== 0) {
@@ -164,15 +139,11 @@ const checkUnique = (config) => {
 /**
  * Check that all destinations in the redirects array point to existing files
  *
- * @param config {Readonly<DocsConfig>} Local vercel.json configuration
+ * @param redirects {Redirect[]}
+ * @param routes {Routes}
  * @return {CheckResult}
  */
-const checkExist = (config) => {
-  const redirects = getCheckedRedirects(config);
-  if (!Array.isArray(redirects)) return redirects;
-
-  const contentRoutes = getContentRoutes(getContentFiles().pages);
-
+const checkExist = (redirects, routes) => {
   // Tracking found special destinations
   const specialDestinationsExist = {
     todos: false,
@@ -226,23 +197,6 @@ const checkExist = (config) => {
   };
 
   /**
-   * @param path {string}
-   * @returns {{ files: 'one'; path: string } | { files: 'many'; paths: string[] } | { files: 'none' }}
-   */
-  const pathFindFiles = (path) => {
-    const cleanedPath = path.replace(/#.*$/, '').replace(/\?.*$/, '');
-    const existingFiles = contentRoutes.get(cleanedPath) ?? [];
-
-    if (existingFiles.length === 0) {
-      return { files: 'none' };
-    }
-    if (existingFiles.length === 1) {
-      return { files: 'one', path: existingFiles[0] };
-    }
-    return { files: 'many', paths: existingFiles };
-  };
-
-  /**
    * Recursively look for the destination up to N times deep.
    * After that, the search function should forcibly terminate
    * and produce an error with a complete trace.
@@ -273,37 +227,29 @@ const checkExist = (config) => {
         trace: trace.concat(`Recursed too deep already, skipping: ${path}`),
       };
     }
-    if (pathIsSpecial(path)) {
+    const url = pathname(path);
+    if (pathIsSpecial(url)) {
       return {
         ok: true,
         trace: trace.concat(`The destination is special, skipping: ${path}`),
       };
     }
-    if (path === '/') {
+    if (url === '/') {
       return {
         ok: true,
         trace: trace.concat(`The destination is a home page, skipping: ${path}`),
       };
     }
-    const foundFiles = pathFindFiles(path);
-    if (foundFiles.files === 'one') {
+    const file = routes.get(url);
+    if (file) {
       return {
         ok: true,
-        trace: trace.concat(`Found a file under the destination: ${path} → ${foundFiles.path}`),
-      };
-    }
-    if (foundFiles.files === 'many') {
-      return {
-        ok: false,
-        trace: trace.concat(
-          `Multiple files found under the same destination: ${path} → ${foundFiles.paths.join(', ')}`,
-        ),
+        trace: trace.concat(`Found a file under the destination: ${path} → ${file}`),
       };
     }
     // None, need to look in redirect sources or bail.
-    const pathname = path.replace(/[?#].*$/, '');
     for (const redirect of redirects) {
-      const next = matchRedirect(redirect, pathname);
+      const next = matchRedirect(redirect, url);
       if (next !== undefined) {
         return pathFindWithTrace(next, attemptsLeft - 1, trace.concat(path));
       }
@@ -316,7 +262,7 @@ const checkExist = (config) => {
 
   // Only concrete paths can be checked against the filesystem.
   const uniqDests = [...new Set(redirects.map((it) => it.destination))].filter(
-    (path) => !path.split(/[?#]/, 1)[0].includes('/:'),
+    (path) => !pathname(path).includes('/:'),
   );
   const processedDests = uniqDests.map((it) =>
     pathFindWithTrace(it, maxRecursionLevelPerRedirect, []),
@@ -369,13 +315,11 @@ const checkExist = (config) => {
  * Check redirects against the previous TON Documentation URLs.
  * Ensures that old routes point to new files or even anchors.
  *
- * @param config {Readonly<DocsConfig>} Parsed vercel.json configuration
+ * @param redirects {Redirect[]}
+ * @param routes {Routes}
  * @return {Promise<CheckResult>}
  */
-const checkPrevious = async (config) => {
-  const redirects = getCheckedRedirects(config);
-  if (!Array.isArray(redirects)) return redirects;
-
+const checkPrevious = async (redirects, routes) => {
   // 1. Take the sidebars.js module from the previous TON Docs
   const sidebarsPath = join('scripts', 'sidebars');
   if (!existsSync(join(sidebarsPath, 'sidebars.js'))) {
@@ -388,32 +332,34 @@ const checkPrevious = async (config) => {
   const sidebarsModule = Object.freeze((await import('./sidebars/sidebars.js')).default);
   // 2. Process sidebars.js and extract all URLs
   const sidebarsKeys = Object.keys(sidebarsModule);
-  /** @type string[] */
-  const prevLinks = [];
+  /** @type {Set<string>} */
+  const prevLinks = new Set();
+  /** @param path {string} */
+  const add = (path) => prevLinks.add('/' + path.replace(/^\/+/, ''));
   sidebarsKeys.forEach((key) => {
     const sidebar = sidebarsModule[key];
     /** @param sb {SidebarItem} */
     const processItem = (sb) => {
       if (typeof sb === 'string') {
-        prevLinks.push(prefixWithSlash(sb));
+        add(sb);
         return;
       }
       switch (sb.type) {
         case 'doc':
         case 'ref':
-          prevLinks.push(prefixWithSlash(sb.id));
+          add(sb.id);
           break;
         case 'link':
           if (sb.href.startsWith('/') || !sb.href.startsWith('http')) {
-            prevLinks.push(prefixWithSlash(sb.href));
+            add(sb.href);
           }
           break;
         case 'category':
           if (sb.link) {
             if (sb.link.type === 'doc') {
-              prevLinks.push(prefixWithSlash(sb.link.id));
+              add(sb.link.id);
             } else if (sb.link.type === 'generated-index' && sb.link.slug) {
-              prevLinks.push(prefixWithSlash(sb.link.slug));
+              add(sb.link.slug);
             }
           }
           sb.items.forEach(processItem);
@@ -427,16 +373,18 @@ const checkPrevious = async (config) => {
     sidebar.forEach(processItem);
   });
 
-  // 3. Process meta.json and content/ and compare their structure and redirects to old links
-  const currLinks = getNavLinksSet();
-  const prevOnlyLinks = prevLinks.filter((it) => !currLinks.has(it));
-  if (prevOnlyLinks.length === 0) {
-    return { ok: true };
-  }
-
-  const missingSources = prevOnlyLinks.filter(
-    (it) => !hasRedirect(redirects, it, /\/(index|README)$/),
-  );
+  const missingSources = [...prevLinks].filter((path) => {
+    const directory = path.replace(/\/(index|README)$/, '') || '/';
+    return (
+      !routes.has(path) &&
+      !routes.has(directory) &&
+      !redirects.some(
+        (it) =>
+          matchRedirect(it, path) !== undefined ||
+          (directory !== path && matchRedirect(it, directory) !== undefined),
+      )
+    );
+  });
   if (missingSources.length !== 0) {
     return {
       ok: false,
@@ -452,54 +400,54 @@ const checkPrevious = async (config) => {
   return { ok: true };
 };
 
+const readUpstreamRoutes = () => {
+  /** @param args {string[]} */
+  const git = (...args) => {
+    const result = spawnSync('git', args, { encoding: 'utf8', timeout: 600_000 });
+    if (result.status !== 0)
+      throw result.error ?? new Error(result.stderr.trim() || 'Cannot read origin/main.');
+    return result.stdout;
+  };
+  const origin = git('config', '--get', 'remote.origin.url').trim();
+  const repo = mkdtempSync(join(tmpdir(), 'ton-docs-'));
+  try {
+    git(
+      'clone',
+      '--quiet',
+      '--bare',
+      '--depth=1',
+      '--filter=blob:none',
+      '--branch',
+      'main',
+      '--',
+      origin,
+      repo,
+    );
+    const files = git('-C', repo, 'ls-tree', '-rz', 'refs/heads/main', '--', 'content/')
+      .split('\0')
+      .filter((entry) => entry.startsWith('100'))
+      .map((entry) => entry.slice(entry.indexOf('\t') + 1));
+    return getRoutes(files);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+};
+
 /**
  * Check redirects against the upstream meta.json and content/ structure.
  * Ensures that changes made to the file structure in the PR
  * provide necessary redirects in case local links
  * deviated from the links on the main branch.
  *
- * @param localConfig {Readonly<DocsConfig>} Local vercel.json configuration
- * @return {Promise<CheckResult>}
+ * @param redirects {Redirect[]}
+ * @param routes {Routes}
+ * @param upstream {Routes}
+ * @return {CheckResult}
  */
-const checkUpstream = async (localConfig) => {
-  const redirects = getCheckedRedirects(localConfig);
-  if (!Array.isArray(redirects)) return redirects;
-
-  const findUnignoredMdxUpstream = () => {
-    const originCmd = $('git config --get remote.origin.url');
-    if (!originCmd.ok) return [];
-    const gitRepo = originCmd.out.trim();
-    const cwd = process.cwd();
-    const tmp = tmpdir();
-    const repo = join(tmp, 'ton-docs-1000');
-    const isCloned = existsSync(repo) && statSync(repo).isDirectory();
-    if (isCloned) {
-      process.chdir(repo); // NOTE: in another dir, restore the cwd
-      const fetchCmd = $('git fetch');
-      const pullCmd = $('git pull');
-      if (!fetchCmd.ok || !pullCmd.ok) {
-        process.chdir(cwd); // NOTE: restoring the cwd
-        return [];
-      }
-    } else {
-      const gitCmd = $(`git clone --depth=1 ${gitRepo} ${repo}`);
-      if (!gitCmd.ok) return [];
-      process.chdir(repo);
-    }
-    const files = getNavLinks();
-    process.chdir(cwd); // NOTE: restoring the cwd
-    return files;
-  };
-
-  const upstreamNavLinks = Object.freeze(new Set(findUnignoredMdxUpstream()));
-  const localNavLinks = getNavLinksSet();
-
-  const upstreamOnlyLinks = [...upstreamNavLinks].filter((it) => !localNavLinks.has(it));
-  if (upstreamOnlyLinks.length === 0) {
-    return { ok: true };
-  }
-
-  const missingSources = upstreamOnlyLinks.filter((it) => !hasRedirect(redirects, it, /\/index$/));
+const checkUpstream = (redirects, routes, upstream) => {
+  const missingSources = [...upstream.keys()].filter(
+    (path) => !routes.has(path) && !redirects.some((it) => matchRedirect(it, path) !== undefined),
+  );
   if (missingSources.length !== 0) {
     return {
       ok: false,
@@ -519,11 +467,10 @@ const checkUpstream = async (localConfig) => {
 };
 
 const main = async () => {
-  const config = getConfig();
   console.log(); // intentional break
 
   // Environment variables
-  const allowNet = Boolean(process.env.ALLOW_NET ?? false);
+  const allowNet = /^(1|true)$/i.test(process.env.ALLOW_NET ?? '');
 
   // Running either one check or all checks
   const rawArgs = process.argv.slice(2);
@@ -533,7 +480,8 @@ const main = async () => {
   const argUpstream = rawArgs.includes('upstream'); // sources cover upstream meta.json and content/ structure
   const args = [argUnique, argExist, argPrevious, argUpstream];
   const shouldRunAll = args.every((it) => it) || args.every((it) => !it);
-  let errored = false;
+  const redirects = expandRedirects(getRedirects(getConfig()));
+  const routes = getRoutes(getRepoFiles('content'));
 
   /**
    * @param res {CheckResult}
@@ -541,7 +489,7 @@ const main = async () => {
    */
   const handleCheckResult = (res, rawSuccessMsg) => {
     if (!res.ok) {
-      errored = true;
+      process.exitCode = 1;
       console.log(res.error);
     } else {
       console.log(composeSuccess(rawSuccessMsg));
@@ -553,32 +501,32 @@ const main = async () => {
 
   if (shouldRunAll || argUnique) {
     console.log('🏁 Checking the uniqueness of redirect sources in vercel.json...');
-    handleCheckResult(checkUnique(config), 'All sources are unique.');
+    handleCheckResult(checkUnique(redirects, routes), 'All sources are unique.');
   }
 
   if (shouldRunAll || argExist) {
     console.log('🏁 Checking the existence of redirect destinations in vercel.json...');
-    handleCheckResult(checkExist(config), 'All non-TODO, local destinations exist.');
+    handleCheckResult(checkExist(redirects, routes), 'All non-TODO, local destinations exist.');
   }
 
   if (shouldRunAll || argPrevious) {
     console.log('🏁 Checking redirects against the previous TON Documentation...');
-    handleCheckResult(await checkPrevious(config), 'Full coverage.');
+    handleCheckResult(await checkPrevious(redirects, routes), 'Full coverage.');
   }
 
   if (shouldRunAll || argUpstream) {
     console.log('🏁 Checking redirects against the upstream meta.json and content/ structure...');
     if (allowNet) {
-      handleCheckResult(await checkUpstream(config), 'Full coverage.');
+      handleCheckResult(checkUpstream(redirects, routes, readUpstreamRoutes()), 'Full coverage.');
     } else {
-      console.log('Skipped: ALLOW_NET env variable is unset or empty.');
+      console.log('Skipped: ALLOW_NET is not set to true or 1.');
     }
-  }
-
-  // In case of errors, exit with code 1
-  if (errored) {
-    process.exit(1);
   }
 };
 
-await main();
+try {
+  await main();
+} catch (error) {
+  console.log(composeError(error instanceof Error ? error.message : String(error)));
+  process.exitCode = 1;
+}

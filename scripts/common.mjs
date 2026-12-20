@@ -3,6 +3,8 @@ import { lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 
+import { createGetUrl, getSlugs, loader } from 'fumadocs-core/source';
+
 // Remark
 import { remark } from 'remark';
 import { visitParents } from 'unist-util-visit-parents';
@@ -133,11 +135,6 @@ export function composeSuccess(msg) {
   return `${ansiGreen('Success:')} ${msg}`;
 }
 
-/** @param src {string} */
-export function prefixWithSlash(src) {
-  return '/content/' + src.replace(/^\/*(?:content\/+)?/, '');
-}
-
 /**
  * Synchronously runs a single command (no pipes!) and returns its exit code.
  * NOTE: Consider making it into a template literal handler.
@@ -216,12 +213,15 @@ export function hasStub(parser, filepath) {
 /**
  * List existing regular files tracked by Git or untracked and unignored.
  * Run from the repository root to get repository-relative paths.
+ * @param [dir] {string}
  * @returns {string[]}
  */
-export function getRepoFiles() {
-  return execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
-    encoding: 'utf8',
-  })
+export function getRepoFiles(dir = '.') {
+  return execFileSync(
+    'git',
+    ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--deduplicate', '--', dir],
+    { encoding: 'utf8' },
+  )
     .split('\0')
     .filter((file) => file && lstatSync(file, { throwIfNoEntry: false })?.isFile());
 }
@@ -264,36 +264,45 @@ export function getContentRoute(file, files) {
   return `/${route}`;
 }
 
-/**
- * Get existing Markdown pages and meta.json files under content/.
- * Includes generated pages and pages excluded from the sidebar.
- *
- * @returns {{ pages: Set<string>; metadata: string[] }}
- */
-export function getContentFiles() {
-  /** @type {Set<string>} */
-  const pages = new Set();
+/** @param files {string[]} */
+export function getContentFiles(files) {
+  /** @type {import('fumadocs-core/source').VirtualFile[]} */
+  const pages = [];
   /** @type {string[]} */
   const metadata = [];
-  for (const file of getRepoFiles()) {
+  for (const file of files) {
     if (!file.startsWith('content/')) continue;
-    if (/\.mdx?$/i.test(file)) {
-      pages.add(file);
-    } else if (file.endsWith('/meta.json')) {
-      metadata.push(file);
-    }
+    const path = file.slice('content/'.length);
+    if (/\.mdx?$/i.test(path)) pages.push({ type: 'page', path, data: {} });
+    else if (file.endsWith('/meta.json')) metadata.push(path);
   }
   return { pages, metadata };
 }
 
-/**
- * Group content files by public route, independent of sidebar membership.
- *
- * @param pages {ReadonlySet<string>}
- * @returns {Map<string, string[]>}
- */
-export function getContentRoutes(pages) {
-  return Map.groupBy(pages, (file) => getContentRoute(file, pages));
+/** @param files {import('fumadocs-core/source').VirtualFile[]} */
+export function loadContent(files) {
+  try {
+    return loader({ baseUrl: '/', source: { files }, pageTree: { generateFallback: false } });
+  } catch (error) {
+    const pages = files.filter((file) => file.type === 'page');
+    const index = /(?:^|\/)index\.mdx?$/i;
+    pages.sort((a, b) => Number(index.test(a.path)) - Number(index.test(b.path)));
+    const url = createGetUrl('/');
+    const routes = new Map();
+    for (const { path } of pages) {
+      const slugs = getSlugs(path);
+      let route = url(slugs);
+      if (index.test(path) && routes.has(route)) route = url([...slugs, 'index']);
+      const paths = routes.get(route) ?? [];
+      paths.push('content/' + path);
+      routes.set(route, paths);
+    }
+    const errors = [error instanceof Error ? error.message : String(error)];
+    for (const [route, paths] of routes) {
+      if (paths.length > 1) errors.push(`${route} → ${paths.join(', ')}`);
+    }
+    throw new Error(errors.join('\n'));
+  }
 }
 
 /**
@@ -313,63 +322,6 @@ export function getConfig() {
 export function writeConfig(config) {
   const docsJsonUrl = new URL('../vercel.json', import.meta.url);
   writeFileSync(docsJsonUrl, JSON.stringify(config, null, 2) + '\n', 'utf8');
-}
-
-/**
- * Get navigation links from the vercel.json configuration.
- * Notice that each link is prefixed by 'content' and a single slash /,
- * regardless if the latter was present originally.
- *
- * @deprecated use `getNavLinks()` instead.
- * @param config {DocsConfig}
- * @returns {string[]}
- */
-export function getNavLinksFromFile(config) {
-  /** @type {string[]} */
-  const links = [];
-  /** @param page {any} */
-  const processPage = (page) => {
-    switch (typeof page) {
-      case 'string': {
-        links.push(prefixWithSlash(page));
-        break;
-      }
-      case 'object': {
-        if (page?.pages) {
-          page['pages'].forEach(processPage);
-        }
-        break;
-      }
-      default:
-        break;
-    }
-  };
-  // @ts-ignore
-  config.navigation?.pages.forEach(processPage);
-  return links;
-}
-
-/**
- * Get navigation links from the `content/` directory
- * Notice that each link is prefixed by a single slash /,
- * whether it was present originally or not.
- *
- * @returns {string[]}
- */
-export function getNavLinks() {
-  const { pages } = getContentFiles();
-  return Array.from(pages, (file) => prefixWithSlash(getContentRoute(file, pages)));
-}
-
-/**
- * Get navigation links from the content/ folder as a Set.
- * Notice that each link is prefixed by 'content' and a single slash /,
- * regardless if the latter was present originally.
- *
- * @returns {ReadonlySet<string>}
- */
-export function getNavLinksSet() {
-  return Object.freeze(new Set(getNavLinks()));
 }
 
 /**
