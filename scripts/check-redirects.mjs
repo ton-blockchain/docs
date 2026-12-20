@@ -443,7 +443,9 @@ const main = async () => {
   console.log(); // intentional break
 
   // Environment variables
-  const allowNet = /^(1|true)$/i.test(process.env.ALLOW_NET ?? '');
+  const allowNet = !['', '0', 'false', 'off', 'no'].includes(
+    process.env.ALLOW_NET?.trim().toLowerCase() ?? '',
+  );
 
   // Running either one check or all checks
   const rawArgs = process.argv.slice(2);
@@ -455,7 +457,7 @@ const main = async () => {
   const shouldRunAll = args.every((it) => it) || args.every((it) => !it);
   const upstreamTitle =
     '🏁 Checking redirects against the upstream meta.json and content/ structure...';
-  const skipped = 'Skipped: ALLOW_NET is not set to true or 1.';
+  const skipped = 'Skipped: ALLOW_NET env variable is unset, empty, or disabled.';
   if (!allowNet && argUpstream && !argUnique && !argExist && !argPrevious) {
     console.log(upstreamTitle);
     console.log(skipped);
