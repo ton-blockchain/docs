@@ -16,10 +16,11 @@
 
 // Node.js
 import { readFileSync } from 'node:fs';
+import { posix } from 'node:path';
 
 // Fumadocs
 import { flattenTree } from 'fumadocs-core/page-tree';
-import { loader, PathUtils } from 'fumadocs-core/source';
+import { FileSystem, loader, PathUtils } from 'fumadocs-core/source';
 import { metaSchema } from 'fumadocs-core/source/schema';
 import { z } from 'zod';
 
@@ -46,15 +47,17 @@ const { dirname, joinPath } = PathUtils;
 
 /** @param file {string} */
 const contentPath = (file) => file.slice('content/'.length);
-const schema = metaSchema.extend({ tag: z.string().optional() });
+const schema = z.strictObject({
+  ...metaSchema.shape,
+  $schema: z.string().optional(),
+  tag: z.string().optional(),
+});
 
-// Match the non-file entries recognized by the Fumadocs page tree builder.
 const link = /^(?:external:)?(?:\[[^\]]+\])?\[[^\]]+\]\([^)]+\)$/;
-const separator = /^---(?:.+---)?$/;
+const separator = /^---(?:.+---|$)/;
 
 /** @param content {ReturnType<typeof getContentFiles>} */
 const readSource = ({ pages, metadata }) => {
-  // Titles, icons, and search settings do not affect sidebar membership.
   /** @type {SourceFile[]} */
   const files = [];
   for (const file of pages) {
@@ -74,69 +77,46 @@ const readSource = ({ pages, metadata }) => {
 };
 
 /** @param files {SourceFile[]} */
-const indexFiles = (files) => {
-  const pages = new Map();
-  const folders = new Map();
-  /** @param dir {string} */
-  const addFolder = (dir) => {
-    if (folders.has(dir)) return;
-    folders.set(dir, { children: new Set() });
-    if (dir) {
-      const parent = dirname(dir);
-      addFolder(parent);
-      folders.get(parent).children.add(dir);
-    }
-  };
-  for (const { type, path, data } of files) {
-    const dir = dirname(path);
-    addFolder(dir);
-    if (type === 'meta') {
-      folders.get(dir).meta = data;
-    } else {
-      pages.set(path, path);
-      pages.set(path.replace(/\.mdx?$/i, ''), path);
-    }
-  }
-
-  return { pages, folders };
-};
-
-/**
- * Fumadocs silently skips missing targets and can give one folder ownership of
- * a page declared by several folders. Validate the declarations before rendering.
- *
- * @param files {SourceFile[]}
- */
 const checkDeclarations = (files) => {
-  const { pages, folders } = indexFiles(files);
+  /** @type {FileSystem<SourceFile>} */
+  const storage = new FileSystem();
+  const pages = new Map();
+  for (const file of files) {
+    storage.write(file.path, file);
+    if (file.type === 'page') pages.set(file.path.replace(/\.mdx?$/i, ''), file.path);
+  }
   /** @type {string[]} */
   const invalid = [];
   /** @type {string[]} */
   const duplicates = [];
   const declared = new Map();
   const hidden = new Set();
-  const active = new Set();
-  const visited = new Set();
+  const owners = new Map();
+  const visited = new Map();
 
-  /** @param dir {string} */
-  const visit = (dir) => {
+  /**
+   * @param dir {string}
+   * @param reachable {boolean}
+   */
+  const visit = (dir, reachable) => {
     if (visited.has(dir)) return;
-    visited.add(dir);
-    active.add(dir);
-    /** @type {{ children: Set<string>; meta?: import('fumadocs-core/source').MetaData }} */
-    const { children, meta } = folders.get(dir);
-    const file = 'content/' + joinPath(dir, 'meta.json');
+    visited.set(dir, 'active');
+    const metaPath = joinPath(dir, 'meta.json');
+    const source = storage.read(metaPath);
+    const meta = source?.type === 'meta' ? source.data : undefined;
+    const file = 'content/' + metaPath;
+    if (reachable && meta?.pages) owners.set(dir, file);
     const edges = new Map();
-    const excluded = new Set();
+    const excluded = new Map();
     /** @type {string | undefined} */
     let rest;
 
     /**
      * @param entry {string}
      * @param field {string}
-     * @param [index] {boolean}
      */
-    const resolve = (entry, field, index = false) => {
+    const resolve = (entry, field) => {
+      const index = field === 'pagesIndex';
       const location = `${file} ${field} ${JSON.stringify(entry)}`;
       if (link.test(entry) || (!index && separator.test(entry))) return;
       if (!index && (entry === '...' || entry === 'z...a')) {
@@ -147,54 +127,58 @@ const checkDeclarations = (files) => {
       const exclude = !index && entry.startsWith('!');
       const expand = !index && entry.startsWith('...');
       const name = entry.slice(exclude ? 1 : expand ? 3 : 0);
-      const path = joinPath(dir, name);
-      const isFolder = !index && folders.has(path);
-      const page = expand ? undefined : pages.get(path);
-      if (!name.trim() || (!isFolder && !page)) {
+      const relative = posix.join('.', dir, name).replace(/\/$/, '');
+      const path = relative === '.' ? '' : relative;
+      const isFolder = !index && storage.folders.has(path);
+      const page = pages.get(path) ?? (storage.read(path)?.type === 'page' ? path : undefined);
+      const target = isFolder || expand ? path : (page ?? path);
+      const entries = exclude ? excluded : declared;
+      const previous = entries.get(target);
+      if (previous) duplicates.push(`${location} and ${previous} → content/${target}`);
+      else entries.set(target, location);
+
+      if (!name.trim() || (!isFolder && (expand || !page))) {
         const kind = expand ? 'folder' : index ? 'page' : 'page or folder';
         invalid.push(`${location} → missing ${kind} content/${path}`);
-        return;
-      }
-      if (exclude) {
-        if (isFolder) {
-          excluded.add(path);
-          hidden.add(path);
-        }
-        if (page) hidden.add(page);
-        return;
-      }
-      const target = isFolder ? path : page;
-      const previous = declared.get(target);
-      if (previous) {
-        duplicates.push(`${location} and ${previous} → content/${target}`);
+      } else if (exclude) {
+        if (isFolder && page) excluded.set(page, location);
+      } else if (isFolder) {
+        edges.set(path, location);
       } else {
-        declared.set(target, location);
+        return page;
       }
-      if (isFolder) edges.set(path, location);
     };
 
-    if (meta?.pagesIndex !== undefined) resolve(meta.pagesIndex, 'pagesIndex', true);
+    const indexPage =
+      meta?.pagesIndex === undefined ? undefined : resolve(meta.pagesIndex, 'pagesIndex');
     meta?.pages?.forEach((entry, i) => resolve(entry, `pages[${i}]`));
+    for (const [path, location] of excluded) {
+      if (!path || (dir && !path.startsWith(dir + '/') && path !== indexPage)) {
+        invalid.push(`${location} → cannot exclude content/${path} from content/${dir}`);
+      } else if (reachable) {
+        hidden.add(path);
+      }
+    }
     if (meta?.pages === undefined || rest) {
-      for (const child of children) {
-        if (!excluded.has(child) && !edges.has(child)) edges.set(child, rest ?? `content/${dir}`);
+      for (const child of storage.readDir(dir) ?? []) {
+        if (!storage.folders.has(child) || excluded.has(child) || edges.has(child)) continue;
+        edges.set(child, rest ?? `content/${dir}`);
       }
     }
     for (const [child, location] of edges) {
-      if (active.has(child)) {
+      if (visited.get(child) === 'active') {
         invalid.push(`${location} → navigation cycle through content/${child}`);
       } else {
-        visit(child);
+        visit(child, reachable);
       }
     }
-    active.delete(dir);
+    visited.set(dir, 'done');
   };
 
-  if (folders.has('')) visit('');
-  const reachable = new Set(visited);
-  // A disconnected folder can still contain invalid declarations.
-  for (const dir of folders.keys()) visit(dir);
-  return { invalid, duplicates, declared, hidden, folders, reachable };
+  visit('', true);
+  for (const dir of visited.keys()) hidden.delete(dir);
+  for (const dir of storage.folders.keys()) visit(dir, false);
+  return { invalid, duplicates, declared, hidden, owners };
 };
 
 /**
@@ -208,7 +192,6 @@ const renderPages = (files) => {
     pageTree: { generateFallback: false },
   });
   const tree = source.getPageTree();
-  // Link entries have no local file reference. flattenTree includes folder indexes.
   return flattenTree(tree.children).flatMap((node) => source.getNodePage(node) ?? []);
 };
 
@@ -219,7 +202,8 @@ const renderPages = (files) => {
  * @param declarations {Declarations}
  * @return {CheckResult}
  */
-const checkUnique = (navPages, { duplicates, declared }) => {
+const checkUnique = (navPages, { duplicates: repeated, declared }) => {
+  const duplicates = [...repeated];
   const routes = Map.groupBy(navPages, (it) => it.url);
   for (const [route, entries] of routes) {
     if (entries.length > 1) {
@@ -254,7 +238,7 @@ const checkExist = (invalidPaths) => {
       error: composeErrorList(
         'Invalid navigation paths found:',
         invalidPaths,
-        'Some navigation paths in meta.json files point to missing targets or form a cycle!',
+        'Some navigation paths in meta.json files point to missing targets, use invalid exclusions, or form a cycle!',
       ),
     };
   }
@@ -263,56 +247,60 @@ const checkExist = (invalidPaths) => {
 };
 
 /**
- * Check that all existing pages are covered by meta.json files.
- *
  * @param pages {ReadonlySet<string>}
  * @param navPages {NavPage[]}
  * @param declarations {Declarations}
- * @return {Promise<CheckResult>}
  */
-const checkCover = async (pages, navPages, { hidden, folders, reachable }) => {
-  const uniqPages = new Set(navPages.map((it) => it.path));
+const findOmitted = (pages, navPages, { hidden, owners }) => {
+  const listed = new Set(navPages.map((it) => it.path));
+  const omitted = new Map();
+  for (const file of pages) {
+    let path = contentPath(file);
+    // Present in the navigation
+    if (listed.has(path)) continue;
+
+    let owner;
+    while (path && !hidden.has(path)) {
+      path = dirname(path);
+      owner ??= owners.get(path);
+    }
+    if (!path) omitted.set(file, owner ? `${file} (check ${owner})` : file);
+  }
+  return omitted;
+};
+
+/**
+ * Check that all existing pages are covered by meta.json files.
+ *
+ * @param omitted {Map<string, string>}
+ * @return {Promise<CheckResult & {stubPages: string[]}>}
+ */
+const checkCover = async (omitted) => {
   let parser;
   /** @type string[] */
   const stubPages = [];
   /** @type string[] */
   const forgottenPages = [];
 
-  for (const file of pages) {
-    const path = contentPath(file);
-    // Present in the navigation or explicitly excluded
-    if (uniqPages.has(path) || hidden.has(path)) continue;
-
-    // Find the nearest reachable meta.json and check for excluded folders.
-    let owner;
-    let dir = dirname(path);
-    while (!hidden.has(dir)) {
-      if (!owner && reachable.has(dir) && folders.get(dir).meta?.pages) {
-        owner = 'content/' + joinPath(dir, 'meta.json');
-      }
-      if (!dir) break;
-      dir = dirname(dir);
-    }
-    if (hidden.has(dir)) continue;
-
-    const message = owner ? `${file} (check ${owner})` : file;
+  for (const [file, message] of omitted) {
     parser ??= await initMdxParser();
-    // Lost from the navigation and not a stub
-    if (!hasStub(parser, file)) {
-      forgottenPages.push(message);
-      continue;
+    try {
+      // Lost from the navigation and not a stub
+      if (!hasStub(parser, file)) {
+        forgottenPages.push(message);
+        continue;
+      }
+      // Lost from the navigation and is a stub,
+      // which makes it be a warning, not an error
+      stubPages.push(message);
+    } catch (error) {
+      forgottenPages.push(`${message}: ${String(error)}`);
     }
-    // Lost from the navigation and is a stub,
-    // which makes it be a warning, not an error
-    stubPages.push(message);
-  }
-  if (stubPages.length !== 0) {
-    const msg = 'Found stub pages not present in meta.json navigation!';
-    console.log(composeWarningList(msg, stubPages));
   }
   if (forgottenPages.length !== 0) {
     return {
       ok: false,
+      stubPages,
       error: composeErrorList(
         'Missing navigation entries for the following files:',
         forgottenPages,
@@ -321,7 +309,7 @@ const checkCover = async (pages, navPages, { hidden, folders, reachable }) => {
     };
   }
   // Otherwise
-  return { ok: true };
+  return { ok: true, stubPages };
 };
 
 const main = async () => {
@@ -334,7 +322,6 @@ const main = async () => {
   const argCover = rawArgs.includes('cover') || rawArgs.includes('coverage');
   const args = [argUnique, argCover, argExist];
   const shouldRunAll = args.every((it) => it) || args.every((it) => !it);
-  let errored = false;
 
   /**
    * @param res {CheckResult}
@@ -342,7 +329,7 @@ const main = async () => {
    */
   const handleCheckResult = (res, rawSuccessMsg) => {
     if (!res.ok) {
-      errored = true;
+      process.exitCode = 1;
       console.log(res.error);
     } else {
       console.log(composeSuccess(rawSuccessMsg));
@@ -358,7 +345,8 @@ const main = async () => {
     console.log(
       composeErrorList('Invalid navigation metadata:', errors, 'Check the meta.json files!'),
     );
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
   const declarations = checkDeclarations(files);
@@ -374,11 +362,16 @@ const main = async () => {
       console.log(
         composeErrorList(
           'Cannot build the sidebar:',
-          [message, ...collisions.map(([route, paths]) => `${route} → ${paths.join(', ')}`)],
+          [
+            message,
+            ...declarations.invalid,
+            ...collisions.map(([route, paths]) => `${route} → ${paths.join(', ')}`),
+          ],
           'Check the navigation paths and page filenames!',
         ),
       );
-      process.exit(1);
+      process.exitCode = 1;
+      return;
     }
   }
 
@@ -394,15 +387,12 @@ const main = async () => {
 
   if (shouldRunAll || argCover) {
     console.log('🏁 Checking the coverage of .mdx pages by meta.json files...');
-    handleCheckResult(
-      await checkCover(content.pages, navPages, declarations),
-      'All non-stub pages are present or explicitly excluded.',
-    );
-  }
-
-  // In case of errors, exit with code 1
-  if (errored) {
-    process.exit(1);
+    const result = await checkCover(findOmitted(content.pages, navPages, declarations));
+    if (result.stubPages.length !== 0) {
+      const msg = 'Found stub pages not present in meta.json navigation!';
+      console.log(composeWarningList(msg, result.stubPages));
+    }
+    handleCheckResult(result, 'All non-stub pages are present or explicitly excluded.');
   }
 };
 
