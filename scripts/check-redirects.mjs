@@ -24,7 +24,7 @@ import { tmpdir } from 'node:os';
 // Common utils
 import {
   ansiYellow,
-  composeSuccess,
+  createCheckReporter,
   composeWarning,
   composeError,
   composeErrorList,
@@ -465,21 +465,7 @@ const main = async () => {
   const redirects = expandRedirects(getRedirects(getConfig()));
   const routes = getRoutes(getRepoFiles('content'));
 
-  /**
-   * @param res {CheckResult}
-   * @param rawSuccessMsg {string}
-   */
-  const handleCheckResult = (res, rawSuccessMsg) => {
-    if (!res.ok) {
-      process.exitCode = 1;
-      console.log(res.error);
-    } else {
-      console.log(composeSuccess(rawSuccessMsg));
-    }
-    if (shouldRunAll) {
-      console.log(); // intentional break
-    }
-  };
+  const handleCheckResult = createCheckReporter(shouldRunAll);
 
   if (shouldRunAll || argUnique) {
     console.log('🏁 Checking the uniqueness of redirect sources in vercel.json...');

@@ -136,6 +136,18 @@ export function composeSuccess(msg) {
 }
 
 /**
+ * @param shouldRunAll {boolean}
+ * @returns {(res: CheckResult, rawSuccessMsg: string) => void}
+ */
+export function createCheckReporter(shouldRunAll) {
+  return (res, rawSuccessMsg) => {
+    if (!res.ok) process.exitCode = 1;
+    console.log(res.ok ? composeSuccess(rawSuccessMsg) : res.error);
+    if (shouldRunAll) console.log(); // intentional break
+  };
+}
+
+/**
  * Synchronously runs a single command (no pipes!) and returns its exit code.
  * NOTE: Consider making it into a template literal handler.
  *

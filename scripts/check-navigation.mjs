@@ -26,7 +26,7 @@ import { z } from 'zod';
 
 // Common utils
 import {
-  composeSuccess,
+  createCheckReporter,
   composeWarningList,
   composeErrorList,
   getContentFiles,
@@ -317,21 +317,7 @@ const main = async () => {
   const args = [argUnique, argCover, argExist];
   const shouldRunAll = args.every((it) => it) || args.every((it) => !it);
 
-  /**
-   * @param res {CheckResult}
-   * @param rawSuccessMsg {string}
-   */
-  const handleCheckResult = (res, rawSuccessMsg) => {
-    if (!res.ok) {
-      process.exitCode = 1;
-      console.log(res.error);
-    } else {
-      console.log(composeSuccess(rawSuccessMsg));
-    }
-    if (shouldRunAll) {
-      console.log(); // intentional break
-    }
-  };
+  const handleCheckResult = createCheckReporter(shouldRunAll);
 
   const content = getContentFiles(getRepoFiles('content'));
   const { files, errors } = readSource(content);
