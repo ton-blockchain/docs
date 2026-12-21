@@ -1,47 +1,45 @@
 ---
 title: "TON DNS"
 sidebarTitle: "Overview"
-description: "On-chain hierarchical domain name service for TON Network"
+description: "How domain names identify wallets, websites, and files on TON"
 ---
 
-TON DNS is a service for translating human-readable domain names (such as `example.ton` or `mysite.temp.ton`) into TON smart contract addresses, ADNL addresses used by services on the TON Network, and other network entities.
+TON DNS is a domain name system that stores records on the [TON blockchain](/start-here#ton-overview). It works independently of the [Internet's public DNS](https://www.icann.org/resources/pages/dns-2022-09-13-en). A [wallet](/foundations/glossary#wallet) that supports TON DNS can look up a name such as `example.ton` to find a [payment address](/foundations/addresses/overview#internal-addresses).
 
 ## What TON DNS resolves
 
-TON DNS records can point to several types of addresses:
+A domain can have several _records_, one for each use of the name. An application resolves the name by looking up the record it needs. For example, a [wallet](/foundations/glossary#wallet) can look up the [payment address](/foundations/addresses/overview#internal-addresses) for `example.ton`, while a browser configured to use [TON Proxy](/web3/proxy/overview) opens the [TON Site](/web3/sites/overview) with the same name.
 
-- **Wallet addresses**: on-chain smart contract addresses stored under the `wallet` category, allowing users to send cryptocurrency directly to a human-readable domain name instead of a raw address.
-- **ADNL addresses**: used to locate TON Sites running on the TON Network.
-- **TON Storage Bag IDs**: identifiers for files and data stored via TON Storage.
-- **Next resolver references**: delegation of subdomains to another DNS smart contract.
-- **Text records**: arbitrary UTF-8 text associated with a domain name.
+Other records can identify files in [TON Storage](/web3/storage/overview) or store text. A domain can also direct lookups for its subdomains to another [smart contract](/start-here#smart-contracts). For example, `temp.ton` can tell a client which contract to ask about `mysite.temp.ton`.
 
-## Implementation
+## Domain ownership
+
+Each domain [registered directly under `.ton`](/web3/dns/domains#domain-names) is a [non-fungible token (NFT)](/contracts/standard/tokens/nft/overview). The domain's [smart contract](/start-here#smart-contracts) has its own address and stores both the owner's address and the [records](#what-ton-dns-resolves). The owner can edit those records or [transfer the domain](/contracts/standard/tokens/nft/overview#transfer-mechanism) with its records intact.
+
+### Domain lifecycle
+
+The [first bid](/web3/dns/domains#opening-bids) for an available name starts an auction. After bidding ends, the highest bidder can [finalize the auction](/web3/dns/domains#ownership-after-bidding-ends) by setting a record. The contract then registers the winner as the owner.
+
+The owner can [renew the domain](/web3/dns/domains#actions-that-renew-a-domain) on [dns.ton.org](https://dns.ton.org/). Changing a record or transferring ownership also renews it.
+
+A domain [expires](/web3/dns/domains#eligibility-for-a-new-auction) 366 days after the last bid or renewal. After that, anyone can start a week-long auction. The owner can still renew until that auction starts.
+
+## Resolver contracts \[#implementation]
 
 A _resolver_ is a [smart contract](/start-here#smart-contracts) that answers name lookups. TON DNS resolvers form a tree. The [root resolver](/web3/dns/records#root-resolver) delegates `.ton` and `.t.me` names to separate contracts.
 
-The `.ton` resolver is a [non-fungible token (NFT) collection](/contracts/standard/tokens/nft/overview#architecture-and-smart-contracts). Each domain registered directly under `.ton` is a transferable NFT with its own contract.
-
-Every resolver implements the [`dnsresolve` get method](/web3/dns/records#the-dnsresolve-get-method). The result tells the client how much of the name matched. A partial match can [direct the client to another resolver](/web3/dns/records#partial-matches-and-delegation).
-
-## DNS record types
-
-The [record type](/web3/dns/records#dns-record-types) tells the application how to read the value. A `site` record can hold either an [ADNL address](/foundations/network/adnl#adnl-address) for a server or a [bag ID](/web3/storage/overview#bags) for a set of files.
+To look up `example.ton`, a client calls the [`dnsresolve` get method](/web3/dns/records#the-dnsresolve-get-method) on each resolver in turn. The root points to the `.ton` [NFT collection](/contracts/standard/tokens/nft/overview#architecture-and-smart-contracts). The collection points to the [domain contract](#domain-ownership), which returns the requested [record](#what-ton-dns-resolves) if one exists.
 
 ### Record categories
 
-A [category](/web3/dns/records#record-categories) tells the [resolver](#implementation) which record to return. For example, a payment app asks for `wallet` and a browser proxy asks for `site`. Category `0` requests all records.
+A [category](/web3/dns/records#record-categories) tells the resolver which record to return. For example, a payment app asks for `wallet` and [TON Proxy](/web3/proxy/overview) asks for `site`. Category `0` requests all records.
 
-## Domain lifecycle
+### DNS record types
 
-The [domain owner](#implementation) can renew the domain on [dns.ton.org](https://dns.ton.org/). Changing a [record](#what-ton-dns-resolves) or transferring ownership also renews the domain. After [more than 366 days](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/dns-utils.fc#L2) without renewal, anyone can start a week-long auction. The owner can still renew until that auction starts.
+The [record type](/web3/dns/records#dns-record-types) tells the application how to read the value. A `site` record can hold either an [ADNL address](/foundations/network/adnl#adnl-address) for a server or a [bag ID](/web3/storage/overview#bags) for a set of files.
 
-## Ecosystem integration
+## Wallet and website integration \[#ecosystem-integration]
 
-TON domain names such as `.ton` domains are recognized by wallet applications and explorers in the TON ecosystem. Users can send cryptocurrency to a TON DNS domain name instead of copying a 256-bit account identifier.
+When a [wallet](/foundations/glossary#wallet) resolves a name, the [`wallet` record](/web3/dns/records#wallet-and-contract-addresses) supplies the payment address. It can differ from both the [domain owner's address](#domain-ownership) and the domain contract's address. Check the recipient before sending funds.
 
-TON DNS also integrates with other TON services:
-
-- [TON Sites](/web3/sites/overview): a `dns_adnl_address` record pointing to an ADNL address gives a site a human-readable `.ton` domain.
-- [TON Storage](/web3/storage/overview): a `dns_storage_address` record maps a domain name to a Bag ID, making stored files addressable by name.
-- [TON Proxy](/web3/proxy/overview): reads the [`site` record](/web3/dns/records#record-categories) to find the website's server or files.
+To open a [TON Site](/web3/sites/overview), [TON Proxy](/web3/proxy/overview) reads the [`site` record](#dns-record-types). Setting only the [`storage` record](/web3/dns/records#record-categories) does not make the site accessible by name.

@@ -1,0 +1,78 @@
+---
+title: "Rules for `.ton` domains"
+sidebarTitle: "Domain rules"
+---
+
+Name restrictions, minimum bids, auction deadlines, and renewal rules for domains registered directly under [`.ton`](/web3/dns/overview).
+
+## Domain names
+
+### Length and allowed characters
+
+The _label_ is the part before `.ton`, such as `example` in `example.ton`. The [collection contract](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-collection.fc#L66-L86) accepts 4 to 126 characters. Use lowercase letters `a` through `z` or digits `0` through `9`, with optional hyphens between them.
+
+[TON DNS lookups](/web3/dns/records#name-encoding) have a 126-byte limit for the full name. The suffix `.ton` takes four bytes, leaving at most 122 characters for the label. Longer labels can pass registration and still fail to resolve.
+
+### Reserved names
+
+The collection rejects a label if [configuration parameter](/foundations/config#overview) 80 contains its index. The index is the [hash of a cell](/foundations/serialization/cells#standard-cell-representation-and-its-hash) containing only the label bytes.
+
+## Minimum bids
+
+### Opening bids
+
+The [minimum opening bid](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/dns-utils.fc#L72-L110) depends on the [label length](#length-and-allowed-characters). The same minimum applies when an [expired domain](/web3/dns/overview#domain-lifecycle) goes back up for auction.
+
+| Label length | Minimum bid in [Gram](/foundations/glossary#gram) |
+| ------------ | ------------------------------------------------: |
+| 4            |                                               100 |
+| 5            |                                                50 |
+| 6            |                                                40 |
+| 7            |                                                30 |
+| 8            |                                                20 |
+| 9            |                                                10 |
+| 10           |                                                 5 |
+| 11 to 126    |                                                 1 |
+
+For a new name, the [collection](/web3/dns/overview#implementation) forwards the bid to the [domain contract](/web3/dns/overview#domain-ownership). The contract records the amount it receives after [fees](/foundations/fees).
+
+### Subsequent bids and refunds
+
+The next bid must be at least 105% of the bid stored in the contract, rounded down to the nearest nanogram. One Gram equals 1,000,000,000 nanograms.
+
+When someone raises the bid, the contract [refunds the previous bidder](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-item.fc#L163-L168) up to the amount of their bid. It must keep 1 Gram in reserve, so the refund can be partial or zero.
+
+## Auction deadlines
+
+On [mainnet](/start-here#mainnet-and-testnet), the [initial bidding period](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-item.fc#L5-L7) is one hour for a new name and seven days for an [expired domain](/web3/dns/overview#domain-lifecycle).
+
+The [domain contract](/web3/dns/overview#domain-ownership) accepts [bids](#subsequent-bids-and-refunds) up to and including the deadline. A bid accepted with less than an hour left extends the deadline to one hour after that bid.
+
+## Ownership after bidding ends
+
+When [bidding ends](#auction-deadlines), the owner field stays empty until the [domain contract](/web3/dns/overview#domain-ownership) finalizes the auction. The contract assigns the domain to the highest bidder when it successfully processes an [internal message](/foundations/messages/internal) with a nonzero [operation code](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-item.fc#L151-L194). A failed operation leaves the auction pending.
+
+The winner can finalize the auction by setting a [record](/web3/dns/overview#what-ton-dns-resolves). Anyone can also finalize it by requesting the domain's index and collection address with [`get_static_data`](/contracts/standard/tokens/nft/how-it-works#get-static-data). An empty message cannot finalize the auction.
+
+## Renewal and expiration
+
+### Actions that renew a domain
+
+The [domain contract](/web3/dns/overview#domain-ownership) records the time of each accepted [bid](#minimum-bids). [Finalization](#ownership-after-bidding-ends) alone leaves that timestamp unchanged. Each of these owner actions resets the timestamp.
+
+- Adding funds to the domain contract
+- Changing or deleting a [record](/web3/dns/overview#what-ton-dns-resolves)
+- Replacing the contract's entire record set
+- [Transferring the domain](/contracts/standard/tokens/nft/overview#transfer-mechanism)
+
+[dns.ton.org](https://dns.ton.org/) requests 0.015 [Gram](/foundations/glossary#gram) for renewal. The contract sets no fixed renewal price. The balance must cover [transaction fees](/foundations/fees).
+
+### Eligibility for a new auction
+
+The domain expires 366 days after the recorded timestamp. One second later, anyone can request a [release](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-item.fc#L242-L257) with at least the [minimum opening bid](#opening-bids). A release clears the owner field and starts a new auction.
+
+The owner can renew until the contract accepts a release request. If the previous auction still awaits [finalization](#ownership-after-bidding-ends), the contract can finalize it and release the domain in the same [transaction](/foundations/messages/ordinary-tx).
+
+## Records after a change of ownership
+
+A [transfer](/contracts/standard/tokens/nft/overview#transfer-mechanism) or a [new auction](#eligibility-for-a-new-auction) leaves the [records](/web3/dns/overview#what-ton-dns-resolves) intact. Check them before using a name you acquired. For example, payments may still go to the [previous owner's wallet](/web3/dns/overview#ecosystem-integration).
