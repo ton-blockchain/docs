@@ -37,6 +37,10 @@ export const docs = defineDocs({
     schema: pageSchema
       .extend({
         sidebarTitle: z.string().optional(),
+        pageKind: z
+          .enum(['overview', 'explanation', 'tutorial', 'how-to', 'reference', 'changelog'])
+          .optional()
+          .transform((kind) => kind ?? 'unknown'),
         /** An additional badge next to the page name in the sidebar tree */
         tag: z.string().optional(),
         /** Special pages that are included in the navigation,
