@@ -1,17 +1,18 @@
 ---
 title: "TON DNS resolution and record formats"
 sidebarTitle: "Record formats"
+pageKind: "reference"
 ---
 
-Name encoding, lookup rules, and record formats for [TON DNS resolvers](/web3/dns/overview#implementation) and their clients.
+This page describes name encoding, lookup rules, and record formats for [TON DNS resolvers](/web3/dns/overview#implementation) and their clients.
 
 ## Name encoding
 
 A name consists of labels separated by dots. The [TON DNS standard (TEP-81)](https://github.com/ton-blockchain/TEPs/blob/4341b0933e8a3c4d92db3b5047e31128eff77e74/text/0081-dns-standard.md#domain-names) limits the full name to 126 [UTF-8](https://en.wikipedia.org/wiki/UTF-8) bytes and excludes byte values 0 through 32.
 
-[Resolvers](/web3/dns/overview#implementation) compare names byte for byte, so clients convert them to lowercase before a lookup. Reverse the labels and append a zero byte (`\0`) to each one. For example, `app.example.ton` becomes `ton\0example\0app\0`.
+[Resolvers](/web3/dns/overview#implementation) compare names byte for byte, so clients convert them to lowercase before a lookup. Clients reverse the order of the labels and append a zero byte (`\0`) to each one. For example, `app.example.ton` becomes `ton\0example\0app\0`.
 
-A single `\0` requests the resolver's own records. If the first call goes to a resolver below the root of the DNS tree, prepend `\0` to the encoded name. The entire input must fit in 127 bytes.
+A single `\0` requests the resolver's own records. If the first call goes to a resolver below the root of the DNS tree, the client prepends `\0` to the encoded name. The entire input must fit in 127 bytes.
 
 ## Root resolver
 
@@ -40,7 +41,7 @@ A successful call returns the number of bits matched at the start of `subdomain`
 
 ### Partial matches and delegation
 
-A partial match must consume a whole number of bytes, with at least one byte matched and one left to resolve. Pass the remaining bytes to the next resolver with the original category. For example, a client can reach the resolver for `app.example.ton` through three delegations.
+A partial match must consume a whole number of bytes, with at least one byte matched and one left to resolve. The client passes the remaining bytes to the next resolver with the original category. For example, a client can reach the resolver for `app.example.ton` through three delegations.
 
 1. The [root resolver](#root-resolver) matches `ton` and returns the address of the [`.ton` collection](/contracts/standard/tokens/nft/overview#architecture-and-smart-contracts).
 1. The collection matches `\0example` and returns the address of the domain contract for `example.ton`.
@@ -54,7 +55,7 @@ A category tells a [resolver](/web3/dns/overview#implementation) which [record](
 - `site` gives the [ADNL address](/foundations/network/adnl#adnl-address) of a web server. [TON Proxy](/web3/proxy/overview) also accepts a [bag ID](/web3/storage/overview#bags) for a static site.
 - `dns_next_resolver` gives the address of the [resolver](#partial-matches-and-delegation) that handles subdomains.
 
-[dns.ton.org](https://dns.ton.org/) also supports `storage` for files in [TON Storage](/web3/storage/overview). To serve those files as a website, set the bag ID in `site`.
+[dns.ton.org](https://dns.ton.org/) also supports `storage` for files in [TON Storage](/web3/storage/overview). To open those files as a website, TON Proxy looks for the bag ID in `site`.
 
 ## DNS record types
 
@@ -106,7 +107,7 @@ dns_text#1eda _:Text = DNSRecord;
 
 [Network address](#network-addresses) and [contract address](#wallet-and-contract-addresses) records store an 8-bit `flags` field after the address. If `flags` is `0`, the record ends without declaring any protocols or capabilities. If `flags` is `1`, a list follows in the same [cell](/foundations/serialization/cells).
 
-To decode the list, read one bit. A `0` ends the list. For a `1`, read one of the following 16-bit [TEP-81 tags](https://github.com/ton-blockchain/TEPs/blob/4341b0933e8a3c4d92db3b5047e31128eff77e74/text/0081-dns-standard.md#dns-records), then repeat.
+A decoder reads a single bit. A `0` ends the list. After a `1`, the decoder reads one of the following 16-bit [TEP-81 tags](https://github.com/ton-blockchain/TEPs/blob/4341b0933e8a3c4d92db3b5047e31128eff77e74/text/0081-dns-standard.md#dns-records) and repeats the process.
 
 - `proto_http#4854` in `proto_list` indicates that the service accepts [HTTP](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview) requests.
 - `cap_is_wallet#2177` in `cap_list` identifies the contract as a [wallet](/foundations/glossary#wallet). The marker does not establish who controls the wallet.

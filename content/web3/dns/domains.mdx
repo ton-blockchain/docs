@@ -1,15 +1,16 @@
 ---
 title: "Rules for `.ton` domains"
 sidebarTitle: "Domain rules"
+pageKind: "reference"
 ---
 
-Name restrictions, minimum bids, auction deadlines, and renewal rules for domains registered directly under [`.ton`](/web3/dns/overview).
+This page describes the naming, auction, and renewal rules for domains registered directly under [`.ton`](/web3/dns/overview).
 
 ## Domain names
 
 ### Length and allowed characters
 
-The _label_ is the part before `.ton`, such as `example` in `example.ton`. The [collection contract](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-collection.fc#L66-L86) accepts 4 to 126 characters. Use lowercase letters `a` through `z` or digits `0` through `9`, with optional hyphens between them.
+The _label_ is the part before `.ton`, such as `example` in `example.ton`. The [collection contract](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-collection.fc#L66-L86) accepts 4 to 126 characters. A label consists of lowercase letters `a` through `z` or digits `0` through `9`, with optional hyphens between them.
 
 [TON DNS lookups](/web3/dns/records#name-encoding) have a 126-byte limit for the full name. The suffix `.ton` takes four bytes, leaving at most 122 characters for the label. Longer labels can pass registration and still fail to resolve.
 
@@ -75,4 +76,4 @@ The owner can renew until the contract accepts a release request. If the previou
 
 ## Records after a change of ownership
 
-A [transfer](/contracts/standard/tokens/nft/overview#transfer-mechanism) or a [new auction](#eligibility-for-a-new-auction) leaves the [records](/web3/dns/overview#what-ton-dns-resolves) intact. Check them before using a name you acquired. For example, payments may still go to the [previous owner's wallet](/web3/dns/overview#ecosystem-integration).
+A [transfer](/contracts/standard/tokens/nft/overview#transfer-mechanism) or a [new auction](#eligibility-for-a-new-auction) leaves the [records](/web3/dns/overview#what-ton-dns-resolves) intact. Payments may still go to the [previous owner's wallet](/web3/dns/overview#ecosystem-integration) until the new owner changes the payment address.
