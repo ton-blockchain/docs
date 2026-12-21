@@ -3,13 +3,19 @@ title: "Backup"
 description: "MyTonCtrl bundles helper scripts for creating and restoring node backups."
 ---
 
-<Callout type="caution">Exporting and restoring backups exposes private keys and validator configuration. Keep backups securely.</Callout>
+This page lists [MyTonCtrl](/nodes/cpp/mytonctrl/overview) commands for creating and restoring node backups.
+
+<Callout type="caution">
+  Backups contain private keys and validator configuration. Once compromised, leaked private keys would grant full access to anyone obtaining them.
+
+  As such, encrypt the backup archives and restrict access to them. Ensure their safety and security **at all times**.
+</Callout>
 
 ## Operational notes
 
-- Backups capture MyTonCtrl data, validator config, and keyring files. Always store backup archives securely (they contain private keys).
 - Restoration overwrites existing configuration. Ensure the donor node is offline before restoring its backup to avoid data divergence.
 - Both scripts expect `sudo` or equivalent privileges when manipulating system files. Use the `-u` flag to match the original install user if necessary.
+- Store backups **securely**.
 
 ## Validator automated backups
 
@@ -31,7 +37,11 @@ Create and retain a backup of standby node's original configuration before apply
 
 ## create_backup
 
-**Purpose:** Generate a compressed archive containing MyTonCtrl configuration, keyring, and validator data.
+**Purpose:** Create a compressed archive of the node configuration, keyring, and MyTonCore data.
+
+<Callout type="caution">
+  The archive omits wallet files stored outside the MyTonCore data directory. Back them up separately.
+</Callout>
 
 **Syntax**
 
@@ -41,21 +51,19 @@ create_backup [filename] [-u <user>]
 
 **Behavior**
 
-- Creates a snapshot of the following data:
+1. Creates a snapshot of the following data:
 
-  - Node configuration file located at (`/var/ton-work/db/config.json`)
+   - Node configuration file located at (`/var/ton-work/db/config.json`)
 
-  - Node keyring found in (`/var/ton-work/db/keyring`)
+   - Node keyring found in (`/var/ton-work/db/keyring`)
 
-  - Node liteserver and console keys stored in (`/var/ton-work/keys`)
+   - Node liteserver and console keys stored in (`/var/ton-work/keys`)
 
-  - MyTonCtrl configuration database and related files located at (`~/.local/share/mytoncore`)
+   - MyTonCtrl data directory (`~/.local/share/mytoncore/` by default for non-root users), including the configuration database, pools, and [wallet files](/nodes/cpp/mytonctrl/wallet#operational-notes): `.addr`, `.pk`, and `.pq` if present.
 
-  - Wallet and pool data
+1. Validates the snapshot (ensures the config and database files deserialize) before compressing it into a `.tar.gz`; defaults to `mytonctrl_backup_<hostname>_<timestamp>.tar.gz` unless `filename` specified.
 
-- Validates the snapshot (ensures the config and database files deserialize) before compressing it into a `.tar.gz`; defaults to `mytonctrl_backup_<hostname>_<timestamp>.tar.gz` unless `filename` specified.
-
-- Sets archive ownership back to the requested user (`-u`) and removes the temporary snapshot when done, printing `create_backup - OK` or `... - Error` based on the helper script exit code.
+1. Sets archive ownership back to the requested user (`-u`) and removes the temporary snapshot when done, printing `create_backup - OK` or `... - Error` based on the helper script exit code.
 
 **Examples**
 

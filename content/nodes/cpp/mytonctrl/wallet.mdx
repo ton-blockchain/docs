@@ -1,14 +1,18 @@
 ---
 title: "Wallet"
-description: "Wallet mode provides convenience utilities for generating, activating, importing, exporting, and moving funds between TON wallets managed by MyTonCtrl."
+description: "MyTonCtrl provides commands for generating, activating, importing, and exporting TON wallets and for moving funds between them."
 ---
+
+This page lists the wallet commands available in [MyTonCtrl](/nodes/cpp/mytonctrl/overview) when [validator mode](/nodes/cpp/mytonctrl/core#about) is enabled.
 
 ## Operational notes
 
-- MyTonCtrl stores wallets under `/var/ton-work/wallets`. Back up `.pk` files securely before deleting or migrating wallets.
-- Generated wallet names follow the `wallet_###` pattern. Use `wl` to find the correct name before funding or exporting.
-- Bookmark support depends on entries configured via other modules (for example, utility commands that register shortcuts).
-- Transfers rely on the validator console and may require the wallet to be active with sufficient rent balance (>0.1 GRAM).
+For a non-root operator, MyTonCtrl stores wallets in `~/.local/share/mytoncore/wallets/` by default.
+
+- Each wallet has an address file (`.addr`) and a secret key file (`.pk`). Wallets with [post-quantum reserve keys](#create_pq_keys) also have a separate secret file (`.pq`). Before migration, [back up the wallet address and secret keys](#ew).
+- Before funding a wallet, sending Gram, or exporting keys, use [`wl`](#wl) to check the wallet name, address, and balance. Imported wallets get names such as `wallet_001`.
+- Transfers accept an address or a local wallet name. For a bookmarked destination, use the address shown by [`bl`](/nodes/cpp/mytonctrl/utilities#bl).
+- For fixed amounts, MyTonCtrl checks that the sending wallet is [active](/foundations/status#status-variety) and holds at least the transfer amount plus 0.1 GRAM.
 
 ## Wallet lifecycle
 
@@ -74,61 +78,117 @@ wl
 
 ### `dw`
 
-**Purpose:** Delete a wallet’s local files after operator confirmation.
+**Purpose:** Delete a wallet's local files after confirmation.
+
+<Callout type="caution">
+  Deleting the only copy of the wallet secret key prevents access to the funds. Before confirming deletion, verify that the [wallet backup](#ew) includes the wallet secret key and any [post-quantum secret key](#create_pq_keys).
+</Callout>
 
 **Syntax**
 
-```mytonctrl
-dw <wallet-name>
+```mytonctrl noCopy
+dw <WALLET_NAME>
 ```
 
 **Behavior**
 
-- Prompts `Are you sure you want to delete this wallet (yes/no):` and only proceeds on `yes`.
-- Removes the `.addr`, `.pk`, and cached query files for `<wallet-name>` but does not touch on-chain accounts.
+- MyTonCtrl displays `Are you sure you want to delete this wallet (yes/no):` and proceeds only on `yes`.
+- MyTonCtrl deletes the `.addr` and `.pk` files for `<WALLET_NAME>` and the `.pq` file if present. The on-chain account and published commitments remain unchanged.
 
 **Example**
 
-```mytonctrl
+```mytonctrl noCopy
 dw treasury
 ```
+
+### `create_pq_keys`
+
+**Purpose:** This optional command creates two post-quantum reserve key pairs for a wallet and publishes a hash of each public key. These hashes, called _commitments_, could support future account recovery. Publishing them leaves the wallet's signing rules unchanged.
+
+This command requires [MyTonCtrl v2.21.0](https://github.com/ton-blockchain/mytonctrl/releases/tag/v2.21.0) or later and an [active wallet](/foundations/status#status-variety) with at least 0.101 GRAM.
+
+**Syntax**
+
+```mytonctrl noCopy
+create_pq_keys [<WALLET_NAME>] [-y | --yes]
+```
+
+`<WALLET_NAME>` is a local wallet name from [`wl`](#wl). If omitted, MyTonCtrl uses the wallet configured in [`validatorWalletName`](/nodes/cpp/mytonctrl/core#supported-settings).
+
+**Behavior**
+
+The wallet sends itself 0.001 GRAM in a [non-bounceable internal message](/foundations/messages/internal#bounces), with [network fees](/foundations/fees) applying separately. The [TEP-911 message body](https://github.com/ton-blockchain/TEPs/blob/438052e7f4ad1284fad53f0ca5f430ce7c76db61/text/0911-post-quantum-backup-commitments.md#3-encode-the-backup-message) contains the wallet address, the network ID, and the SHA-512 hashes of the `ML-DSA-44` and `SLH-DSA-SHA2-192s` public keys.
+
+<Callout type="caution">
+  MyTonCtrl generates a separate secret for the reserve keys and saves it in a `.pq` file. The wallet secret key cannot restore it.
+
+  Try the command on testnet before using mainnet. Before confirming publication, verify the wallet address and network and make an encrypted offline backup of the `.pq` file.
+</Callout>
+
+MyTonCtrl checks only recent wallet history, so it can miss older commitments:
+
+- If a record matches the local `.pq` file, MyTonCtrl sends nothing.
+- If MyTonCtrl finds records but the file is missing or matches none of them, it asks whether to publish another record. Earlier records remain on-chain.
+
+MyTonCtrl reuses `<WALLET_NAME>.pq` or creates it if missing. It displays the file path, wallet name and address, network, and transfer amount.
+
+Enter `yes` to publish or `no` to cancel and keep the file. `-y` and `--yes` skip only this final prompt.
+
+`CreatePqKeys - OK` means MyTonCtrl found the expected message in recent history. If MyTonCtrl cannot verify publication, check the wallet's history in a [blockchain explorer](/onboarding/explorers) before retrying.
+
+<Callout type="note">
+  MyTonCtrl uses [`uv`](https://docs.astral.sh/uv/getting-started/installation/) to run the hashing script. If `uv` is missing, MyTonCtrl offers to install it.
+</Callout>
 
 ## Importing, exporting, and metadata
 
 ### `iw`
 
-**Purpose:** Import an existing wallet by address and secret key.
+**Purpose:** Import an existing wallet using the values printed by [`ew`](#ew).
+
+<Callout type="caution">
+  The interactive console saves the full `iw` command, including secret keys, in its history. Restrict access to the console and its history. Never share the command or include it in support logs.
+</Callout>
 
 **Syntax**
 
-```mytonctrl
-iw <wallet-addr> <wallet-secret-key-base64>
+```mytonctrl noCopy
+iw <WALLET_ADDR> <WALLET_SECRET_KEY> [<PQ_SECRET_KEY>]
 ```
 
 **Behavior**
 
-- Writes the provided address bytes and base64-encoded private key into a new local wallet (name auto-generated).
-- Prints the assigned wallet name for subsequent commands.
+The arguments correspond to these export fields.
+
+- `<WALLET_ADDR>` is the wallet's `Address`.
+- `<WALLET_SECRET_KEY>` is the Base64-encoded `Secret key`.
+- `<PQ_SECRET_KEY>` is the optional `Post-quantum secret key`. It must decode from Base64 to exactly 104 bytes.
+
+MyTonCtrl saves the address and decoded wallet secret key in `.addr` and `.pk` files and prints the assigned wallet name. It restores the `.pq` file for the [reserve keys](#create_pq_keys) only when `<PQ_SECRET_KEY>` is present.
 
 **Example**
 
-```mytonctrl
+```mytonctrl noCopy
 iw EQDk...cQ KJ4Q...
 ```
 
 ### `ew`
 
-**Purpose:** Export a wallet’s address and secret key.
+**Purpose:** Export a local wallet's address and secret keys.
+
+<Callout type="caution">
+  Anyone with the wallet secret key can spend the wallet's funds. Run `ew` in a private terminal without session recording and store the export in an encrypted backup.
+</Callout>
 
 **Syntax**
 
-```mytonctrl
-ew <wallet-name>
+```mytonctrl noCopy
+ew <WALLET_NAME>
 ```
 
 **Behavior**
 
-- Reads the `.pk` file, base64-encodes it, and prints the address/key pair along with the wallet name.
+- MyTonCtrl prints `<WALLET_NAME>`, the wallet address, and the Base64-encoded `Secret key` from the `.pk` file. If the wallet has a `.pq` file, `ew` also prints its contents in Base64 as `Post-quantum secret key`.
 - Useful for backups or migration to hardware wallets.
 
 **Example**
@@ -162,12 +222,12 @@ swv EQC0...FQ v3
 
 ### `mg`
 
-**Purpose:** Send Gram from a local wallet to a destination address or bookmark.
+**Purpose:** Send Gram from a local wallet to an address or another local wallet.
 
 **Syntax**
 
 ```mytonctrl
-mg <wallet-name> <account-addr|bookmark> <amount> [additional-flags...]
+mg <wallet-name> <account-addr|wallet-name> <amount> [additional-flags...]
 ```
 
 **Behavior**
@@ -178,9 +238,9 @@ mg <wallet-name> <account-addr|bookmark> <amount> [additional-flags...]
 
 **Examples**
 
-```mytonctrl
+```mytonctrl noCopy
 mg treasury EQDv...Qw 1500
-mg treasury bookmark_main all -n
+mg treasury wallet_005 all -n
 ```
 
 ### `mgtp`
@@ -190,7 +250,7 @@ mg treasury bookmark_main all -n
 **Syntax**
 
 ```mytonctrl
-mgtp <wallet-name> <account-addr|bookmark> <amount>
+mgtp <wallet-name> <account-addr|wallet-name> <amount>
 ```
 
 **Behavior**
