@@ -502,7 +502,7 @@ This parameter provides the configuration for the consensus protocol above `Catc
 
 - `flags`: A general field that can be used to set various binary parameters.
 
-- `use_quic`: A Boolean value indicating whether the legacy Catchain consensus path uses QUIC transport instead of RLDP2. Introduced in `consensus_config_v4#d9`; has the same meaning as the `use_quic` field in [Param 30](#30).
+- `use_quic` is a legacy transport flag that the validator node [no longer reads](https://github.com/ton-blockchain/ton/blob/v2026.11/crypto/block/mc-config.cpp#L332-L400).
 
 - `new_catchain_ids`: A Boolean value indicating whether to generate new `Catchain` identifiers.
 
@@ -568,7 +568,7 @@ _ ConsensusConfig = ConfigParam 29;
 <Callout>
   `consensus_config_v4#d9` was introduced together with the [Catchain 2.0 / Simplex](https://github.com/ton-blockchain/simplex-docs/blob/main/Simplex.md) migration tracked by [Param 30](#30).
 
-  The `use_quic` toggle in Param 29 controls the transport for the legacy Catchain path; the `use_quic` toggle in Param 30 controls the transport for the new Simplex path. They are configured independently.
+  Older nodes [read `use_quic` independently](https://github.com/ton-blockchain/ton/blob/v2026.04/validator/manager.cpp#L2662-L2675) for Catchain (Param 29) and Simplex (Param 30). A value of `1` selected [QUIC](/foundations/network/quic), and `0` selected [RLDP2](/foundations/network/rldp).
 </Callout>
 
 [Parameter #29 on mainnet](https://actonscan.com/config?network=mainnet#config-parameter-29)
@@ -608,7 +608,7 @@ new_consensus_config_all#10
 _ NewConsensusConfigAll = ConfigParam 30;
 ```
 
-The `simplex_config_v2#22` constructor moves noncritical configuration parameters into a sparse dictionary. There are 2 optional references in `new_consensus_config_all#10`. If a reference is absent, the pre-2.0 Catchain configuration remains active for the corresponding class of chains:
+The `simplex_config_v2#22` constructor moves noncritical configuration parameters into a sparse dictionary. The two references in `new_consensus_config_all#10` are optional. If a reference is absent or points to the legacy format, the node uses the [default Simplex settings](https://github.com/ton-blockchain/ton/blob/v2026.11/crypto/block/mc-config.cpp#L354-L377) for the corresponding chains.
 
 | Field   | Type                        | Meaning                                                 |
 | ------- | --------------------------- | ------------------------------------------------------- |
@@ -617,14 +617,14 @@ The `simplex_config_v2#22` constructor moves noncritical configuration parameter
 
 The `NewConsensusConfig` has two constructors:
 
-- `simplex_config#21` is the legacy fixed-layout format; scheduled for removal.
+- `simplex_config#21` is the legacy fixed-layout format.
 - `simplex_config_v2#22` is the modern extensible format, which supports arbitrary `noncritical_params` without changes to the `block.tlb` layout.
 
 ### Configuration parameters of `simplex_config_v2`
 
 - `flags`: A reserved 5-bit field for miscellaneous binary parameters.
 - `protocol_version`: Selects protocol behaviors within the Simplex implementation.
-- `use_quic`: Whether the protocol uses QUIC instead of RLDP2.
+- `use_quic` is the [legacy transport flag](#29), which is no longer read.
 - `slots_per_leader_window`: The number of consecutive slots assigned to 1 leader.
 - `noncritical_params`: A `HashmapE 8 uint32` map from parameter IDs to raw 32-bit values.
 
