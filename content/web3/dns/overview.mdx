@@ -15,7 +15,7 @@ Other records can identify files in [TON Storage](/web3/storage/overview) or sto
 
 ## Domain ownership
 
-Each domain [registered directly under `.ton`](/web3/dns/domains#domain-names) is a [non-fungible token (NFT)](/contracts/standard/tokens/nft/overview). The domain's [smart contract](/start-here#smart-contracts) has its [own address](/web3/dns/contracts#domain-index-and-address) and stores both the owner's address and the [records](#what-ton-dns-resolves). The owner can edit those records or [transfer the domain](/contracts/standard/tokens/nft/overview#transfer-mechanism) with its records intact.
+Each domain [registered directly under `.ton`](/web3/dns/domains#domain-names) is a [non-fungible token (NFT)](/contracts/standard/tokens/nft/overview). The domain's [smart contract](/start-here#smart-contracts) has its [own address](/web3/dns/contracts#domain-index-and-address) and stores both the owner's address and the [records](#what-ton-dns-resolves). The owner can [edit those records](/web3/dns/manage) or [transfer the domain](/contracts/standard/tokens/nft/overview#transfer-mechanism) with its records intact.
 
 ### Domain lifecycle
 
@@ -41,6 +41,6 @@ The [record type](/web3/dns/records#dns-record-types) tells the application how 
 
 ## Wallet and website integration \[#ecosystem-integration]
 
-When a [wallet](/foundations/glossary#wallet) resolves a name, the [`wallet` record](/web3/dns/records#wallet-and-contract-addresses) supplies the payment address. It can differ from both the [domain owner's address](#domain-ownership) and the domain contract's address. Check the recipient before sending funds.
+When a [wallet](/foundations/glossary#wallet) resolves a name, the [`wallet` record](/web3/dns/records#wallet-and-contract-addresses) supplies the payment address. It can differ from both the [domain owner's address](#domain-ownership) and the domain contract's address. If the owner [changes the record](/web3/dns/manage#set-the-payment-address), the next payment to the same name can reach a different recipient.
 
-To open a [TON Site](/web3/sites/overview), [TON Proxy](/web3/proxy/overview) reads the [`site` record](#dns-record-types). Setting only the [`storage` record](/web3/dns/records#record-categories) does not make the site accessible by name.
+To open a [TON Site](/web3/sites/overview), [TON Proxy](/web3/proxy/overview) reads the [`site` record](#dns-record-types). For [a site hosted in TON Storage](/web3/dns/manage#point-the-domain-to-a-website), this record holds the [bag ID](/web3/storage/overview#bags). Setting only the [`storage` record](/web3/dns/records#record-categories) does not make the site accessible by name.

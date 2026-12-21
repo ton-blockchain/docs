@@ -87,7 +87,7 @@ Run with the target `.ton` domain:
 ./tonutils-reverse-proxy --domain <domain>.ton
 ```
 
-On first run, the proxy generates a persistent ADNL key pair and displays a QR code. Scan it with a compatible TON wallet to confirm domain ownership and link the ADNL address to the domain.
+On first run, the proxy generates a persistent [ADNL key pair](#adnl-address-as-identity). It prints the server's address in hexadecimal as `hex_address`.
 
 The web server must listen on `http://127.0.0.1:80`. The proxy adds two headers to each forwarded request:
 
@@ -96,13 +96,17 @@ The web server must listen on `http://127.0.0.1:80`. The proxy adds two headers 
 
 ### Domain assignment
 
-To assign the ADNL address to a `.ton` domain, open the domain in the TON DNS management interface, paste the ADNL address into the "Site" field, and confirm the transaction with the domain owner's wallet. For record types and resolution details, see [TON DNS](/web3/dns/overview).
+With `--domain`, the proxy checks the [`site` record](/web3/dns/records#record-categories). If the record is missing or points elsewhere, the proxy displays a QR code by default. The code asks the owner's [wallet](/foundations/glossary#wallet) to send 0.02 [Gram](/foundations/glossary#gram) to the [domain contract](/web3/dns/expired#find-the-domain-contract).
+
+<Callout type="caution">
+  A successful update redirects visitors to this server. Before signing, check the [network](/start-here#mainnet-and-testnet), the domain contract address, and the server's [ADNL address](#adnl-address-as-identity). If the wallet cannot display the new address, cancel and [set the record manually](/web3/dns/manage#point-the-domain-to-a-website) with `hex_address`.
+</Callout>
 
 ## Domain name resolution
 
 ### TON DNS
 
-A `dns_adnl_address` record in TON DNS maps a `.ton` domain name to the ADNL address of the TON Site. The proxy client resolves this record and connects to the correct ADNL address. See [TON DNS](/web3/dns/overview) for the full record type specification.
+A [`dns_adnl_address` record](/web3/dns/records#network-addresses) in [TON DNS](/web3/dns/overview) maps a `.ton` domain name to the [ADNL address](/foundations/network/adnl#adnl-address) of the TON Site. The [proxy client](/web3/proxy/overview) resolves this record and connects to the server.
 
 ### Direct access via ADNL address
 

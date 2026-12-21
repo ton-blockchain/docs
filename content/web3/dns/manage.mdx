@@ -1,0 +1,60 @@
+---
+title: "How to manage `.ton` domain records"
+sidebarTitle: "Manage records"
+pageKind: "how-to"
+---
+
+A single [`.ton` domain](/web3/dns/overview#domain-ownership) can point to both a [wallet](/foundations/glossary#wallet) and a [website](/web3/sites/overview). The owner can change one destination without affecting the other.
+
+## Prerequisites
+
+Use the [wallet](/foundations/glossary#wallet) that [owns the domain](/web3/dns/overview#domain-ownership) and supports [TON Connect](/applications/ton-connect/overview). Keep enough [Gram](/foundations/glossary#gram) for each change and its [transaction fees](/foundations/fees).
+
+## Open the domain settings
+
+1. Connect the owner's [wallet](/foundations/glossary#wallet) to [dns.ton.org](https://dns.ton.org/). Check that the website and wallet use the same [network](/start-here#mainnet-and-testnet).
+1. Search for the full name, such as `example.ton`, and select <kbd>Manage domain</kbd>.
+1. Check the [existing records](/web3/dns/domains#records-after-a-change-of-ownership). After a change of ownership, they may still point to the previous owner's services.
+
+## Edit a record
+
+Each field sets a different [record](/web3/dns/records#record-categories). To direct lookups for names such as `app.example.ton` to a separate contract, enter that [resolver's address](/web3/dns/records#subdomain-resolvers) in <kbd>Subdomains</kbd>.
+
+### Set the payment address
+
+In <kbd>Wallet address</kbd>, enter the [address](/foundations/addresses/formats) that should receive payments. Changing this field leaves [domain ownership](/web3/dns/overview#domain-ownership) unchanged.
+
+### Point the domain to a website
+
+Use <kbd>TON Site</kbd> for both kinds of hosting. Enter the identifier as 64 hexadecimal digits.
+
+- For a web server, leave <kbd>Hosting in TON Storage</kbd> unchecked and enter the server's [ADNL address](/foundations/network/adnl#adnl-address).
+- For a static site in [TON Storage](/web3/storage/overview), check <kbd>Hosting in TON Storage</kbd> and enter the [bag ID](/web3/storage/overview#bags) of the directory containing `index.html`.
+
+### Link to stored files
+
+Enter the 64 hexadecimal digits of the bag ID in <kbd>TON Storage</kbd> to let applications find the files by name. This field sets the `storage` record. [TON Proxy](/web3/proxy/overview) looks up the [website](#point-the-domain-to-a-website) through the `site` record.
+
+### Remove a record
+
+Clear the field for that record. Leave the other fields as they are.
+
+## Check and save the change
+
+<Callout type="caution">
+  An incorrect [wallet address](#set-the-payment-address) can send payments to someone else. Check the [network](/start-here#mainnet-and-testnet) and compare the edited value with the intended destination before signing. Correcting the record cannot reverse a payment.
+</Callout>
+
+1. Select <kbd>Save</kbd> next to the edited field. Each save requests a separate [transaction](/foundations/messages/ordinary-tx).
+1. Select <kbd>Pay</kbd> and review the request in the [wallet](/foundations/glossary#wallet). Check that it sends 0.05 [Gram](/foundations/glossary#gram) to the [domain contract](/web3/dns/expired#find-the-domain-contract).
+1. Confirm the request within one minute. If it expires, reopen the domain and check the field before trying again.
+
+## Verify the result in an application
+
+[Check that the domain contract processed the change](/onboarding/explorers#check-a-transfer). A successful [record change](/web3/dns/contracts#record-and-content-changes) also [renews the domain](/web3/dns/domains#actions-that-renew-a-domain).
+
+[Reopen the settings](#open-the-domain-settings) and check that the field shows the new value or is empty after deletion. Then test the name in the application that will use it.
+
+- For payments, enter the name in a [wallet](/foundations/glossary#wallet) that supports [TON DNS](/web3/dns/overview). Compare the recipient address and cancel without sending funds.
+- For a site, open `http://example.ton/` through [TON Proxy](/web3/proxy/overview), replacing `example.ton` with the domain name. If the old page still loads, try a fresh local proxy session to rule out a cached destination.
+- For files, look up the `storage` [record](/web3/dns/records#record-categories) in the application and compare its [bag ID](/web3/storage/overview#bags) with the published ID.
