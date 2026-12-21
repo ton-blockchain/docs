@@ -1,0 +1,112 @@
+---
+title: "TON DNS resolution and record formats"
+sidebarTitle: "Record formats"
+---
+
+Name encoding, lookup rules, and record formats for [TON DNS resolvers](/web3/dns/overview#implementation) and their clients.
+
+## Name encoding
+
+A name consists of labels separated by dots. The [TON DNS standard (TEP-81)](https://github.com/ton-blockchain/TEPs/blob/4341b0933e8a3c4d92db3b5047e31128eff77e74/text/0081-dns-standard.md#domain-names) limits the full name to 126 [UTF-8](https://en.wikipedia.org/wiki/UTF-8) bytes and excludes byte values 0 through 32.
+
+[Resolvers](/web3/dns/overview#implementation) compare names byte for byte, so clients convert them to lowercase before a lookup. Reverse the labels and append a zero byte (`\0`) to each one. For example, `app.example.ton` becomes `ton\0example\0app\0`.
+
+A single `\0` requests the resolver's own records. If the first call goes to a resolver below the root of the DNS tree, prepend `\0` to the encoded name. The entire input must fit in 127 bytes.
+
+## Root resolver
+
+A lookup normally starts at the root [resolver](/web3/dns/overview#implementation). [Configuration parameter 4](/foundations/config#4) stores its 256-bit [account ID](/foundations/addresses/overview#internal-addresses) on the [masterchain](/foundations/glossary#masterchain). The [root contract](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/root-dns.fc#L17-L75) directs `.ton` and `.t.me` lookups to separate resolvers, with a dedicated resolver for `www.ton`.
+
+## The `dnsresolve` get method
+
+A client calls this [get method](/tvm/get-method) on each [resolver](/web3/dns/overview#implementation) to retrieve a [record](/web3/dns/overview#what-ton-dns-resolves) or find the next resolver.
+
+```func
+(int, cell) dnsresolve(slice subdomain, int category)
+```
+
+### Arguments
+
+- `subdomain` is a [slice](/tvm/builders-and-slices#slice) containing the part of the [encoded name](#name-encoding) left to resolve.
+- `category` is an unsigned 256-bit key that selects a record, such as a payment address. Zero requests all records.
+
+### Return values
+
+A successful call returns the number of bits matched at the start of `subdomain` and a [cell](/foundations/serialization/cells) or `null`. The number of matched bits determines how to read the second result.
+
+- **No match** means the resolver recognizes no part of the name. It returns `(0, null)`.
+- **Full match** means the resolver consumed the entire input. It returns the requested record, the [dictionary](/foundations/tlb/complex-and-non-trivial-examples#hashmap) root for category `0`, or `null` if the value is absent.
+- **Partial match** leaves part of the name unresolved. A `dns_next_resolver` record gives the next contract's address. A `null` result ends the lookup.
+
+### Partial matches and delegation
+
+A partial match must consume a whole number of bytes, with at least one byte matched and one left to resolve. Pass the remaining bytes to the next resolver with the original category. For example, a client can reach the resolver for `app.example.ton` through three delegations.
+
+1. The [root resolver](#root-resolver) matches `ton` and returns the address of the [`.ton` collection](/contracts/standard/tokens/nft/overview#architecture-and-smart-contracts).
+1. The collection matches `\0example` and returns the address of the domain contract for `example.ton`.
+1. The domain contract matches `\0` and returns the subdomain resolver's address. The client sends `app\0` to that resolver.
+
+## Record categories
+
+A category tells a [resolver](/web3/dns/overview#implementation) which [record](/web3/dns/overview#what-ton-dns-resolves) to return. The 256-bit key in the [record dictionary](/foundations/tlb/complex-and-non-trivial-examples#hashmap) is the [SHA-256](https://en.wikipedia.org/wiki/SHA-2) hash of the category's [UTF-8](https://en.wikipedia.org/wiki/UTF-8) name. [TEP-81](https://github.com/ton-blockchain/TEPs/blob/4341b0933e8a3c4d92db3b5047e31128eff77e74/text/0081-dns-standard.md#dns-records) defines three categories.
+
+- `wallet` gives the [address](/foundations/addresses/overview#internal-addresses) that receives payments.
+- `site` gives the [ADNL address](/foundations/network/adnl#adnl-address) of a web server. [TON Proxy](/web3/proxy/overview) also accepts a [bag ID](/web3/storage/overview#bags) for a static site.
+- `dns_next_resolver` gives the address of the [resolver](#partial-matches-and-delegation) that handles subdomains.
+
+[dns.ton.org](https://dns.ton.org/) also supports `storage` for files in [TON Storage](/web3/storage/overview). To serve those files as a website, set the bag ID in `site`.
+
+## DNS record types
+
+The same [category](#record-categories) can hold different types of records. The first 16 bits of a record identify its [TL-B](/foundations/tlb/overview) constructor. The digits after `#` in the [node schema](https://github.com/ton-blockchain/ton/blob/v2026.11/crypto/block/block.tlb#L966-L994) give this tag in hexadecimal.
+
+### Wallet and contract addresses
+
+`smc_addr` holds the [internal address](/foundations/addresses/overview#internal-addresses) of a [smart contract](/start-here#smart-contracts). The optional capability list lets the record's author identify the contract as a [wallet](/foundations/glossary#wallet).
+
+```tlb
+dns_smc_address#9fd3 smc_addr:MsgAddressInt flags:(## 8) { flags <= 1 }
+  cap_list:flags . 0?SmcCapList = DNSRecord;
+```
+
+### Network addresses
+
+`adnl_addr` holds the 256-bit [ADNL address](/foundations/network/adnl#adnl-address) of a network service such as a [TON Site](/web3/sites/overview). The optional protocol list tells clients how to communicate with the service, for example over [HTTP](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview).
+
+```tlb
+dns_adnl_address#ad01 adnl_addr:bits256 flags:(## 8) { flags <= 1 }
+  proto_list:flags . 0?ProtoList = DNSRecord;
+```
+
+### File identifiers
+
+A 256-bit [bag ID](/web3/storage/overview#bags) identifies a file or directory in TON Storage.
+
+```tlb
+dns_storage_address#7473 bag_id:bits256 = DNSRecord;
+```
+
+### Subdomain resolvers
+
+`resolver` holds the address of the [next resolver](#partial-matches-and-delegation) to ask about the remaining part of the name.
+
+```tlb
+dns_next_resolver#ba93 resolver:MsgAddressInt = DNSRecord;
+```
+
+### Text records
+
+The [`Text` encoding](https://github.com/ton-blockchain/ton/blob/v2026.11/crypto/block/block.tlb#L970-L975) starts with an 8-bit chunk count. Each chunk stores an 8-bit byte length and that many [UTF-8](https://en.wikipedia.org/wiki/UTF-8) bytes. Each chunk except the last references the next one.
+
+```tlb
+dns_text#1eda _:Text = DNSRecord;
+```
+
+## Protocol and capability lists
+
+[Network address](#network-addresses) and [contract address](#wallet-and-contract-addresses) records store an 8-bit `flags` field after the address. If `flags` is `0`, the record ends without declaring any protocols or capabilities. If `flags` is `1`, a list follows in the same [cell](/foundations/serialization/cells).
+
+To decode the list, read one bit. A `0` ends the list. For a `1`, read one of the following 16-bit [TEP-81 tags](https://github.com/ton-blockchain/TEPs/blob/4341b0933e8a3c4d92db3b5047e31128eff77e74/text/0081-dns-standard.md#dns-records), then repeat.
+
+- `proto_http#4854` in `proto_list` indicates that the service accepts [HTTP](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview) requests.
+- `cap_is_wallet#2177` in `cap_list` identifies the contract as a [wallet](/foundations/glossary#wallet). The marker does not establish who controls the wallet.
