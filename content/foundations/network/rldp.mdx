@@ -8,7 +8,7 @@ tag: "legacy"
 The Reliable Large Datagram Protocol (RLDP) runs on top of [ADNL UDP](/foundations/network/adnl-udp) and transfers data that does not fit in one ADNL datagram. It uses [Forward Error Correction (FEC)](https://en.wikipedia.org/wiki/Error_correction_code) to recover from packet loss. Its newer version, RLDP2, also uses acknowledgment packets, loss detection, pacing, and congestion control.
 
 <Callout type="note">
-  The [validator node](/nodes/overview#validator-node) replaced RLDP2 with [QUIC](/foundations/network/quic) in [TON v2026.11](https://github.com/ton-blockchain/ton/blob/v2026.11/Changelog.md#202611-update). The Go proxies for [TON Sites](/foundations/web3/ton-sites) and the [TON Storage](/foundations/web3/ton-storage) client still use RLDP2.
+  The [validator node](/nodes/overview#validator-node) replaced RLDP2 with [QUIC](/foundations/network/quic) in [TON v2026.11](https://github.com/ton-blockchain/ton/blob/v2026.11/Changelog.md#202611-update). The Go proxies for [TON Sites](/web3/sites/overview) and the [TON Storage](/web3/storage/overview) client still use RLDP2.
 </Callout>
 
 ## Protocol
@@ -70,7 +70,7 @@ RLDP2 sends an initial set of source and repair symbols, then uses acknowledgmen
 
 ## RLDP-HTTP
 
-When a [TON Site](/foundations/web3/ton-sites) runs on an [HTTP](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview) server, [Tonutils Proxy](https://github.com/xssnick/Tonutils-Proxy/tree/v1.8.3) sends the browser's request over RLDP2. [Tonutils Reverse Proxy](https://github.com/tonutils/reverse-proxy/tree/v0.6.0) forwards it to the server.
+When a [TON Site](/web3/sites/overview) runs on an [HTTP](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview) server, [Tonutils Proxy](https://github.com/xssnick/Tonutils-Proxy/tree/v1.8.3) sends the browser's request over RLDP2. [Tonutils Reverse Proxy](https://github.com/tonutils/reverse-proxy/tree/v0.6.0) forwards it to the server.
 
 HTTP over RLDP uses these [TL](https://core.telegram.org/mtproto/TL) structures:
 
@@ -99,7 +99,7 @@ Tonutils Proxy skips response bodies for HTTP status codes 300 through 399. When
 
 ## TON Site request example
 
-In this example, the [TON v2026.06 proxy](https://github.com/ton-blockchain/ton/blob/v2026.06/rldp-http-proxy/rldp-http-proxy.cpp#L1409-L1443) requests `http://foundation.ton/`. [TON DNS](/foundations/web3/ton-dns) has already resolved the name to an [ADNL address](/foundations/network/adnl#adnl-address). The proxy has connected over [ADNL UDP](/foundations/network/adnl-udp) and confirmed that the peer supports [RLDP2](#rldp-http).
+In this example, the [TON v2026.06 proxy](https://github.com/ton-blockchain/ton/blob/v2026.06/rldp-http-proxy/rldp-http-proxy.cpp#L1409-L1443) requests `http://foundation.ton/`. [TON DNS](/web3/dns/overview) has already resolved the name to an [ADNL address](/foundations/network/adnl#adnl-address). The proxy has connected over [ADNL UDP](/foundations/network/adnl-udp) and confirmed that the peer supports [RLDP2](#rldp-http).
 
 ### GET request
 
@@ -178,7 +178,7 @@ At this point, the decoded `rldp.answer` contains an `http.response` with the st
 
 - [QUIC in TON](/foundations/network/quic)
 - [ADNL overview](/foundations/network/adnl)
-- [TON Proxy](/foundations/web3/ton-proxy)
-- [TON Sites](/foundations/web3/ton-sites)
+- [TON Proxy](/web3/proxy/overview)
+- [TON Sites](/web3/sites/overview)
 - [Deprecated RLDP implementation in the TON monorepo](https://github.com/ton-blockchain/ton/tree/v2026.05-1/rldp)
 - [RLDP v2 implementation in the TON monorepo](https://github.com/ton-blockchain/ton/tree/v2026.06/rldp2)
