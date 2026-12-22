@@ -22,6 +22,8 @@ npm install @ton/core@0.63.1 @ton/crypto@3.3.0 zod@4.6.7
 
 The [`dnsResolve` endpoint](/api/v2/accounts/resolve-ton-dns-name) on [testnet](/start-here#mainnet-and-testnet) accepts a domain name such as `example.ton` or `app.example.ton`.
 
+[TON Center](/api/v2/overview) starts at the [root resolver](/web3/dns/records#root-resolver) and follows any [delegation](/web3/dns/records#partial-matches-and-delegation). It uses the latest [masterchain](/foundations/glossary#masterchain) block by default. To repeat a lookup at a specific block, add its sequence number as the `seqno` query parameter.
+
 Create `resolve.mts` and append the subsequent TypeScript snippets on the page, in their order of appearance.
 
 ```ts title="resolve.mts"
@@ -31,6 +33,9 @@ import { z } from 'zod';
 
 const domain = (process.argv[2] ?? 'example.ton').toLowerCase();
 const url = new URL('https://testnet.toncenter.com/api/v2/dnsResolve');
+
+// To repeat a lookup at a specific block, add its sequence number:
+// url.searchParams.set('seqno', '<BLOCK_SEQUENCE_NUMBER>');
 url.searchParams.set('domain', domain);
 ```
 
