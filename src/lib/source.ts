@@ -133,6 +133,7 @@ export function getQuickJumpPages(locale?: string) {
       title: page.data.title.replace(/`/g, ''),
       normalizedTitle: page.data.title.toLocaleLowerCase(locale).replace(/`/g, ''),
       url: page.url,
+      ...(page.data.pageKind === 'overview' && { isOverview: true }),
     }))
     .sort((a, b) => {
       const aIsOverview = /\boverview\b/.test(a.normalizedTitle);

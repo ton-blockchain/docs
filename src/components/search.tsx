@@ -37,6 +37,7 @@ export interface QuickJumpPage {
   title: string;
   normalizedTitle: string;
   url: string;
+  isOverview?: boolean;
 }
 
 type SavedItem = { url: string; title: string };
@@ -86,8 +87,7 @@ export default function DefaultSearchDialog({
 
   const quickJumpAction = useMemo<SearchItemType | undefined>(() => {
     if (search.length === 0) return;
-    const normalized = search.toLowerCase();
-    const page = quickJumpPages.find((entry) => entry.normalizedTitle.includes(normalized));
+    const page = findQuickJumpPage(quickJumpPages, search.toLowerCase());
     if (!page) return;
     return {
       id: 'quick-action',
@@ -274,6 +274,20 @@ export default function DefaultSearchDialog({
       </SearchDialogContent>
     </SearchDialog>
   );
+}
+
+function findQuickJumpPage(pages: QuickJumpPage[], query: string): QuickJumpPage | undefined {
+  const matches = pages.filter((page) => page.normalizedTitle.includes(query));
+  const overviews = matches.filter((page) => page.isOverview);
+  const exact = overviews.find((page) => page.normalizedTitle === query);
+  if (exact) return exact;
+
+  if (overviews.length === 1) {
+    const [overview] = overviews;
+    const words = overview.normalizedTitle.match(/[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*/gu);
+    if (words?.includes(query)) return overview;
+  }
+  return matches[0];
 }
 
 function canWriteStorage(): boolean {
