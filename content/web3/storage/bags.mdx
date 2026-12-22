@@ -1,0 +1,97 @@
+---
+title: "TON Storage bag format and piece verification"
+sidebarTitle: "Bag format"
+pageKind: "reference"
+---
+
+This page describes the byte layout, identifiers, and proofs used to verify a [TON Storage bag](/web3/storage/overview#bags).
+
+## Bag contents
+
+A [bag](/web3/storage/overview#bags) consists of a header followed by the contents of the files in header order.
+
+### File order and paths
+
+For a single file, the header stores the file name without the parent path. For a directory, it stores the directory name with a trailing `/` and each file's relative path. The [client](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/db/fs.go#L108-L142) omits the directory name for a root directory or one whose name starts with a dot.
+
+Paths use `/` as the separator. The client rejects absolute paths, traversal components such as `..`, and duplicate paths after normalization. A file cannot also be a parent directory.
+
+### Header fields
+
+The [header](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/storage.go#L259-L297) uses [TL](https://core.telegram.org/mtproto/TL) with a constructor ID and [little-endian](https://en.wikipedia.org/wiki/Endianness) integers. Its fields appear in this order.
+
+1. The 32-bit `torrent_header` constructor ID `0x9128aab7`.
+1. The 32-bit file count, from 1 to 1,000,000.
+1. Two 64-bit byte counts for the concatenated file names and the data embedded in the header. The client writes zero for the second count.
+1. The 32-bit `fec_info_none` constructor ID `0xc82a1964`, indicating no error correction.
+1. The 32-bit directory name length in bytes, then the name bytes, up to 256.
+1. Two arrays of 64-bit end offsets. The first indexes file names and the second indexes file contents. Each has one entry per file.
+1. The concatenated file names, then any embedded data.
+
+### File data
+
+Each end offset points one byte past the name or file, counting from the start of the corresponding sequence. For files of 3 and 5 bytes, the data offsets are `3` and `8`. The second file starts 3 bytes after the end of the header.
+
+## Piece boundaries
+
+The client splits the [header and file data](#bag-contents) into consecutive pieces. A boundary between files can fall inside a piece.
+
+### Piece size
+
+The [default size](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/create.go#L68-L86) depends on the total file size before adding the header.
+
+- Up to 512 MiB, the piece size is 128 KiB.
+- Above 512 MiB through 2 GiB, the piece size is 256 KiB.
+- Above 2 GiB through 10 GiB, the piece size is 512 KiB.
+- Above 10 GiB, the piece size is 1 MiB.
+
+### Piece count and offsets
+
+For a bag of `S` bytes including the header and a piece size of `P` bytes, the piece count is `ceil(S / P)`. Piece `i` starts at byte `i × P`, counting from zero. The last piece contains only the remaining bytes.
+
+## Merkle tree
+
+The [tree](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/merkle_tree.go#L14-L53) combines the hashes of all [pieces](#piece-boundaries) into one root hash.
+
+### Leaves and padding
+
+Each leaf is a [cell](/foundations/serialization/cells) containing the [SHA-256](https://en.wikipedia.org/wiki/SHA-2) hash of one piece, in piece order. If the leaf count is not a power of two, the client appends leaves containing 256 zero bits until it reaches the next power of two.
+
+### Root hash
+
+Each parent cell has no data bits and references two adjacent cells in order. The [representation hash](/foundations/serialization/cells#standard-cell-representation-and-its-hash) of the last remaining cell is the root hash. For a [bag](#bag-contents) with one piece, the leaf itself is the root.
+
+## Bag ID
+
+### The `TorrentInfo` cell
+
+The [`TorrentInfo` cell](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/client.go#L641-L648) encodes the following fields in order using [TL-B](/foundations/tlb/overview).
+
+1. `PieceSize`, the [piece size](#piece-size) in bytes, as a 32-bit unsigned integer.
+1. `FileSize`, the size of the [whole bag](#bag-contents) in bytes, as a 64-bit unsigned integer.
+1. `RootHash`, the 256-bit [Merkle root hash](#root-hash).
+1. `HeaderSize`, the [header](#header-fields) length in bytes, as a 64-bit unsigned integer.
+1. `HeaderHash`, the [SHA-256](https://en.wikipedia.org/wiki/SHA-2) hash of the header bytes including the constructor ID.
+1. `Description`, the [description text](https://github.com/xssnick/tonutils-go/blob/v1.19.1/tlb/text.go#L52-L98).
+
+A one-byte count gives the number of length-prefixed chunks, zero for an empty description. Each length takes one byte. The [first chunk](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/torrent.go#L935-L947) fits 41 bytes inline. Each subsequent chunk occupies a referenced cell and holds up to 125 bytes.
+
+### Calculation
+
+The bag ID is the [representation hash](/foundations/serialization/cells#standard-cell-representation-and-its-hash) of the `TorrentInfo` cell, written as 64 hexadecimal digits. Changing the description changes the ID even if the piece hashes stay the same.
+
+## Metadata and size limits
+
+The client checks the [`TorrentInfo` cell](#the-torrentinfo-cell) against the requested [bag ID](#calculation) before accepting the metadata. The [receiver](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/server.go#L1174-L1213) enforces these limits.
+
+- The [header](#header-fields) must be nonempty and at most 20 MiB.
+- The [piece size](#piece-size) must be between 4 KiB and 8 MiB, inclusive.
+- The [piece count](#piece-count-and-offsets) cannot exceed 32,000,000.
+
+Local creation can succeed with a smaller piece size or a larger header. Other clients can reject the resulting bag.
+
+## Proofs and piece hashes
+
+The client downloads the pieces containing the header first. For each piece, it checks the [expected length](#piece-count-and-offsets) and validates the [Merkle proof](/foundations/serialization/merkle) against the [root hash](#root-hash).
+
+The [path to the leaf](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/client.go#L1089-L1140) uses one bit of the piece index per tree level, most significant bit first. Zero selects the left reference and one selects the right. The leaf must contain the [SHA-256](https://en.wikipedia.org/wiki/SHA-2) hash of the received bytes.
