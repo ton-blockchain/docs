@@ -183,10 +183,8 @@ const generateStaticRedirects = (dir) => {
     a.replace(/\/+$/, '') + '/' + b.replace(/^\/+/, '').replace(/\.(?:html|mdx?)$/, '');
   for (const red of reds) {
     if (
-      (
-        red.destination.startsWith('http') &&
-        !red.destination.includes('ton-blockchain.github.io')
-      ) ||
+      (red.destination.startsWith('http') &&
+        !red.destination.includes('ton-blockchain.github.io')) ||
       red.destination.startsWith('TODO') ||
       red.source.includes('/:')
     ) {
