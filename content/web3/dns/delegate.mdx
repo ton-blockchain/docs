@@ -95,3 +95,12 @@ acton run deploy-testnet --tonconnect
 ## Verify the full subdomain lookup
 
 Run the [TypeScript lookup](/web3/dns/resolve) for `app.example.ton`, replacing `example.ton` with the parent domain. The [payment address](/web3/dns/overview#ecosystem-integration) must match the [wallet that deployed the resolver](#deploy-and-test-the-resolver).
+
+## Change or remove the delegation
+
+1. In <kbd>Subdomains</kbd>, enter the new [resolver](/web3/dns/overview#implementation) address to switch resolvers or [clear the field](/web3/dns/manage#remove-a-record) to stop delegation.
+1. [Save the change](/web3/dns/manage#check-and-save-the-change).
+1. [Verify the parent record](/web3/dns/manage#verify-the-result-in-an-application).
+1. Repeat the [lookup](#verify-the-full-subdomain-lookup).
+
+After removal, [TON Center](/web3/dns/resolve#handle-missing-records-and-failed-requests) returns HTTP `502` because the parent matches part of the name but has no next resolver.
