@@ -183,14 +183,18 @@ const generateStaticRedirects = (dir) => {
     a.replace(/\/+$/, '') + '/' + b.replace(/^\/+/, '').replace(/\.(?:html|mdx?)$/, '');
   for (const red of reds) {
     if (
-      red.destination.startsWith('http') ||
+      (
+        red.destination.startsWith('http') &&
+        !red.destination.includes('ton-blockchain.github.io')
+      ) ||
       red.destination.startsWith('TODO') ||
       red.source.includes('/:')
     ) {
       continue;
     }
+    const pages = red.destination.includes('ton-blockchain.github.io');
     const path = compose(dir, red.source) + '.html';
-    const dest = compose(prefix, red.destination);
+    const dest = pages ? red.destination : compose(prefix, red.destination);
     // console.log('Creating', path, 'that leads to', dest);
     writeFileWithDirs(
       path,
