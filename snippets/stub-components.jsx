@@ -1,5 +1,3 @@
-import Link from 'fumadocs-core/link';
-
 /**
  * Shim component for the Mintlify -> Fumadocs migration.
  * TODO: keep it as is or take from OpenAPI
@@ -46,30 +44,3 @@ export const ResponseField = ({ name = '', type = '', required = false, children
     {children}
   </div>
 );
-
-/**
- * Shim component for the Mintlify -> Fumadocs migration.
- * TODO: Lightweight shim, enhance further.
- *
- * @param {{
- *   tip: string,
- *   cta: string,
- *   href: string,
- *   children: any
- * }} props
- */
-export const Tooltip = ({ tip = '', cta = '', href = '', children }) =>
-  (cta && href && (
-    <Link href={href}>
-      <span
-        title={`${tip ? tip.replace(/\.* *$/, '. ') : ''}${cta.replace(/\.*$/, '.')}`}
-        className="underline decoration-dotted decoration-fd-muted-foreground"
-      >
-        {children}
-      </span>
-    </Link>
-  )) || (
-    <span title={tip} className="underline decoration-dotted decoration-fd-muted-foreground">
-      {children}
-    </span>
-  );

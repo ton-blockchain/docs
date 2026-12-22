@@ -10,6 +10,7 @@ import { openapiInputs } from '@/lib/openapi-inputs.mjs';
 import { gitConfig, isIndexable } from '@/lib/shared';
 import OpenAPIPageClient from '@/components/api-page.client';
 import { getMDXComponents } from '@/components/mdx';
+import { MDXLink } from '@/components/mdx/link';
 import { LLMCopyButton, ViewOptions } from '@/components/mdx/page-actions';
 import { ScrollTop } from '@/components/ui/scroll-top';
 
@@ -137,7 +138,7 @@ export default async function Page(props: PageProps<'/[...slug]'>) {
         <MDX
           components={getMDXComponents({
             // this allows linking to other pages with relative file paths
-            a: createRelativeLink(source, page),
+            a: createRelativeLink(source, page, MDXLink),
             ...(page.data._openapi
               ? {
                   APIPage: preloadedOpenAPIPage,

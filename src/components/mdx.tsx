@@ -14,10 +14,11 @@ import { Icon } from '@/components/mdx/icon';
 import { Card, Cards, Columns } from '@/components/mdx/card';
 import { Step, Steps } from '@/components/mdx/steps';
 import { Badge } from '@/components/mdx/badge';
+import { Tooltip } from '@/components/mdx/tooltip';
 // Page-specific components
 import { CatchainVisualizer } from '@/snippets/catchain-visualizer';
 import { TvmInstructionTable } from '@/snippets/tvm-instruction-table';
-import { ParamField, ResponseField, Tooltip } from '@/snippets/stub-components';
+import { ParamField, ResponseField } from '@/snippets/stub-components';
 
 export function getMDXComponents(components?: MDXComponents): MDXComponents {
   return {
@@ -58,6 +59,7 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     FileTree,
     Icon,
     Badge,
+    Tooltip,
     // Page-specific components that require complex React state management or imports.
     // Other page-specific components should be placed in /snippets and imported directly on the target page.
     CatchainVisualizer,
@@ -65,7 +67,6 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     // NOTE: dummy or shim components
     ParamField,
     ResponseField,
-    Tooltip,
     ...components,
   } satisfies MDXComponents;
 }

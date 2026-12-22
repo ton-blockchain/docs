@@ -18,6 +18,8 @@ import {
   transformerNotationWordHighlight,
   transformerRenderIndentGuides,
 } from '@shikijs/transformers';
+import type { Root } from 'mdast';
+import { toString } from 'mdast-util-to-string';
 import rehypeKatex from 'rehype-katex';
 import remarkMath from 'remark-math';
 import type { LanguageInput } from 'shiki';
@@ -29,6 +31,8 @@ import mytonctrlGrammar from './src/grammars/mytonctrl.tmLanguage.json';
 import tasmGrammar from './src/grammars/tasm.tmLanguage.json';
 import tlbGrammar from './src/grammars/tlb.tmLanguage.json';
 import tolkGrammar from './src/grammars/tolk.tmLanguage.json';
+
+export type Glossary = Record<string, { term: string; definition: string }>;
 
 /** See: https://fumadocs.dev/docs/mdx/collections */
 export const docs = defineDocs({
@@ -60,6 +64,7 @@ export const docs = defineDocs({
       })),
     postprocess: {
       includeProcessedMarkdown: true,
+      valueToExport: ['glossary'],
     },
     async: true,
   },
@@ -228,6 +233,23 @@ export default defineConfig({
       remarkMdxMermaid,
       remarkMdxFiles,
       remarkSteps,
+      function remarkGlossary() {
+        return (tree: Root, file) => {
+          if (file.stem !== 'glossary') return;
+          const entries: Glossary = {};
+          let heading;
+          for (const node of tree.children) {
+            if (node.type === 'heading') heading = node.depth === 3 ? node : undefined;
+            if (!heading || node.type !== 'paragraph') continue;
+            const id = heading.data?.hProperties?.id;
+            if (typeof id === 'string') {
+              entries['#' + id] = { term: toString(heading), definition: toString(node) };
+            }
+            heading = undefined;
+          }
+          file.data.glossary = entries;
+        };
+      },
       function remarkRemoveMdxComments() {
         return (tree: any) => {
           function process(node: any) {
