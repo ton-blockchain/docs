@@ -1,13 +1,15 @@
 import type { ComponentProps } from 'react';
 import Link from 'fumadocs-core/link';
 import type { Glossary } from '../../../source.config';
-import { source } from '@/lib/source';
+import { resolveExternalShortcut, source } from '@/lib/source';
 import { Tooltip } from './tooltip';
 
 const glossary = source.getPage(['foundations', 'glossary']);
 
 export async function MDXLink(props: ComponentProps<'a'>) {
   const { href, children } = props;
+  const destination = href && resolveExternalShortcut(href);
+  if (destination) return <Link {...props} href={destination} />;
   if (!glossary || !href?.startsWith(glossary.url + '#')) return <Link {...props} />;
 
   const { _exports } = await glossary.data.load();

@@ -164,8 +164,16 @@ export function getPageMarkdownUrl(page: (typeof source)['$inferPage']) {
   };
 }
 
+export function resolveExternalShortcut(href: string) {
+  const match = href.match(/^\/contracts\/acton\/?([?#].*)?$/);
+  if (match) return 'https://ton-blockchain.github.io/acton/docs/welcome' + (match[1] ?? '');
+}
+
 /** MUST NOT be wrapped in withBaseUrl() because it calls it internally already */
 function getLLMContentPath(url: string) {
+  const destination = resolveExternalShortcut(url);
+  if (destination) return destination;
+
   const match = url.match(/^([^?#]*)(?:[?#].*)?$/);
   const pathname = (match?.[1] ?? url).replace(/\/+$/, '');
   const fragment = url.includes('#') ? url.slice(url.indexOf('#')) : '';
