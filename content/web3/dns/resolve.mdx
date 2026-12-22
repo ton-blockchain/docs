@@ -1,0 +1,99 @@
+---
+title: "How to resolve a TON DNS name in TypeScript"
+sidebarTitle: "Resolve a name"
+pageKind: "how-to"
+---
+
+An application can look up the [payment address](/web3/dns/overview#ecosystem-integration) for `example.ton` with one request to [TON Center](/api/v2/overview). The service queries each [resolver](/web3/dns/overview#implementation) at the same [block](/foundations/proofs/overview#more-about-blocks), so the results reflect one point in time.
+
+## Prerequisites
+
+Use [Node.js LTS](https://nodejs.org/en) 24 and npm 11, or later. In an empty directory, install the dependencies.
+
+```bash
+npm install @ton/core@0.63.1 @ton/crypto@3.3.0 zod@4.6.7
+```
+
+<Callout type="tip">
+  There are other SDKs for different languages too, see the [main list](/applications/sdks).
+</Callout>
+
+## Look up the domain on testnet
+
+The [`dnsResolve` endpoint](/api/v2/accounts/resolve-ton-dns-name) on [testnet](/start-here#mainnet-and-testnet) accepts a domain name such as `example.ton` or `app.example.ton`.
+
+Create `resolve.mts` and append the subsequent TypeScript snippets on the page, in their order of appearance.
+
+```ts title="resolve.mts"
+import { createHash } from 'node:crypto';
+import { Address } from '@ton/core';
+import { z } from 'zod';
+
+const domain = (process.argv[2] ?? 'example.ton').toLowerCase();
+const url = new URL('https://testnet.toncenter.com/api/v2/dnsResolve');
+url.searchParams.set('domain', domain);
+```
+
+## Select the wallet record
+
+The [response](/api/v2/accounts/resolve-ton-dns-name) contains all records for the name in `result.entries`. Several records can contain contract addresses. The payment address belongs to the [`wallet` category](/web3/dns/records#record-categories), whose key is the [SHA-256](https://en.wikipedia.org/wiki/SHA-2) hash of `wallet` encoded in [base64](https://en.wikipedia.org/wiki/Base64).
+
+The following [Zod](https://zod.dev/basics) schemas validate the response fields the script uses. They follow [TON Center's OpenAPI specification](https://toncenter.com/api/v2/openapi.json). Each entry must match the requested name in lowercase without the trailing dot.
+
+```ts title="resolve.mts, follow-up"
+const category = z.base64().refine(value => {
+    const bytes = Buffer.from(value, 'base64');
+    return bytes.length === 32 && bytes.toString('base64') === value;
+});
+const name = z.literal(domain.replace(/\.$/, ''));
+const entry = z.looseObject({ '@type': z.string() });
+const record = z.object({ '@type': z.literal('dns.entry'), name, category, entry });
+const result = z.object({ '@type': z.literal('dns.resolved'), entries: z.array(record) });
+const dnsResponse = z.object({ ok: z.literal(true), result });
+
+const walletKey = createHash('sha256').update('wallet').digest('base64');
+const account = z.object({ '@type': z.literal('accountAddress'), account_address: z.string() });
+const wallet = z.object({ '@type': z.literal('dns.entryDataSmcAddress'), smc_address: account });
+```
+
+## Read the payment address
+
+A [`wallet` record](/web3/dns/records#wallet-and-contract-addresses) contains a contract address. The following script checks the [entry type](/api/v2/tonlib-types#dns-record-types) and prints the address in [user-friendly format](/foundations/addresses/formats#user-friendly-format) with the testnet flag set.
+
+The script accepts addresses on the [basechain and masterchain](/foundations/addresses/overview#workchain-id). For a [raw address](/foundations/addresses/formats#raw-format), it also checks that parsing preserves the workchain and account ID.
+
+```ts title="resolve.mts, final snippet"
+function formatAddress(data: z.infer<typeof wallet>) {
+    const value = data.smc_address.account_address;
+    const address = Address.parse(value);
+    const supportedWorkchain = address.workChain === 0 || address.workChain === -1;
+    const rawChanged = Address.isRaw(value) && address.toRawString() !== value.toLowerCase();
+    if (!supportedWorkchain || rawChanged) throw new Error('Invalid address');
+    return address.toString({ testOnly: true });
+}
+
+try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) throw new Error(`TON Center returned HTTP ${response.status}`);
+    const { entries } = dnsResponse.parse(await response.json()).result;
+    const [match, duplicate] = entries.filter(item => item.category === walletKey);
+    if (duplicate) throw new Error('Duplicate wallet record');
+    console.log(match ? formatAddress(wallet.parse(match.entry)) : 'No wallet record');
+} catch (error) {
+    const reason = error instanceof Error ? error.message : 'Invalid address';
+    console.error(error instanceof z.ZodError ? 'Invalid DNS response' : reason);
+    process.exitCode = 1;
+}
+```
+
+Run `node resolve.mts example.ton`, replacing `example.ton` with the name to look up. The [payment address](/web3/dns/overview#ecosystem-integration) can differ from both the owner's address and the domain contract's address.
+
+## Handle missing records and failed requests
+
+The script reports a failed request or an invalid response on standard error and exits with status `1`. For HTTP errors, check the status code.
+
+- `422` means the request is invalid. Check the [name](/web3/dns/records#name-encoding) for empty labels or spaces.
+- `429` means the request exceeded the [rate limit](/api/rate-limit). Wait a few seconds before retrying or use an [API key](/api/get-api-key) with a higher limit.
+- `502` can mean that a parent domain matched part of the name but returned no [next resolver](/web3/dns/records#partial-matches-and-delegation). Check the parent's delegation record.
+
+Finally, "No wallet record" means that the [lookup](/api/v2/accounts/resolve-ton-dns-name) succeeded without a [`wallet` entry](/web3/dns/records#wallet-and-contract-addresses). It does not show whether the name is [available for registration](/web3/dns/register).
