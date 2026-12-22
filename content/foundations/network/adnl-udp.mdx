@@ -3,7 +3,7 @@ title: "ADNL over UDP: internode communication"
 sidebarTitle: "ADNL UDP"
 ---
 
-ADNL over UDP is the protocol used by TON nodes to communicate with each other. It serves as the foundation for higher-level protocols such as the [distributed hash table (DHT)](/foundations/network/dht) and [Reliable Large Datagram Protocol (RLDP)](/foundations/network/rldp).
+ADNL over UDP carries datagrams for the [distributed hash table (DHT)](/foundations/network/dht) and [Reliable Large Datagram Protocol (RLDP)](/foundations/network/rldp). For block downloads, [TON nodes](/nodes/overview) use [QUIC](/foundations/network/quic#block-download-between-nodes) directly over UDP.
 
 Unlike [ADNL over TCP](/foundations/network/adnl-tcp), the UDP implementation uses channels for ongoing communication and establishes the connection when the first data exchange occurs. Initial packets use public-key encryption and identity signatures, while established channels use directional symmetric keys.
 
@@ -211,7 +211,7 @@ adnl.addressList
     = adnl.AddressList;
 ```
 
-Supported address variants include IPv4 UDP, IPv6 UDP, ADNL tunnels, reverse connectivity, and IPv4 QUIC endpoints. Nodes reject address lists whose serialized representation exceeds the implementation limit.
+Supported address variants include IPv4 UDP, IPv6 UDP, ADNL tunnels, reverse connectivity, and IPv4 [QUIC endpoints](/foundations/network/quic#peer-selection). Nodes reject address lists whose serialized representation exceeds the implementation limit.
 
 ## Message types
 

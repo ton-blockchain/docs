@@ -1,23 +1,19 @@
 ---
 title: "Reliable Large Datagram Protocol (RLDP)"
 sidebarTitle: "RLDP"
+pageKind: "explanation"
+tag: "legacy"
 ---
-
-<Callout type="caution">
-  RLDP2 was deprecated in favor of [QUIC](/subsecond) in [TON v2026.10](https://github.com/ton-blockchain/ton/blob/v2026.10/Changelog.md#202610-update).
-</Callout>
 
 The Reliable Large Datagram Protocol (RLDP) runs on top of [ADNL UDP](/foundations/network/adnl-udp) and transfers data that does not fit in one ADNL datagram. It uses [Forward Error Correction (FEC)](https://en.wikipedia.org/wiki/Error_correction_code) to recover from packet loss. Its newer version, RLDP2, also uses acknowledgment packets, loss detection, pacing, and congestion control.
 
-RLDP has been used throughout TON infrastructure for downloading blocks from other nodes, transferring data, and accessing [TON Sites](/foundations/web3/ton-sites) and [TON Storage](/foundations/web3/ton-storage).
-
 <Callout type="note">
-  The [`rldp-http-proxy` in the TON monorepo](https://github.com/ton-blockchain/ton/tree/v2026.06/rldp-http-proxy) uses RLDP2 for accessing TON Sites.
+  The [validator node](/nodes/overview#validator-node) replaced RLDP2 with [QUIC](/foundations/network/quic) in [TON v2026.11](https://github.com/ton-blockchain/ton/blob/v2026.11/Changelog.md#202611-update). The Go proxies for [TON Sites](/foundations/web3/ton-sites) and the [TON Storage](/foundations/web3/ton-storage) client still use RLDP2.
 </Callout>
 
 ## Protocol
 
-The [TL](https://core.telegram.org/mtproto/TL) schema retains structures for RLDP and RLDP2:
+The [TL](https://core.telegram.org/mtproto/TL) schema in [TON v2026.06](https://github.com/ton-blockchain/ton/blob/v2026.06/tl/generate/scheme/ton_api.tl#L151-L161) defines the following structures for RLDP and RLDP2.
 
 ```tl
 fec.raptorQ data_size:int symbol_size:int symbols_count:int = fec.Type;
@@ -37,17 +33,17 @@ rldp.query query_id:int256 max_answer_size:long timeout:int data:bytes = rldp.Me
 rldp.answer query_id:int256 data:bytes = rldp.Message;
 ```
 
-The message-part, confirmation, and completion structures are serialized as custom ADNL messages and transmitted over [ADNL UDP](/foundations/network/adnl-udp). RLDP2 reuses `rldp.message`, `rldp.query`, and `rldp.answer` for the decoded payload.
+The message-part, confirmation, and completion structures are serialized as custom [ADNL](/foundations/network/adnl) messages and transmitted over [ADNL UDP](/foundations/network/adnl-udp). RLDP2 reuses `rldp.message`, `rldp.query`, and `rldp.answer` for the decoded payload.
 
 - `rldp.message` carries a one-way application payload.
 - `rldp.query` carries a request, a `query_id`, a maximum answer size, and a UNIX timeout.
 - `rldp.answer` carries the application response and the request's `query_id`. The querying endpoint rejects response data larger than `max_answer_size`.
 
-The RLDP2 connection defaults to a 7,680-byte inbound limit. The `send_query_ex` registers `max_answer_size` as the limit for the answer transfer.
+The [reference implementation](https://github.com/ton-blockchain/ton/blob/v2026.06/rldp2/rldp.h#L29-L35) limits incoming transfers to 7,680 bytes by default. For answers, `send_query_ex` sets the limit to `max_answer_size`.
 
 ## Transfer mechanism
 
-1. The sender generates a random `transfer_id`.
+1. The sender generates a random [`transfer_id`](#protocol).
 1. The sender splits the payload into parts and creates a [RaptorQ](https://en.wikipedia.org/wiki/Raptor_code#RaptorQ_code) encoder for each part. The reference RLDP2 implementation uses parts of up to 2,000,000 bytes and 768-byte symbols.
 1. The sender transmits encoded symbols in `rldp2.messagePart`.
 1. The receiver reports the greatest received sequence number, a receive mask, and a total receive count in `rldp2.confirm`.
@@ -58,7 +54,7 @@ The receiver decodes each part after collecting enough independent symbols, conc
 
 ## Forward Error Correction
 
-The TL schema defines RoundRobin, Online, and RaptorQ FEC types. The reference RLDP2 implementation accepts only RaptorQ — its FEC parser rejects the other constructors.
+The [TL schema](#protocol) defines RoundRobin, Online, and RaptorQ FEC types. The reference RLDP2 implementation accepts only RaptorQ — its FEC parser rejects the other constructors.
 
 ### RaptorQ
 
@@ -74,9 +70,9 @@ RLDP2 sends an initial set of source and repair symbols, then uses acknowledgmen
 
 ## RLDP-HTTP
 
-[TON Sites](/foundations/web3/ton-sites) use HTTP over RLDP. The host runs a standard HTTP web server with `rldp-http-proxy` alongside it. Incoming requests from the TON network arrive through RLDP2, and the proxy forwards them to the local HTTP server. On the client side, a local proxy, such as [Tonutils Proxy](https://github.com/xssnick/Tonutils-Proxy), converts outgoing HTTP requests into RLDP.
+When a [TON Site](/foundations/web3/ton-sites) runs on an [HTTP](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview) server, [Tonutils Proxy](https://github.com/xssnick/Tonutils-Proxy/tree/v1.8.3) sends the browser's request over RLDP2. [Tonutils Reverse Proxy](https://github.com/tonutils/reverse-proxy/tree/v0.6.0) forwards it to the server.
 
-HTTP over RLDP uses these TL structures:
+HTTP over RLDP uses these [TL](https://core.telegram.org/mtproto/TL) structures:
 
 ```tl
 http.header name:string value:string = http.Header;
@@ -91,17 +87,19 @@ http.proxy.getCapabilities capabilities:long = http.proxy.Capabilities;
 
 The request-response flow:
 
-1. The client sends `http.request` via `rldp.query`.
+1. The client sends `http.request` via [`rldp.query`](#protocol).
 1. If the request has a payload, the server sends `http.getNextPayloadPart` queries to the client.
-   - The client responds with `http.payloadPart` chunks and increments `seqno` until `last` is true.
+   - The client responds with `http.payloadPart` chunks. The server increments `seqno` for each request until `last` is true.
 1. The server sends `http.response`.
-1. If `no_payload` is false, the client sends `http.getNextPayloadPart` queries to the server using the same chunked mechanism.
+1. If `no_payload` is false, the client can request the response body from the server with `http.getNextPayloadPart`.
 
-The proxy uses bit 0 (value 1) in the `http.proxy.getCapabilities` and `http.proxy.capabilities` exchange to advertise RLDP2 support. It requests payload chunks of up to 2,095,104 bytes and caps larger `max_chunk_size` values at that size.
+The reverse proxy advertises RLDP2 support by setting bit 0 in `http.proxy.capabilities`. Tonutils Proxy uses RLDP2 without first sending `http.proxy.getCapabilities`.
+
+Tonutils Proxy skips response bodies for HTTP status codes 300 through 399. When fetching a body, it [requests up to 13,107,200 bytes](https://github.com/xssnick/Tonutils-Proxy/blob/v1.8.3/proxy/transport/client.go#L606-L625) per chunk. The reverse proxy [caps each chunk at 1,048,576 bytes](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/rldphttp/client.go#L82-L92).
 
 ## TON Site request example
 
-This example demonstrates requesting `foundation.ton`, assuming the ADNL address has been resolved via DNS and a connection has been established over [ADNL UDP](/foundations/network/adnl-udp). The proxy requires the peer to advertise RLDP2 support.
+In this example, the [TON v2026.06 proxy](https://github.com/ton-blockchain/ton/blob/v2026.06/rldp-http-proxy/rldp-http-proxy.cpp#L1409-L1443) requests `http://foundation.ton/`. [TON DNS](/foundations/web3/ton-dns) has already resolved the name to an [ADNL address](/foundations/network/adnl#adnl-address). The proxy has connected over [ADNL UDP](/foundations/network/adnl-udp) and confirmed that the peer supports [RLDP2](#rldp-http).
 
 ### GET request
 
@@ -124,7 +122,7 @@ e191b161                                                           -- TL ID http
    0e 666f756e646174696f6e2e746f6e 00                              -- value = "foundation.ton"
 ```
 
-The client then wraps the serialized `http.request` in `rldp.query` and serializes it. The following partial snippet shows the field layout. The placeholders represent values that the client supplies before serialization:
+The client then wraps the serialized `http.request` in [`rldp.query`](#protocol) and serializes it. The following partial snippet shows the field layout. The placeholders represent values that the client supplies before serialization:
 
 ```text
 694d798a                    -- TL ID rldp.query
@@ -137,7 +135,7 @@ The client then wraps the serialized `http.request` in `rldp.query` and serializ
 ### RaptorQ encoding
 
 1. The sender uses the 768-byte symbol size used by the reference RLDP2 implementation.
-1. For this one-part request, the sender sets `data_size` and `total_size` to the serialized `rldp.query` length. The RaptorQ encoder handles the final short symbol.
+1. For this one-part request, the sender sets `data_size` and `total_size` to the serialized `rldp.query` length. The [RaptorQ encoder](#raptorq) handles the final short symbol.
 1. The sender creates a [RaptorQ encoder](https://github.com/ton-blockchain/ton/blob/v2026.06/rldp2/OutboundTransfer.cpp#L27-L40).
 
 ### Packet transmission
@@ -161,7 +159,7 @@ The sender wraps each structure in `adnl.message.custom` and transmits it over A
 
 The response arrives as `rldp2.messagePart` messages inside `adnl.message.custom`. Its `transfer_id` is the request transfer ID with all 256 bits inverted.
 
-1. The receiver extracts FEC parameters (`data_size`, `symbol_size`, `symbols_count`) from the first received message.
+1. The receiver extracts [FEC](#forward-error-correction) parameters (`data_size`, `symbol_size`, `symbols_count`) from the first received message.
 1. The receiver initializes a RaptorQ decoder.
 1. The receiver feeds each received symbol and its `seqno` into the decoder.
 1. The receiver sends `rldp2.confirm` as symbols arrive.
@@ -178,8 +176,9 @@ At this point, the decoded `rldp.answer` contains an `http.response` with the st
 
 ## See also
 
+- [QUIC in TON](/foundations/network/quic)
 - [ADNL overview](/foundations/network/adnl)
 - [TON Proxy](/foundations/web3/ton-proxy)
 - [TON Sites](/foundations/web3/ton-sites)
-- [RLDP implementation in the TON monorepo](https://github.com/ton-blockchain/ton/tree/v2026.06/rldp)
+- [Deprecated RLDP implementation in the TON monorepo](https://github.com/ton-blockchain/ton/tree/v2026.05-1/rldp)
 - [RLDP v2 implementation in the TON monorepo](https://github.com/ton-blockchain/ton/tree/v2026.06/rldp2)

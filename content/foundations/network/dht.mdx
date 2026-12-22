@@ -155,11 +155,11 @@ The client uses the `id:PublicKey` from the key description as the server key wh
 
 ## Blockchain node discovery
 
-The DHT is also used to discover nodes storing blockchain data for specific workchains and shards.
+The DHT helps clients discover [nodes](/nodes/overview) that store blockchain data for specific [workchains](/foundations/addresses/overview#workchain-id) and [shards](/foundations/shards).
 
 ### Overlay key construction
 
-1. The client fills in the TL structure:
+1. The client fills in the [TL](https://core.telegram.org/mtproto/TL) structure:
 
    ```tl
    tonNode.shardPublicOverlayId workchain:int shard:long zero_state_file_hash:int256 = tonNode.ShardPublicOverlayId;
@@ -173,9 +173,9 @@ The DHT is also used to discover nodes storing blockchain data for specific work
 
 1. The client constructs `dht.key` with the overlay public-key hash as `id`, `"nodes"` as `name`, and `0` as `idx`. It hashes this structure to obtain the key ID for `dht.findValue`.
 
-The result uses `dht.updateRule.overlayNodes`. After validation, the returned public keys identify nodes with blockchain data. The client hashes these keys to get ADNL addresses, then looks up each address in the DHT to obtain connection details.
+The result uses [`dht.updateRule.overlayNodes`](#overlay-node-value-verification). After validation, the returned public keys identify nodes with blockchain data. The client hashes these keys to get [ADNL addresses](/foundations/network/adnl#adnl-address), then [looks up each address](#value-lookup-by-key) in the DHT to obtain connection details.
 
-To discover additional nodes in the same shard, the client sends [`overlay.getRandomPeers`](https://github.com/ton-blockchain/ton/blob/v2026.06/tl/generate/scheme/ton_api.tl#L257).
+To discover more nodes in the [shard's public overlay](/foundations/network/quic#peer-selection), the client sends [`overlay.getRandomPeers`](https://github.com/ton-blockchain/ton/blob/v2026.12/overlay/overlay-peers.cpp#L345-L354) to a peer over [QUIC](/foundations/network/quic).
 
 ## See also
 
