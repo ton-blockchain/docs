@@ -1,0 +1,65 @@
+---
+title: "How to create and seed a TON Storage bag"
+sidebarTitle: "Create and seed a bag"
+pageKind: "how-to"
+---
+
+A _bag_ gives a file or directory a [stable identifier](/web3/storage/overview#bags). A [storage client](/web3/storage/reference#client) _seeds_ the bag by sharing its [pieces](/web3/storage/reference#piece-boundaries) with other clients.
+
+## Prerequisites
+
+Use a Linux host with a [public IPv4 address](/web3/storage/reference#client-and-server-modes). Allow incoming UDP traffic on port `17555`. If the host is behind a router, forward the same UDP port to the host. The client also needs outbound access to TON [liteservers](/nodes/overview#full-node-modes) at startup.
+
+Download the [`tonutils-storage` v1.5.5 Linux binary](https://github.com/xssnick/tonutils-storage/releases/tag/v1.5.5) for the host's architecture. Save it as `tonutils-storage` in a private working directory. Run the shell commands below from that directory.
+
+## 1. Prepare a public copy of the files \[#prepare-a-public-copy-of-the-files]
+
+<Callout type="caution">
+  Anyone with the bag ID can request the files. Other [peers](/web3/storage/overview#peer-discovery) may keep copies after sharing stops. Check for hidden files and symbolic links that could expose private data.
+</Callout>
+
+Create a directory named `public` and copy only the files to publish into it. Keep the client's database and configuration outside `public`.
+
+## 2. Start the storage client \[#start-the-storage-client]
+
+<Callout type="caution">
+  On first start, the client writes private keys to `storage-db/config.json`. Keep the directory private and back it up securely. The `umask` below limits access to newly created files.
+</Callout>
+
+Start the client from the working directory.
+
+```bash
+umask 077
+chmod +x tonutils-storage
+./tonutils-storage -db ./storage-db
+```
+
+Check the startup log for "Storage started, server mode: true". The client advertises the address in [`ExternalIP`](/web3/storage/reference#client-external-ip) and the port in [`ListenAddr`](/web3/storage/reference#client-listen-addr).
+
+If server mode is off or the advertised address is wrong, press <kbd>Ctrl</kbd> + <kbd>C</kbd>. Set `ExternalIP` in `storage-db/config.json` to the host's public IPv4 address without a port. Restart the client with the same [`-db`](/web3/storage/reference#startup-and-data-directory) path.
+
+## 3. Create the bag \[#create-the-bag]
+
+At the client's `Command` prompt, enter [`create`](/web3/storage/reference#create) followed by the path and a short description. Neither argument can contain spaces.
+
+```ton-storage noCopy
+create public release
+```
+
+Copy the 64 hexadecimal digits after "Bag created and ready:". This is the bag ID.
+
+<Callout type="note">
+  The client reports "Seeding" even if no peer has connected yet.
+</Callout>
+
+## 4. Verify the files from another client \[#verify-the-files-from-another-client]
+
+Leave the first client running. On a host outside the publisher's network, [download and verify the bag](/web3/storage/download) with the new ID. Compare the downloaded files with the public copy before sharing the ID.
+
+If the second client finds no peers, allow time for the address to appear in the network's [distributed hash table](/foundations/network/dht). Check that the [advertised address](#start-the-storage-client) and [UDP port](#prerequisites) reach the first client through the firewall.
+
+## 5. Keep the bag available \[#keep-the-bag-available]
+
+Leave the client online and keep the original files unchanged at the same paths. To publish an update, [create a new bag](#create-the-bag) from a separate copy and share the new ID.
+
+Before stopping the client, confirm that another peer or [storage provider](/web3/storage/overview#storage-providers) has a complete copy and serves it to others.
