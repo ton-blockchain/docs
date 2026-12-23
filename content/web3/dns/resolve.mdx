@@ -22,7 +22,7 @@ npm install @ton/core@0.63.1 @ton/crypto@3.3.0 zod@4.6.7
 
 The [`dnsResolve` endpoint](/api/v2/accounts/resolve-ton-dns-name) on [testnet](/start-here#mainnet-and-testnet) accepts a domain name such as `example.ton` or `app.example.ton`.
 
-TON Center starts at the [root resolver](/web3/dns/records#root-resolver) and follows any [delegation](/web3/dns/records#partial-matches-and-delegation). It uses the latest [masterchain](/foundations/glossary#masterchain) block by default. To repeat a lookup at a specific block, add its sequence number as the `seqno` query parameter.
+TON Center starts at the [root resolver](/web3/dns/reference#root-resolver) and follows any [delegation](/web3/dns/reference#partial-matches-and-delegation). It uses the latest [masterchain](/foundations/glossary#masterchain) block by default. To repeat a lookup at a specific block, add its sequence number as the `seqno` query parameter.
 
 Create `resolve.mts` and append the subsequent TypeScript snippets on the page, in their order of appearance.
 
@@ -41,7 +41,7 @@ url.searchParams.set('domain', domain);
 
 ## Select the wallet record
 
-The response contains all records for the name in `result.entries`. Several records can contain contract addresses. The payment address belongs to the [`wallet` category](/web3/dns/records#record-categories), whose key is the SHA-256 hash of `wallet` encoded in base64.
+The response contains all records for the name in `result.entries`. Several records can contain contract addresses. The payment address belongs to the [`wallet` category](/web3/dns/reference#record-categories), whose key is the SHA-256 hash of `wallet` encoded in base64.
 
 The following [Zod](https://zod.dev/basics) schemas validate the response fields the script uses. They follow [TON Center's OpenAPI specification](https://toncenter.com/api/v2/openapi.json). Each entry must match the requested name in lowercase without the trailing dot.
 
@@ -63,7 +63,7 @@ const wallet = z.object({ '@type': z.literal('dns.entryDataSmcAddress'), smc_add
 
 ## Read the payment address
 
-A [`wallet` record](/web3/dns/records#wallet-and-contract-addresses) contains a contract address. The following script checks the [entry type](/api/v2/tonlib-types#dns-record-types) and prints the address in [user-friendly format](/foundations/addresses/formats#user-friendly-format) with the testnet flag set.
+A [`wallet` record](/web3/dns/reference#wallet-and-contract-addresses) contains a contract address. The following script checks the [entry type](/api/v2/tonlib-types#dns-record-types) and prints the address in [user-friendly format](/foundations/addresses/formats#user-friendly-format) with the testnet flag set.
 
 The script accepts addresses on the [basechain and masterchain](/foundations/addresses/overview#workchain-id). For a [raw address](/foundations/addresses/formats#raw-format), it also checks that parsing preserves the workchain and account ID.
 
@@ -97,7 +97,7 @@ Run `node resolve.mts example.ton`, replacing `example.ton` with the name to loo
 
 The script reports a failed request or an invalid response on standard error and exits with status `1`. For HTTP errors, check the status code.
 
-- `422` means the request is invalid. Check the [name](/web3/dns/records#name-encoding) for empty labels or spaces.
+- `422` means the request is invalid. Check the [name](/web3/dns/reference#name-encoding) for empty labels or spaces.
 - `429` means the request exceeded the [rate limit](/api/rate-limit). Wait a few seconds before retrying or use an [API key](/api/get-api-key) with a higher limit.
 - `502` can mean that a parent domain matched part of the name but returned no next resolver. Check the parent's delegation record.
 

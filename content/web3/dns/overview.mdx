@@ -15,34 +15,34 @@ Other records can identify files in [TON Storage](/web3/storage/overview) or sto
 
 ## Domain ownership
 
-Each domain [registered directly under `.ton`](/web3/dns/domains#domain-names) is a [non-fungible token (NFT)](/contracts/standard/tokens/nft/overview). The domain's smart contract has its [own address](/web3/dns/contracts#domain-index-and-address) and stores both the owner's address and the [records](#what-ton-dns-resolves). The owner can [edit those records](/web3/dns/manage) or [transfer the domain](/contracts/standard/tokens/nft/overview#transfer-mechanism) with its records intact.
+Each domain [registered directly under `.ton`](/web3/dns/reference#domain-names) is a [non-fungible token (NFT)](/contracts/standard/tokens/nft/overview). The domain's smart contract has its [own address](/web3/dns/reference#domain-index-and-address) and stores both the owner's address and the [records](#what-ton-dns-resolves). The owner can [edit those records](/web3/dns/manage) or [transfer the domain](/contracts/standard/tokens/nft/overview#transfer-mechanism) with its records intact.
 
 ### Domain lifecycle
 
-The [first bid](/web3/dns/register#start-a-new-auction) for an available name starts an auction. After bidding ends, the highest bidder can [finalize the auction](/web3/dns/domains#ownership-after-bidding-ends) by setting a record. The contract then registers the winner as the owner.
+The [first bid](/web3/dns/register#start-a-new-auction) for an available name starts an auction. After bidding ends, the highest bidder can [finalize the auction](/web3/dns/reference#ownership-after-bidding-ends) by setting a record. The contract then registers the winner as the owner.
 
 The owner can [renew the domain](/web3/dns/renew) on [dns.ton.org](https://dns.ton.org/). Changing a record or transferring ownership also renews it.
 
-A domain [expires](/web3/dns/domains#eligibility-for-a-new-auction) 366 days after the last bid or renewal. After that, anyone can [start a new auction](/web3/dns/expired). The owner can still renew until that auction starts.
+A domain [expires](/web3/dns/reference#eligibility-for-a-new-auction) 366 days after the last bid or renewal. After that, anyone can [start a new auction](/web3/dns/expired). The owner can still renew until that auction starts.
 
 An application can [prepare a DNS transaction](/web3/dns/transactions) and use [TON Connect](/applications/ton-connect/overview) to ask the user to approve it in a wallet.
 
 ## Resolver contracts
 
-A _resolver_ is a smart contract that answers name lookups. TON DNS resolvers form a tree. The [root resolver](/web3/dns/records#root-resolver) delegates `.ton` and `.t.me` names to separate contracts.
+A _resolver_ is a smart contract that answers name lookups. TON DNS resolvers form a tree. The [root resolver](/web3/dns/reference#root-resolver) delegates `.ton` and `.t.me` names to separate contracts.
 
-To [look up `example.ton`](/web3/dns/resolve), a client calls the [`dnsresolve` get method](/web3/dns/records#the-dnsresolve-get-method) on each resolver in turn. The root points to the `.ton` [NFT collection](/contracts/standard/tokens/nft/overview#architecture-and-smart-contracts). The collection points to the [domain contract](#domain-ownership), which returns the requested record if one exists.
+To [look up `example.ton`](/web3/dns/resolve), a client calls the [`dnsresolve` get method](/web3/dns/reference#the-dnsresolve-get-method) on each resolver in turn. The root points to the `.ton` [NFT collection](/contracts/standard/tokens/nft/overview#architecture-and-smart-contracts). The collection points to the [domain contract](#domain-ownership), which returns the requested record if one exists.
 
 ### Record categories
 
-A [category](/web3/dns/records#record-categories) tells the resolver which record to return. For example, a payment app asks for `wallet` and TON Proxy asks for `site`. Category `0` requests all records.
+A [category](/web3/dns/reference#record-categories) tells the resolver which record to return. For example, a payment app asks for `wallet` and TON Proxy asks for `site`. Category `0` requests all records.
 
 ### DNS record types
 
-The [record type](/web3/dns/records#dns-record-types) tells the application how to read the value. A `site` record can hold either an [ADNL address](/foundations/network/adnl#adnl-address) for a server or a [bag ID](/web3/storage/overview#bags) for a set of files.
+The [record type](/web3/dns/reference#dns-record-types) tells the application how to read the value. A `site` record can hold either an [ADNL address](/foundations/network/adnl#adnl-address) for a server or a [bag ID](/web3/storage/overview#bags) for a set of files.
 
 ## Wallet and website integration
 
-When a wallet resolves a name, the [`wallet` record](/web3/dns/records#wallet-and-contract-addresses) supplies the payment address. It can differ from both the domain owner's address and the domain contract's address. If the owner [changes the record](/web3/dns/manage#set-the-payment-address), the next payment to the same name can reach a different recipient.
+When a wallet resolves a name, the [`wallet` record](/web3/dns/reference#wallet-and-contract-addresses) supplies the payment address. It can differ from both the domain owner's address and the domain contract's address. If the owner [changes the record](/web3/dns/manage#set-the-payment-address), the next payment to the same name can reach a different recipient.
 
 To open a TON Site, TON Proxy reads the [`site` record](#dns-record-types). For [a site hosted in TON Storage](/web3/dns/manage#point-the-domain-to-a-website), this record holds the bag ID. Setting only the `storage` record does not make the site accessible by name.

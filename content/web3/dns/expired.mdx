@@ -4,11 +4,11 @@ sidebarTitle: "Expired domains"
 pageKind: "how-to"
 ---
 
-An [expired `.ton` domain](/web3/dns/domains#eligibility-for-a-new-auction) stays with its owner until a new auction starts. The first bidder sends a [release request](/web3/dns/contracts#release-requests) with the opening bid to the [domain's existing contract](/web3/dns/overview#domain-ownership).
+An [expired `.ton` domain](/web3/dns/reference#eligibility-for-a-new-auction) stays with its owner until a new auction starts. The first bidder sends a [release request](/web3/dns/reference#release-requests) with the opening bid to the [domain's existing contract](/web3/dns/overview#domain-ownership).
 
 ## Prerequisites
 
-The lookup example uses `curl` 7.81 on Linux and queries [testnet](/start-here#mainnet-and-testnet). Bidding requires a [TON Connect](/applications/ton-connect/overview) wallet with enough Gram for the [opening bid](/web3/dns/domains#opening-bids) and [fees](/foundations/fees).
+The lookup example uses `curl` 7.81 on Linux and queries [testnet](/start-here#mainnet-and-testnet). Bidding requires a [TON Connect](/applications/ton-connect/overview) wallet with enough Gram for the [opening bid](/web3/dns/reference#opening-bids) and [fees](/foundations/fees).
 
 ## Find the domain contract
 
@@ -21,14 +21,14 @@ curl -fsS --get 'https://testnet.toncenter.com/api/v3/dns/records' \
 
 1. In `records`, find the exact domain and copy `nft_item_address`. The [owner and payment addresses](/web3/dns/overview#wallet-and-website-integration) can differ from the domain contract address. An empty result does not prove availability.
 1. Open that address in [Actonscan](/onboarding/explorers#actonscan) on the same network. Use the [Methods tab](/onboarding/explorers#call-a-get-method) to run the domain get methods.
-1. Check that [`get_domain`](/web3/dns/contracts#get_domain) returns the expected [label](/web3/dns/domains#length-and-allowed-characters). In [`get_nft_data`](/web3/dns/contracts#get_nft_data), copy the index and verify the [collection address](/web3/dns/contracts#collection-address) for the selected network.
-1. On that collection, call [`get_nft_address_by_index`](/web3/dns/contracts#get_nft_address_by_index) with the index. Its result must match the domain contract address. If any value differs, stop.
+1. Check that [`get_domain`](/web3/dns/reference#get_domain) returns the expected [label](/web3/dns/reference#length-and-allowed-characters). In [`get_nft_data`](/web3/dns/reference#get_nft_data), copy the index and verify the [collection address](/web3/dns/reference#collection-address) for the selected network.
+1. On that collection, call [`get_nft_address_by_index`](/web3/dns/reference#get_nft_address_by_index) with the index. Its result must match the domain contract address. If any value differs, stop.
 
 ## Check whether the domain is eligible
 
-1. On the [domain contract](#find-the-domain-contract), run [`get_last_fill_up_time`](/web3/dns/contracts#get_last_fill_up_time). Add 31,622,400 seconds to the returned Unix timestamp to get the expiration time. Wait until at least one second after expiration before requesting release.
+1. On the [domain contract](#find-the-domain-contract), run [`get_last_fill_up_time`](/web3/dns/reference#get_last_fill_up_time). Add 31,622,400 seconds to the returned Unix timestamp to get the expiration time. Wait until at least one second after expiration before requesting release.
 1. To see the expiration time in UTC with GNU `date`, run `date -u -d "@$((1797811200 + 31622400))"`. Replace `1797811200` with the timestamp from the previous step.
-1. Run [`get_auction_info`](/web3/dns/contracts#get_auction_info). A result of `(null, 0, 0)` means there is no pending auction. If the [deadline](/web3/dns/domains#auction-deadlines) in the last field is still ahead, [bid in the current auction](/web3/dns/register#bid-in-an-open-auction).
+1. Run [`get_auction_info`](/web3/dns/reference#get_auction_info). A result of `(null, 0, 0)` means there is no pending auction. If the [deadline](/web3/dns/reference#auction-deadlines) in the last field is still ahead, [bid in the current auction](/web3/dns/register#bid-in-an-open-auction).
 
 ## Prepare a bid on dns.ton.org
 
@@ -40,7 +40,7 @@ curl -fsS --get 'https://testnet.toncenter.com/api/v3/dns/records' \
 
 - If the connected wallet owns the domain, the site offers [renewal](/web3/dns/renew). Only other wallets see the auction button.
 - If the owner has renewed, check the [expiration time](#check-whether-the-domain-is-eligible) again.
-- If bidding ended but the owner field is empty, the site can show the winner as owner and hide the button. Anyone can [finalize the previous auction](/web3/dns/domains#ownership-after-bidding-ends) with a [static data request](/web3/dns/contracts#static-data-requests). Recheck the domain afterward.
+- If bidding ended but the owner field is empty, the site can show the winner as owner and hide the button. Anyone can [finalize the previous auction](/web3/dns/reference#ownership-after-bidding-ends) with a [static data request](/web3/dns/reference#static-data-requests). Recheck the domain afterward.
 
 ## Review the release request in the wallet
 
@@ -54,4 +54,4 @@ Check the network, domain contract address, and bid amount. The website asks the
 
 [Check the receiving transaction](/onboarding/explorers#check-a-transfer). On success, the contract clears the owner and opens a new auction. On mainnet, the initial bidding period lasts seven days.
 
-[Check the bid and deadline](/web3/dns/register#check-the-bid-and-deadline) on the domain contract in case someone has already raised the bid. If the bid wins, [finalize the auction](/web3/dns/register#finalize-the-auction-and-verify-ownership) and check the [existing records](/web3/dns/domains#records-after-a-change-of-ownership) before using the name.
+[Check the bid and deadline](/web3/dns/register#check-the-bid-and-deadline) on the domain contract in case someone has already raised the bid. If the bid wins, [finalize the auction](/web3/dns/register#finalize-the-auction-and-verify-ownership) and check the [existing records](/web3/dns/reference#records-after-a-change-of-ownership) before using the name.

@@ -10,7 +10,7 @@ To give `app.example.ton` its own [records](/web3/dns/overview#what-ton-dns-reso
 
 Use [Acton](https://ton-blockchain.github.io/acton/docs/installation) 1.2.1 or later to build and test the [Tolk](/tolk/overview) example locally.
 
-The full setup requires a [testnet wallet](/onboarding/wallet-apps/get-coins) with [TON Connect support](/applications/ton-connect/overview) and a [`.ton` domain](/web3/dns/register) on testnet. The domain's [full name](/web3/dns/records#name-encoding), including the `app.` prefix, must fit in **126** bytes.
+The full setup requires a [testnet wallet](/onboarding/wallet-apps/get-coins) with [TON Connect support](/applications/ton-connect/overview) and a [`.ton` domain](/web3/dns/register) on testnet. The domain's [full name](/web3/dns/reference#name-encoding), including the `app.` prefix, must fit in **126** bytes.
 
 ```bash title="Empty project 'subdomain'"
 acton new subdomain --template empty && cd subdomain
@@ -18,9 +18,9 @@ acton new subdomain --template empty && cd subdomain
 
 ## Define the subdomain records
 
-The starter contract's `owner()` method returns its owner's address. The [resolver](/web3/dns/overview#resolver-contracts) uses that address as the [payment destination](/web3/dns/records#wallet-and-contract-addresses) for `app`. Transferring ownership of this contract changes who receives payments to the subdomain.
+The starter contract's `owner()` method returns its owner's address. The [resolver](/web3/dns/overview#resolver-contracts) uses that address as the [payment destination](/web3/dns/reference#wallet-and-contract-addresses) for `app`. Transferring ownership of this contract changes who receives payments to the subdomain.
 
-Append two [structures](/tolk/types/structures) to `contracts/types.tolk`. `WalletRecord` stores the address with no optional [capabilities](/web3/dns/records#protocol-and-capability-lists). `Answer` gives the number of bits matched and the [lookup result](/web3/dns/records#return-values).
+Append two [structures](/tolk/types/structures) to `contracts/types.tolk`. `WalletRecord` stores the address with no optional [capabilities](/web3/dns/reference#protocol-and-capability-lists). `Answer` gives the number of bits matched and the [lookup result](/web3/dns/reference#return-values).
 
 ```tolk
 struct (0x9fd3) WalletRecord {
@@ -36,7 +36,7 @@ struct Answer {
 
 ## Implement `dnsresolve`
 
-Append this [get method](/tolk/features/contract-getters) to `contracts/Empty.tolk`. After the [parent contract delegates the lookup](/web3/dns/records#partial-matches-and-delegation), the client passes `app\0` to the resolver as four bytes, written as `61707000` in hexadecimal. A direct lookup adds a leading zero byte.
+Append this [get method](/tolk/features/contract-getters) to `contracts/Empty.tolk`. After the [parent contract delegates the lookup](/web3/dns/reference#partial-matches-and-delegation), the client passes `app\0` to the resolver as four bytes, written as `61707000` in hexadecimal. A direct lookup adds a leading zero byte.
 
 ```tolk
 get fun dnsresolve(name: slice, category: uint256): Answer {
@@ -62,7 +62,7 @@ get fun dnsresolve(name: slice, category: uint256): Answer {
 }
 ```
 
-[Category](/web3/dns/records#record-categories) zero requests the full [record dictionary](/tolk/types/maps). For the `wallet` category, the method returns just the record. An unknown name matches zero bits.
+[Category](/web3/dns/reference#record-categories) zero requests the full [record dictionary](/tolk/types/maps). For the `wallet` category, the method returns just the record. An unknown name matches zero bits.
 
 ## Deploy and test the resolver
 
@@ -90,7 +90,7 @@ acton run deploy-testnet --tonconnect
   Changing the resolver affects every subdomain and can redirect payments. If the domain already has a resolver, save its address to restore the delegation later. Check the new address against the testnet deployment output before signing.
 </Callout>
 
-[Open the parent domain](/web3/dns/manage#open-the-domain-settings) on [dns.ton.org](https://dns.ton.org/). Enter the [resolver address](/web3/dns/records#subdomain-resolvers) in <kbd>Subdomains</kbd> and [save the change](/web3/dns/manage#check-and-save-the-change).
+[Open the parent domain](/web3/dns/manage#open-the-domain-settings) on [dns.ton.org](https://dns.ton.org/). Enter the [resolver address](/web3/dns/reference#subdomain-resolvers) in <kbd>Subdomains</kbd> and [save the change](/web3/dns/manage#check-and-save-the-change).
 
 ## Verify the full subdomain lookup
 

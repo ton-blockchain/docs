@@ -4,7 +4,7 @@ sidebarTitle: "Send transactions"
 pageKind: "how-to"
 ---
 
-A bid for a new name goes to the [collection contract](/web3/dns/contracts#collection-address), which creates a contract for that domain. The [domain contract](/web3/dns/contracts#domain-index-and-address) handles subsequent bids, renewals, and record changes.
+A bid for a new name goes to the [collection contract](/web3/dns/reference#collection-address), which creates a contract for that domain. The [domain contract](/web3/dns/reference#domain-index-and-address) handles subsequent bids, renewals, and record changes.
 
 ## Prerequisites
 
@@ -51,11 +51,11 @@ export function parseAddress(value: unknown) {
 
 ## Build the message body
 
-Each action specifies the recipient and a positive amount in [nanograms](/foundations/glossary#gram). One Gram equals 1,000,000,000 nanograms. The domain contract interprets an [empty message body](/web3/dns/contracts#bids-and-renewals) as a bid or a renewal depending on the [auction deadline](/web3/dns/domains#auction-deadlines).
+Each action specifies the recipient and a positive amount in [nanograms](/foundations/glossary#gram). One Gram equals 1,000,000,000 nanograms. The domain contract interprets an [empty message body](/web3/dns/reference#bids-and-renewals) as a bid or a renewal depending on the [auction deadline](/web3/dns/reference#auction-deadlines).
 
 ### Start a new auction
 
-Pass the [label](/web3/dns/domains#length-and-allowed-characters) without `.ton` and at least the [opening bid](/web3/dns/domains#opening-bids). This example limits labels to 122 characters so the full name fits in a [lookup](/web3/dns/records#name-encoding).
+Pass the [label](/web3/dns/reference#length-and-allowed-characters) without `.ton` and at least the [opening bid](/web3/dns/reference#opening-bids). This example limits labels to 122 characters so the full name fits in a [lookup](/web3/dns/reference#name-encoding).
 
 ```ts title="dns.ts, second snippet"
 export function register(label: string, amount: bigint): Action {
@@ -67,11 +67,11 @@ export function register(label: string, amount: bigint): Action {
 
 ### Raise the bid
 
-Use `{ to: domain, amount: bid }` with the domain contract address and at least the [next minimum bid](/web3/dns/domains#subsequent-bids-and-refunds). Omit `body`.
+Use `{ to: domain, amount: bid }` with the domain contract address and at least the [next minimum bid](/web3/dns/reference#subsequent-bids-and-refunds). Omit `body`.
 
 ### Start an auction for an expired domain
 
-Check [eligibility](/web3/dns/expired#check-whether-the-domain-is-eligible) and attach the first bid to a [release request](/web3/dns/contracts#release-requests).
+Check [eligibility](/web3/dns/expired#check-whether-the-domain-is-eligible) and attach the first bid to a [release request](/web3/dns/reference#release-requests).
 
 ```ts title="dns.ts, third snippet"
 export function release(to: Address, amount: bigint): Action {
@@ -83,11 +83,11 @@ export function release(to: Address, amount: bigint): Action {
 
 [Verify ownership](/web3/dns/renew#check-the-owner-and-expiration-date) first. During bidding the contract treats an empty message as a bid.
 
-Set `topUp` to the [renewal amount](/web3/dns/domains#actions-that-renew-a-domain) in nanograms. Repeating a successful renewal sends funds to the contract again.
+Set `topUp` to the [renewal amount](/web3/dns/reference#actions-that-renew-a-domain) in nanograms. Repeating a successful renewal sends funds to the contract again.
 
 ### Set or remove a record
 
-The owner can [change a record](/web3/dns/contracts#record-and-content-changes) by attaching a reference to its value. The following function changes the [payment address](/web3/dns/records#wallet-and-contract-addresses).
+The owner can [change a record](/web3/dns/reference#record-and-content-changes) by attaching a reference to its value. The following function changes the [payment address](/web3/dns/reference#wallet-and-contract-addresses).
 
 <Callout type="caution">
   A wrong address can redirect payments. Verify the address with the payee and call [`parseAddress`](#check-the-network-and-destination) to get `recipient` before signing. Pass `null` only to [remove the record](/web3/dns/manage#remove-a-record).
@@ -175,7 +175,7 @@ Check `result.status` after the [wallet request](#request-approval-in-the-wallet
 
 - An `invalid` result means the script stopped before sending a wallet request. Correct the reported error.
 - A `rejected` result means the user declined the request.
-- For `unknown`, check the error and the wallet's history _before_ retrying. A [repeat registration](/web3/dns/contracts#registration-and-initialization) still costs [fees](/foundations/fees).
+- For `unknown`, check the error and the wallet's history _before_ retrying. A [repeat registration](/web3/dns/reference#registration-and-initialization) still costs [fees](/foundations/fees).
 - For `submitted`, `result.boc` contains an [external message](/foundations/messages/external-in) addressed to the connected wallet. This alone does not confirm the change.
 
-After submission, always [check the receiving transaction](/onboarding/explorers#check-a-transfer) for errors. On success, read the [auction or renewal state](/web3/dns/contracts#domain-get-methods) or [verify the record](/web3/dns/manage#verify-the-result-in-an-application).
+After submission, always [check the receiving transaction](/onboarding/explorers#check-a-transfer) for errors. On success, read the [auction or renewal state](/web3/dns/reference#domain-get-methods) or [verify the record](/web3/dns/manage#verify-the-result-in-an-application).
