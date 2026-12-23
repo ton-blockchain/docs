@@ -1,0 +1,94 @@
+---
+title: "How to run a TON payment node on testnet"
+sidebarTitle: "Run a node"
+pageKind: "how-to"
+---
+
+A _payment node_ stores the latest signed state of each channel and watches the blockchain for changes.
+
+This guide sets up a node on [testnet](/start-here#mainnet-and-testnet) and identifies the public key to share with a peer.
+
+## Prerequisites
+
+This guide uses [payment node v1.3.2](https://github.com/xssnick/ton-payment-network/releases/tag/v1.3.2) on Linux AMD64. The host needs [`curl`](https://curl.se/), `sha256sum`, and [`jq`](https://jqlang.org/) 1.6 or later. The node needs a synchronized clock and outbound access to [liteservers](/nodes/overview#full-node-modes) and [peers](/foundations/network/adnl#peer-identity).
+
+## Install the payment node
+
+Use a new private directory for this node. Keep the executable, configuration, and database together.
+
+```bash
+umask 077
+mkdir payment-testnet && cd payment-testnet &&
+  curl -fL 'https://github.com/xssnick/ton-payment-network/releases/download/v1.3.2/payment-node-linux-amd64' -o payment-node &&
+  echo '720f1696e08471adaecc7ea6ee05352cc63a86a62d23c9a740eabe0d630f458c  payment-node' | sha256sum --check - &&
+  chmod +x payment-node
+```
+
+Continue only if the check prints `payment-node: OK` and the last command succeeds.
+
+## Create a private configuration
+
+<Callout type="caution">
+  The configuration contains the private keys for the node and its wallet. Anyone with the file can spend the wallet's funds. Keep the directory private and store backups securely.
+</Callout>
+
+Run the node with `-web-conn-info` to generate `payment-network-config.json`. On first run, it contacts `tonutils.com` to test incoming TCP connections.
+
+```bash
+./payment-node -log-disable-file -web-conn-info && chmod 600 payment-network-config.json
+```
+
+The node prints two public keys and exits before connecting to the blockchain. The first is the ADNL key. The second identifies the payment node.
+
+## Select testnet
+
+<Callout type="caution">
+  A new configuration selects mainnet. Reusing a mainnet wallet or database for a test can put real funds at risk. Keep the generated test keys separate and check the network before funding the wallet.
+</Callout>
+
+In `payment-network-config.json`, set `NetworkConfigUrl` to `https://ton-blockchain.github.io/testnet-global.config.json`.
+
+### Keep the database separate
+
+Set `DBPath` to `./testnet-db`. This path is relative to the directory where the node starts. The database holds channel states and queued operations.
+
+### Review automatic balance changes
+
+The default balance settings can trigger deposits and withdrawals without a prompt. For manual funding, set `ChannelConfig.SupportedCoins.Ton.BalanceControl` to `null`. The node can still move funds to meet existing commitments.
+
+## Configure incoming connections
+
+To initiate connections only, set `ExternalIP` to an empty string. To let another node open a channel to this one, configure a public address.
+
+1. Set `ExternalIP` to the host's public IP address. Check any address filled in during [configuration](#create-a-private-configuration).
+1. Set `NodeListenAddr` to the local address and port, such as `0.0.0.0:17555`. If another program uses that port, choose a free one.
+1. Allow incoming UDP traffic on the same port. If the host is behind a router, forward the port to the host.
+
+The first-run check cannot confirm that UDP packets reach the node.
+
+## Start the node
+
+Run this command from the [installation directory](#install-the-payment-node). The `jq` check tests the [network](#select-testnet), database path, and automatic balance settings.
+
+```bash
+umask 077
+jq -e '.NetworkConfigUrl == "https://ton-blockchain.github.io/testnet-global.config.json" and
+       .DBPath == "./testnet-db" and
+       (.ChannelConfig.SupportedCoins.Ton | has("BalanceControl") and .BalanceControl == null)' payment-network-config.json &&
+  ./payment-node -log-disable-file
+```
+
+If the check prints `false` or reports an error, correct the settings before retrying. The logging option disables file logs. Keep the terminal private because some commands print secrets.
+
+## Check the wallet and payment key
+
+Look for two messages in the node's log.
+
+- `wallet initialized` shows the `addr` of the node's wallet. This address receives deposits from outside the node.
+- `payment node initialized` shows the `pubkey` for opening a channel. It should match the second public key.
+
+Share only `pubkey` with the peer. In the running node's terminal, check for active channels with `list`. A new node has none.
+
+```text noCopy
+list
+```
