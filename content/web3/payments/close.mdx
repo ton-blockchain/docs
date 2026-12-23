@@ -10,6 +10,10 @@ When both participants agree on the latest channel state, they can close the cha
 
 This guide uses a [testnet node](/web3/payments/run-node) and a [funded channel](/web3/payments/fund). To [check a disputed state](#verify-the-nodes-response-to-an-outdated-state), prepare a Go client with testnet access before closing. Keep the original keys and database available. Run `list` in the node terminal and save [both contract addresses](/web3/payments/fund#check-the-two-contract-addresses).
 
+```text noCopy
+list
+```
+
 <Callout type="caution">
   A missed challenge deadline can cost real funds on [mainnet](/start-here#mainnet-and-testnet). Keep the node online and check that it is processing new blocks. Do not restore an older copy of the channel state.
 </Callout>
@@ -19,6 +23,11 @@ This guide uses a [testnet node](/web3/payments/run-node) and a [funded channel]
 ## Check for unfinished payments
 
 Enter `show` and supply the [local contract address](#prerequisites).
+
+```text noCopy
+show
+<LOCAL_ADDRESS>
+```
 
 Record `Seqno`, the sequence number of the latest signed state, and the [balances](/web3/payments/fund#verify-both-sides-of-the-channel).
 
@@ -37,6 +46,11 @@ If the peer has stopped responding, check the [payment deadlines](/web3/payments
 </Callout>
 
 On one node, run `destroy` with that node's local contract address.
+
+```text noCopy
+destroy
+<LOCAL_ADDRESS>
+```
 
 Look for `cooperative channel closure attempt has been started`.
 
@@ -57,6 +71,11 @@ If a [cooperative request](#request-cooperative-closure) is already pending, ent
 </Callout>
 
 If cooperative closure is impossible and no fallback is pending, enter `kill` and supply the local address.
+
+```text noCopy
+kill
+<LOCAL_ADDRESS>
+```
 
 The message `uncooperative channel closure has been started` confirms that the node accepted the request.
 
