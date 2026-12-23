@@ -86,3 +86,39 @@ Each character in the report represents one piece.
 - `?` means the piece is missing locally. This is normal outside a file selection.
 
 For a complete copy, check for "Result: all pieces are valid and all expected files exist."
+
+### Recover missing or damaged pieces
+
+<Callout type="caution">
+  The [HTTP verification request](/web3/storage/http-api#verify-selected-files) can delete downloaded files even while the bag is paused. An intact file that shares a piece with a damaged file is also at risk. Before proceeding, back up the files outside the download directory.
+</Callout>
+
+If a selected file is missing or damaged, run the following command in a shell with the API enabled.
+
+```bash
+curl -fsS http://127.0.0.1:9955/api/v1/verify -H 'Content-Type: application/json' -d '{"bag_id":"<BAG_ID>"}'
+```
+
+For an active bag, the client automatically downloads damaged pieces again. For a paused bag, [resume the download](#pause-or-resume-the-download). After the download finishes, repeat the read-only check.
+
+## Pause or resume the download
+
+To [pause both uploads and downloads](/web3/storage/http-api#pause-downloads-and-uploads), run this request in a shell with the API enabled.
+
+```bash
+curl -fsS http://127.0.0.1:9955/api/v1/stop -H 'Content-Type: application/json' -d '{"bag_id":"<BAG_ID>"}'
+```
+
+Before resuming, back up any local changes outside the download directory. Automatic verification can delete modified files. To resume, repeat the [`download` command](#download-the-whole-bag) for the whole bag or the [`/add` request with the same indexes](#select-individual-files) for selected files.
+
+## Stop sharing and keep the files
+
+<Callout type="caution">
+  Using `true` as the last argument to [`remove`](/web3/storage/reference#remove) can delete the files, including originals used to create a bag. Keep `false` to preserve the files.
+</Callout>
+
+At the client prompt, remove the bag from the local list and stop sharing it.
+
+```ton-storage noCopy
+remove <BAG_ID> false
+```
