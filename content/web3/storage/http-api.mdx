@@ -1,0 +1,98 @@
+---
+title: "TON Storage HTTP API"
+sidebarTitle: "HTTP API"
+pageKind: "reference"
+---
+
+This page lists the HTTP operations in [`tonutils-storage`](https://github.com/xssnick/tonutils-storage/tree/v1.5.5) (v1.5.5) and their effects on local files.
+
+## Listener and authentication
+
+The client starts without an HTTP listener. With [`-api 127.0.0.1:9955`](/web3/storage/reference#api-and-diagnostics), the base URL is `http://127.0.0.1:9955/api/v1`.
+
+<Callout type="caution">
+  Anyone with API access can publish or delete local files and sign provider associations with the client's key. Bind the listener to a trusted host's loopback interface and keep credentials out of shared command histories.
+</Callout>
+
+Supplying both `-api-login` and `-api-password` enables [HTTP Basic authentication](https://www.rfc-editor.org/rfc/rfc7617#section-2). With the API enabled, supplying only one stops startup. Omitting both allows **unauthenticated** requests.
+
+## Requests and errors
+
+Paths are relative to the [base URL](#listener-and-authentication). GET requests use query parameters. POST requests and all responses use JSON.
+
+The [Storage HTTP API documentation](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/README.md#http-api) includes request and response examples for each operation.
+
+A [bag ID](/web3/storage/overview#bags) (`bag_id`) is a string of 64 hexadecimal digits. The client accepts either case and returns lowercase IDs.
+
+An error response can include an `error` string.
+
+| Status | Meaning                                                                  |
+| ------ | ------------------------------------------------------------------------ |
+| `400`  | Invalid input, such as malformed JSON or a malformed ID                  |
+| `401`  | Missing or incorrect credentials                                         |
+| `404`  | Unknown bag or unavailable proof                                         |
+| `500`  | Processing failed, for example because the client could not read a file. |
+
+## Bag creation and downloads
+
+### Create and share a bag
+
+<Callout type="caution">
+  An omitted or empty `path` can share the client's working directory. Specify a file or directory that contains only public data. Check hidden files and symbolic links before sharing.
+</Callout>
+
+| Request   | `POST /create`                                                                                                                                                                           |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| JSON body | `path` (optional string) identifies a file or directory on the client host. Relative paths start in the working directory.                                                               |
+| JSON body | `description` (optional string) labels the bag.                                                                                                                                          |
+| JSON body | `keep_only_paths` (optional array of strings) lists absolute file paths in [header order](/web3/storage/reference#header-fields). An empty or omitted array includes all eligible files. |
+| `200`     | The client starts sharing the bag and returns its `bag_id`.                                                                                                                              |
+| `500`     | No files match, or the client failed to create or save the bag.                                                                                                                          |
+
+### Start or resume a download
+
+| Request   | `POST /add`                                                                                                                                                                                                                   |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| JSON body | [`bag_id`](#requests-and-errors) (required)                                                                                                                                                                                   |
+| JSON body | `path` (optional string) sets the parent directory, which defaults to [`DownloadsPath`](/web3/storage/reference#download-directory). New bags use the lowercase bag ID as a subdirectory name. Existing paths stay unchanged. |
+| JSON body | `download_all` (optional boolean) selects the whole bag when `true`. The default is `false`, even when resuming.                                                                                                              |
+| JSON body | `files` (optional array of unsigned 32-bit integers) selects zero-based [file indexes](#get-bag-details). A nonempty array overrides `download_all`. An empty or omitted array keeps the stored indexes.                      |
+| `200`     | `{"ok":true}` means the client accepted the request. The download continues in the background with uploads enabled.                                                                                                           |
+
+With only `bag_id`, the client retrieves the header for a new bag. Other peers can request pieces as they arrive.
+
+## Bag and file information
+
+### List local bags
+
+| Request | `GET /list`                                                                                                                          |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Query   | `limit` (optional integer, at least 1) caps the number of results.                                                                   |
+| Query   | `offset` (optional integer, at least 0) skips this many bags. The default is 0.                                                      |
+| `200`   | `bags` contains an array of [summaries](#download-status). For an empty result, `bags` is `[]` with pagination or `null` without it. |
+| `400`   | A parameter is invalid or appears more than once.                                                                                    |
+
+Either parameter orders the bags newest first, with ties in ascending bag ID order. Without either parameter, the order is unspecified.
+
+### Get bag details
+
+| Request | `GET /details`                                                  |
+| ------- | --------------------------------------------------------------- |
+| Query   | `bag_id` (required)                                             |
+| `200`   | A single [summary](#download-status) with file and peer details |
+
+### Download status
+
+| Field           | Meaning                                                                                                    |
+| --------------- | ---------------------------------------------------------------------------------------------------------- |
+| `info_loaded`   | The [bag metadata](/web3/storage/reference#the-torrentinfo-cell) is available.                             |
+| `header_loaded` | The file list is available.                                                                                |
+| `size`          | Total file bytes, excluding the header                                                                     |
+| `header_size`   | Header size in bytes                                                                                       |
+| `downloaded`    | Estimated file bytes based on local pieces                                                                 |
+| `download_all`  | The client requested the entire bag.                                                                       |
+| `completed`     | The [selection](#start-or-resume-a-download) is complete. For a full download, all pieces must be present. |
+| `active`        | The bag is running.                                                                                        |
+| `seeding`       | Uploads are enabled and the header is loaded. Other peers may still be unable to connect.                  |
+
+An empty selection or an out-of-range index can produce `completed: true` without a download. Check the selected indexes and [verify the local files](/web3/storage/reference#command-verify).
