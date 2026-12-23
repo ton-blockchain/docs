@@ -97,3 +97,47 @@ Send test coins to the [non-bounceable wallet address](/foundations/addresses/fo
 ## Share the public provider key
 
 Give the renter the 64 hexadecimal digits of `provider_key`, the network, the minimum rate, and the proof interval limits. Keep the private keys in `provider.json` secret. The renter [requests a quote](/web3/storage/rent#request-a-quote) and funds the contract.
+
+## Monitor contracts and proofs
+
+The renter's [status request](/web3/storage/rent#ask-the-provider-to-start-the-download) can start the download. Follow the contract address in the provider log.
+
+### Check downloads and available space
+
+Watch for "bag is downloaded". At the storage client prompt, check downloads with [`list`](/web3/storage/reference#list).
+
+```ton-storage noCopy
+list
+```
+
+Compare the free space on disk with the configured limits.
+
+### Check proof payments
+
+After "proof transaction sent to storage contract", look up `tx_hash` in an [explorer](/onboarding/explorers). Check the reward transfer to the provider wallet and the last accepted proof time in the fourth field of the provider entry returned by [`get_providers()`](/web3/storage/rent#monitor-the-balance-and-payments).
+
+### Handle low balances and stalled downloads
+
+If the wallet balance falls too low, [fund the wallet](#fund-the-provider-wallet). If the contract balance runs low, ask the renter to [add funds](/web3/storage/rent#add-funds). For a stalled download, check the storage client's [peers](/web3/storage/overview#peer-discovery) and ask the publisher to keep sharing the files.
+
+## Transfer provider funds
+
+<Callout type="caution">
+  The provider wallet sends the transfer immediately. Check the network, recipient, and amount before pressing <kbd>Enter</kbd>. Leave enough for proofs and [fees](/foundations/fees).
+</Callout>
+
+To transfer earnings, stop the provider with <kbd>Ctrl</kbd> + <kbd>C</kbd> and restart it with `-enable-input` appended to the [startup command](#configure-the-provider).
+
+At the provider prompt, run `withdraw` with the amount in Gram and the recipient's [user-friendly address](/foundations/addresses/formats#user-friendly-format).
+
+```text noCopy
+withdraw <AMOUNT> <ADDRESS>
+```
+
+Check the receiving transaction before retrying a transfer that timed out.
+
+## Protect stored files during cleanup
+
+Keep independent copies of any files to retain outside the [managed directory](#prepare-a-dedicated-storage-directory). For a bag the client already had, check `path` in [`GET /details`](/web3/storage/http-api#get-bag-details).
+
+Cleanup requests deletion only if the path matches the provider directory followed by the lowercase bag ID. It skips files that another active or newly added contract still needs.
