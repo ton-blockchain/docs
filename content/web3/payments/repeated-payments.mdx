@@ -40,6 +40,11 @@ Save the `private_key` from `virtual channel opening requested` securely. This k
 
 On each node, run `show` with its [local channel address](/web3/payments/fund#check-the-two-contract-addresses).
 
+```text noCopy
+show
+<LOCAL_ADDRESS>
+```
+
 Wait for the new entry under `Conditionals`.
 
 - The sender sees it under `from US (outgoing)`.
@@ -86,6 +91,11 @@ After the second download, the sender signs and sends a total of `0.2` Gram. Aft
 
 In the recipient's terminal, run `close` with the latest verified `signed_state`.
 
+```text noCopy
+close
+<SIGNED_STATE>
+```
+
 The message `virtual channel closure requested` confirms that the node requested collection.
 
 The funded channels along the route stay open.
@@ -93,3 +103,18 @@ The funded channels along the route stay open.
 ## 6. Verify the balance change \[#verify-the-balance-change]
 
 Both participants [check the payment](/web3/payments/send#verify-the-result-with-the-recipient) against the virtual channel's public key. After three downloads, the recipient should have 0.3 Gram more available to send. On the direct route, the sender should have 0.3 Gram less.
+
+## Release unused capacity
+
+After collection, the node releases the remaining capacity automatically. In this example, 0.7 Gram becomes available again.
+
+<Callout type="caution">
+  Removing a reservation gives up the right to collect it. Confirm that no payment is due first. The `ask-remove` command can stall with webhooks enabled in v1.3.2.
+</Callout>
+
+If the reservation went unused and no updates were signed, the participants have two options.
+
+- With webhooks disabled along the route, the recipient can enter `ask-remove` and supply the public key.
+- The sender can [sign a total](#sign-the-new-total) of `0` and the recipient can [collect it](#collect-the-final-amount). This still pays any relay fees.
+
+On both nodes, confirm that the entry disappeared from `show`. Check the available balances against the original amounts, allowing for any fees.
