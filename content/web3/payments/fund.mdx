@@ -30,6 +30,10 @@ Each participant funds their own node's [Highload Wallet V3](/contracts/standard
 
 Check the balance with `wallet-ton-balance`. The node displays Gram as `TON`.
 
+```text noCopy
+wallet-ton-balance
+```
+
 Wait until `wallet balance` shows the expected amount.
 
 ## Open a channel with the peer
@@ -48,6 +52,10 @@ The two nodes have signed the initial state. Their contracts can still be inacti
 ## Check the two contract addresses
 
 On both nodes, list the channels and find the one whose `with` field matches the peer's public key.
+
+```text noCopy
+list
+```
 
 Compare the addresses on the two nodes.
 
@@ -90,6 +98,11 @@ The message `topup task registered` means that the node queued the request. Each
 
 Run `show` with the same local channel address.
 
+```text noCopy
+show
+<LOCAL_ADDRESS>
+```
+
 After both deposits reach the blockchain and the nodes process them, check the following fields.
 
 - `On-chain` shows `our=true their=true`.
@@ -98,3 +111,18 @@ After both deposits reach the blockchain and the nodes process them, check the f
 - `Balances from THEM` shows how much the peer can send in the other direction.
 
 Compare the two views. The outgoing balance on one node should match the incoming balance on the other.
+
+## Check a missing deposit
+
+The [deposit request](#request-the-deposit) can enter the queue before the wallet has enough funds to execute it. For example, 3.15 Gram passes the initial check for a 3 Gram deposit but fails the [execution check](#allow-for-activation-and-fees).
+
+Check the queue with `debug-tasks` and the deposit prefix.
+
+```text noCopy
+debug-tasks
+topup-
+```
+
+Look for the local address in the task ID. Check `last_error` and the wallet balance. If the wallet lacks funds, add the missing amount. The node retries failed tasks.
+
+Before submitting another deposit, [check the transaction](/onboarding/explorers#check-a-transfer) on testnet and [compare the channel balances](#verify-both-sides-of-the-channel).
