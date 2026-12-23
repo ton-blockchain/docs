@@ -1,0 +1,100 @@
+---
+title: "How to open and fund a payment channel"
+sidebarTitle: "Open and fund a channel"
+pageKind: "how-to"
+---
+
+Two [payment nodes](/web3/payments/run-node) first agree on the channel terms. Each participant then deposits funds into a separate smart contract.
+
+This guide uses [Gram](/foundations/glossary#gram) on [testnet](/start-here#mainnet-and-testnet).
+
+## Prerequisites
+
+Both participants need a running testnet node and access to [testnet coins](/onboarding/wallet-apps/get-coins). This example uses a deposit of 3 Gram on each side.
+
+The peer receiving the channel request needs to [accept incoming connections](/web3/payments/run-node#configure-incoming-connections). Both nodes use the default channel parameters with [automatic balance changes](/web3/payments/run-node#review-automatic-balance-changes) disabled.
+
+## Check the network and the peer's key
+
+Confirm that both nodes use [testnet](/web3/payments/run-node#select-testnet). Exchange the [payment public keys](/web3/payments/run-node#check-the-wallet-and-payment-key) over a trusted connection and check each key with its owner.
+
+The interactive commands run in the node's terminal. Press <kbd>Enter</kbd> after each command and each answer.
+
+## Fund the node's wallet
+
+<Callout type="caution">
+  A transfer on mainnet spends real funds. Check the sending wallet's network and compare the destination with `addr` in the node's `wallet initialized` message.
+</Callout>
+
+Each participant funds their own node's [Highload Wallet V3](/contracts/standard/wallets/highload/v3/specification). Send testnet Gram to its [non-bounceable address](/foundations/addresses/formats#flag-definitions). A balance of 5 Gram leaves room for the example deposit, activation, and fees.
+
+Check the balance with `wallet-ton-balance`. The node displays Gram as `TON`.
+
+Wait until `wallet balance` shows the expected amount.
+
+## Open a channel with the peer
+
+Only one participant needs to run `init`. Replace `<PEER_KEY>` with the peer's [payment public key](#check-the-network-and-the-peers-key) as a single string.
+
+```text noCopy
+init
+<PEER_KEY>
+```
+
+Wait for `channel opened offchain`. Save the `addr` from that message.
+
+The two nodes have signed the initial state. Their contracts can still be inactive on the blockchain. If the command times out, check `list` on both nodes before starting another channel.
+
+## Check the two contract addresses
+
+On both nodes, list the channels and find the one whose `with` field matches the peer's public key.
+
+Compare the addresses on the two nodes.
+
+- `address` identifies the local channel contract. Use this value in commands on this node.
+- `their_address` identifies the peer's contract. It should match `address` on the peer's node.
+
+If the keys or addresses disagree, stop before depositing funds.
+
+## Deposit funds
+
+Each participant deposits funds into the [local contract](#check-the-two-contract-addresses) through their own [node wallet](#fund-the-nodes-wallet).
+
+### Allow for activation and fees
+
+The first deposit activates the contract if needed. With the default wallet reserves, a deposit of 3 Gram requires the following wallet balances.
+
+- An inactive local contract requires at least 3.69 Gram.
+- An active local contract requires at least 3.24 Gram.
+
+These amounts are balance checks. The actual [transaction fees](/foundations/fees) depend on execution.
+
+### Request the deposit
+
+<Callout type="caution">
+  The node can send funds without another confirmation. Check the channel address and amount before pressing <kbd>Enter</kbd>. Repeating a queued request can cause a second deposit.
+</Callout>
+
+Run `topup` with the local `address` from `list`. The last two answers specify the currency and the 3 Gram deposit.
+
+```text noCopy
+topup
+<LOCAL_ADDRESS>
+TON
+3
+```
+
+The message `topup task registered` means that the node queued the request. Each participant completes these steps once.
+
+## Verify both sides of the channel
+
+Run `show` with the same local channel address.
+
+After both deposits reach the blockchain and the nodes process them, check the following fields.
+
+- `On-chain` shows `our=true their=true`.
+- `Flags` includes `accepting_actions=true`.
+- `Balances to THEM` shows the amount available to send as `avail`.
+- `Balances from THEM` shows how much the peer can send in the other direction.
+
+Compare the two views. The outgoing balance on one node should match the incoming balance on the other.
