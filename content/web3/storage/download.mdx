@@ -1,0 +1,88 @@
+---
+title: "How to download and verify a TON Storage bag"
+sidebarTitle: "Download a bag"
+pageKind: "how-to"
+---
+
+The [storage client](/web3/storage/reference#client) uses a [bag ID](/web3/storage/overview#bags) to verify each [piece](/web3/storage/reference#piece-boundaries) it downloads. The ID alone does not identify the publisher.
+
+## Prerequisites
+
+Get the bag ID from a trusted source. Use its 64 hexadecimal digits in place of `<BAG_ID>` throughout the guide.
+
+Download [`tonutils-storage` v1.5.5 for Linux](https://github.com/xssnick/tonutils-storage/releases/tag/v1.5.5) and save it as `tonutils-storage` in a private working directory. The HTTP examples use [curl](https://curl.se/download.html) in a second terminal.
+
+## 1. Start the client \[#start-the-client]
+
+<Callout type="caution">
+  The client stores private keys in `storage-db/config.json`. Restrict access to this directory.
+
+  Anyone with access to the [HTTP API](/web3/storage/http-api#listener-and-authentication) can publish and delete local files. Enable it only on a trusted host.
+</Callout>
+
+Start the client from the working directory. To select individual files or use the other HTTP examples, append [`-api 127.0.0.1:9955`](/web3/storage/reference#api-and-diagnostics) to the last command.
+
+```bash
+umask 077
+chmod +x tonutils-storage
+./tonutils-storage -db ./storage-db
+```
+
+## 2. Choose what to download \[#choose-what-to-download]
+
+The client shares downloaded pieces with other [peers](/web3/storage/overview#peer-discovery).
+
+### Download the whole bag
+
+At the client's `Command` prompt, start the [download](/web3/storage/reference#download) with the [ID from the publisher](#prerequisites).
+
+```ton-storage noCopy
+download <BAG_ID>
+```
+
+"Bag added" means the client accepted the request. New downloads go under `./downloads/<BAG_ID>/` by default.
+
+### Select individual files
+
+For a new bag, request its [header](/web3/storage/reference#header-fields) to get the [file list](/web3/storage/http-api#get-bag-details). With the [API enabled](#start-the-client), run these [requests](/web3/storage/http-api#start-or-resume-a-download) in a shell.
+
+```bash
+curl -fsS http://127.0.0.1:9955/api/v1/add -H 'Content-Type: application/json' -d '{"bag_id":"<BAG_ID>"}'
+curl -fsS 'http://127.0.0.1:9955/api/v1/details?bag_id=<BAG_ID>'
+```
+
+Repeat the second request until [`header_loaded`](/web3/storage/http-api#download-status) is `true`. Find the desired names in [`files`](/web3/storage/http-api#files-and-peers) and use their zero-based `index` values. For example, to download only the second file, send the following request.
+
+```bash
+curl -fsS http://127.0.0.1:9955/api/v1/add -H 'Content-Type: application/json' -d '{"bag_id":"<BAG_ID>","files":[1]}'
+```
+
+## 3. Check the download progress \[#check-the-download-progress]
+
+At the client prompt, check the [bag status](/web3/storage/reference#info).
+
+```ton-storage noCopy
+info <BAG_ID>
+```
+
+Repeat the command until "Header Loaded" and "Completed" both show "yes".
+
+Check the selected file count under "Files". An [empty selection or an invalid index](#select-individual-files) can show "Completed" before any file downloads.
+
+The client can create full-size files under "Local Path" before their contents arrive. If progress stops, check "Peers". A download needs peers that share the missing pieces.
+
+## 4. Verify the local files \[#verify-the-local-files]
+
+At the client prompt, run the [read-only check](/web3/storage/reference#verify). The `files` argument lists files that overlap damaged pieces.
+
+```ton-storage noCopy
+verify <BAG_ID> files
+```
+
+Each character in the report represents one piece.
+
+- `.` means the piece is valid.
+- `!` means the piece failed verification.
+- `?` means the piece is missing locally. This is normal outside a file selection.
+
+For a complete copy, check for "Result: all pieces are valid and all expected files exist."
