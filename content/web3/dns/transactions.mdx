@@ -21,7 +21,7 @@ npm install @tonconnect/sdk@5.1.2 @ton/core@0.63.1 @ton/crypto@3.3.0
 ## Check the network and destination
 
 <Callout type="caution">
-  Sending a bid to a name's [payment address](/web3/dns/overview#ecosystem-integration) can pay someone else. Use the [testnet collection address](/web3/dns/contracts#collection-address) for new names. For an existing name, [verify the domain contract address](/web3/dns/expired#find-the-domain-contract) and pass it to `parseAddress` to get `domain`.
+  Sending a bid to a name's [payment address](/web3/dns/overview#wallet-and-website-integration) can pay someone else. Use the testnet collection address for new names. For an existing name, [verify the domain contract address](/web3/dns/expired#find-the-domain-contract) and pass it to `parseAddress` to get `domain`.
 </Callout>
 
 The following function accepts [user-friendly addresses](/foundations/addresses/formats#user-friendly-format) and checks that a [raw address](/foundations/addresses/formats#raw-format) still identifies the same account after parsing. It accepts both active [workchains](/foundations/addresses/overview#workchain-id).
@@ -51,7 +51,7 @@ export function parseAddress(value: unknown) {
 
 ## Build the message body
 
-Each action specifies the recipient and a positive amount in [nanograms](/foundations/glossary#gram). One Gram equals 1,000,000,000 nanograms. The [domain contract](/web3/dns/contracts#domain-index-and-address) interprets an [empty message body](/web3/dns/contracts#bids-and-renewals) as a bid or a renewal depending on the [auction deadline](/web3/dns/domains#auction-deadlines).
+Each action specifies the recipient and a positive amount in [nanograms](/foundations/glossary#gram). One Gram equals 1,000,000,000 nanograms. The domain contract interprets an [empty message body](/web3/dns/contracts#bids-and-renewals) as a bid or a renewal depending on the [auction deadline](/web3/dns/domains#auction-deadlines).
 
 ### Start a new auction
 
@@ -107,7 +107,7 @@ export function setWallet(to: Address, amount: bigint, recipient: Address | null
 
 ## Prepare the TON Connect request
 
-The following function checks that the destination is on the [basechain](/foundations/addresses/overview#workchain-id) and marks it as [bounceable](/foundations/addresses/formats#user-friendly-format). It encodes any message body as a [base64](https://www.rfc-editor.org/rfc/rfc4648#section-4) [Bag of Cells](/foundations/serialization/boc). The [request](/applications/ton-connect/how-to/send-transaction) includes the sender's [raw address](/foundations/addresses/formats#raw-format) and expires in three minutes.
+The following function checks that the destination is on the basechain and marks it as bounceable. It encodes any message body as a base64 [Bag of Cells](/foundations/serialization/boc). The [request](/applications/ton-connect/how-to/send-transaction) includes the sender's raw address and expires in three minutes.
 
 ```ts title="dns.ts, fifth snippet"
 export function prepare({ account }: ITonConnect, { to, amount, body }: Action): SendTransactionRequest {
@@ -124,10 +124,10 @@ export function prepare({ account }: ITonConnect, { to, amount, body }: Action):
 
 ## Request approval in the wallet
 
-The following function checks the request before asking the [connected wallet](/applications/ton-connect/how-to/connect) to sign it.
+The following function checks the request before asking the connected wallet to sign it.
 
 <Callout type="caution">
-  Signing can transfer funds or change a domain's records. Cancel unless the [wallet](/foundations/glossary#wallet) shows [testnet](/start-here#mainnet-and-testnet), the intended [destination](#check-the-network-and-destination) and the correct amount.
+  Signing can transfer funds or change a domain's records. Cancel unless the wallet shows testnet, the intended destination and the correct amount.
 </Callout>
 
 ```ts title="dns.ts, final snippet"

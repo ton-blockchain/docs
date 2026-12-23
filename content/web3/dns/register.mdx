@@ -8,43 +8,43 @@ The first bid for an available [`.ton` domain](/web3/dns/overview#domain-ownersh
 
 ## Prerequisites
 
-Use a [wallet](/foundations/glossary#wallet) that supports [TON Connect](/applications/ton-connect/overview). Keep enough [Gram](/foundations/glossary#gram) for the [minimum bid](/web3/dns/domains#minimum-bids) and [transaction fees](/foundations/fees). To practice, use a [testnet wallet with test coins](/onboarding/wallet-apps/get-coins).
+Use a wallet that supports [TON Connect](/applications/ton-connect/overview). Keep enough [Gram](/foundations/glossary#gram) for the [minimum bid](/web3/dns/domains#minimum-bids) and [transaction fees](/foundations/fees). To practice, use a [testnet wallet with test coins](/onboarding/wallet-apps/get-coins).
 
 ## Check the name on dns.ton.org
 
-1. Open [dns.ton.org](https://dns.ton.org/) and connect the [wallet](/foundations/glossary#wallet) that will own the domain.
+1. Open [dns.ton.org](https://dns.ton.org/) and connect the wallet that will own the domain.
 1. Check that the site and wallet use the same [network](/start-here#mainnet-and-testnet). The site displays a testnet badge for testnet wallets.
 1. Choose a [label](/web3/dns/domains#length-and-allowed-characters) of 4 to 122 characters so the full name fits in a lookup. Enter the label, such as `example`, and press <kbd>Enter</kbd>. Check the spelling and the full name on the result.
 
-An available name shows the [opening price](/web3/dns/domains#opening-bids). An open auction shows the current bid and remaining time. If the domain already has an [owner](/web3/dns/overview#domain-ownership), check whether it [qualifies for a new auction](/web3/dns/expired#check-whether-the-domain-is-eligible).
+An available name shows the [opening price](/web3/dns/domains#opening-bids). An open auction shows the current bid and remaining time. If the domain already has an owner, check whether it [qualifies for a new auction](/web3/dns/expired#check-whether-the-domain-is-eligible).
 
 ## Place a bid
 
 <Callout type="caution">
-  The contract collects the winning bid. If a higher bid arrives, the [refund](/web3/dns/domains#subsequent-bids-and-refunds) can be partial or zero. Before confirming in the [wallet](/foundations/glossary#wallet), check the [network](/start-here#mainnet-and-testnet), destination, and amount.
+  The contract collects the winning bid. If a higher bid arrives, the [refund](/web3/dns/domains#subsequent-bids-and-refunds) can be partial or zero. Before confirming in the wallet, check the network, destination, and amount.
 </Callout>
 
 ### Start a new auction
 
-Select <kbd>Place a bid to start the auction</kbd> and enter at least the [opening bid](/web3/dns/domains#opening-bids). Select <kbd>Place a bid</kbd> and check that the request goes to the [collection address](/web3/dns/contracts#collection-address). The [comment](/foundations/messages/internal#comment) must contain only the [label](/web3/dns/domains#length-and-allowed-characters), without `.ton`.
+Select <kbd>Place a bid to start the auction</kbd> and enter at least the opening bid. Select <kbd>Place a bid</kbd> and check that the request goes to the [collection address](/web3/dns/contracts#collection-address). The [comment](/foundations/messages/internal#comment) must contain only the label, without `.ton`.
 
 ### Bid in an open auction
 
-Select <kbd>Place bid</kbd> and enter at least the [next minimum bid](/web3/dns/domains#subsequent-bids-and-refunds). Select <kbd>Place a bid</kbd> and check that the payment goes to the existing [domain contract](/web3/dns/contracts#domain-index-and-address).
+Select <kbd>Place bid</kbd> and enter at least the next minimum bid. Select <kbd>Place a bid</kbd> and check that the payment goes to the existing [domain contract](/web3/dns/contracts#domain-index-and-address).
 
 ## Check the bid and deadline
 
-1. Confirm the bid in the [wallet](/foundations/glossary#wallet). Check that the [recipient transaction](/onboarding/explorers#check-a-transfer) succeeded. For a new name, follow the message from the [collection](/web3/dns/contracts#collection-address) to the [domain contract](/web3/dns/contracts#domain-index-and-address).
-1. On the domain contract's [Methods tab in Actonscan](/onboarding/explorers#call-a-get-method), run [`get_auction_info`](/web3/dns/contracts#domain-get-methods) without arguments.
-1. Compare the highest bidder's address with the connected wallet's address. Check the bid in [nanograms](/web3/dns/domains#subsequent-bids-and-refunds) and the [deadline](/web3/dns/domains#auction-deadlines). A late bid can extend the auction.
+1. Confirm the bid in the wallet. Check that the [recipient transaction](/onboarding/explorers#check-a-transfer) succeeded. For a new name, follow the message from the collection to the domain contract.
+1. On the domain contract's [Methods tab in Actonscan](/onboarding/explorers#call-a-get-method), run [`get_auction_info`](/web3/dns/contracts#get_auction_info) without arguments.
+1. Compare the highest bidder's address with the connected wallet's address. Check the bid in nanograms and the [deadline](/web3/dns/domains#auction-deadlines). A late bid can extend the auction.
 
-For a new name, the recorded bid is the amount left after [fees](/foundations/fees). If someone else started the auction first, sending another payment to the collection cannot raise the bid. Reopen the name and [bid in the open auction](#bid-in-an-open-auction).
+For a new name, the recorded bid is the amount left after fees. If someone else started the auction first, sending another payment to the collection cannot raise the bid. Reopen the name and [bid in the open auction](#bid-in-an-open-auction).
 
 ## Finalize the auction and verify ownership
 
-The website can show the winner as the owner before the [domain contract](/web3/dns/overview#domain-ownership) updates its state.
+The website can show the winner as the owner before the domain contract updates its state.
 
-1. After the [deadline](/web3/dns/domains#auction-deadlines), check the [domain get methods](/web3/dns/contracts#domain-get-methods). If `get_nft_data` already lists the bidding [wallet](/foundations/glossary#wallet) as owner, the auction is complete. Otherwise, continue only if `get_auction_info` lists that wallet as the highest bidder.
-1. On [dns.ton.org](https://dns.ton.org/), select <kbd>Manage domain</kbd>. [Enter the intended payment address](/web3/dns/manage#set-the-payment-address) in <kbd>Wallet address</kbd> and select <kbd>Save</kbd>. This [record](/web3/dns/records#wallet-and-contract-addresses) determines who receives payments sent to the name.
-1. Select <kbd>Pay</kbd> and check that the winning wallet sends 0.05 [Gram](/foundations/glossary#gram) to the domain contract. Confirm the request. A successful record change [finalizes the auction](/web3/dns/domains#ownership-after-bidding-ends).
-1. Run both methods again in [Actonscan](/onboarding/explorers#call-a-get-method). The owner in `get_nft_data` must match the winning wallet's address, and `get_auction_info` must return `(null, 0, 0)`.
+1. After the deadline, check the domain get methods. If [`get_nft_data`](/web3/dns/contracts#get_nft_data) already lists the bidding wallet as owner, the auction is complete. Otherwise, continue only if `get_auction_info` lists that wallet as the highest bidder.
+1. On dns.ton.org, select <kbd>Manage domain</kbd>. [Enter the intended payment address](/web3/dns/manage#set-the-payment-address) in <kbd>Wallet address</kbd> and select <kbd>Save</kbd>. This [record](/web3/dns/records#wallet-and-contract-addresses) determines who receives payments sent to the name.
+1. Select <kbd>Pay</kbd> and check that the winning wallet sends 0.05 Gram to the domain contract. Confirm the request. A successful record change [finalizes the auction](/web3/dns/domains#ownership-after-bidding-ends).
+1. Run both methods again in Actonscan. The owner in `get_nft_data` must match the winning wallet's address, and `get_auction_info` must return `(null, 0, 0)`.

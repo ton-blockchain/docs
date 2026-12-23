@@ -8,32 +8,32 @@ The [owner](/web3/dns/overview#domain-ownership) can renew a `.ton` domain on [d
 
 ## Prerequisites
 
-Use the [wallet](/foundations/glossary#wallet) that owns the domain. Keep enough [Gram](/foundations/glossary#gram) for the [renewal](/web3/dns/domains#actions-that-renew-a-domain) and [transaction fees](/foundations/fees).
+Use the wallet that owns the domain. Keep enough Gram for the [renewal](/web3/dns/domains#actions-that-renew-a-domain) and [transaction fees](/foundations/fees).
 
 ## Check the owner and expiration date
 
 1. [Find the domain contract](/web3/dns/expired#find-the-domain-contract) and open it in [Actonscan](/onboarding/explorers#actonscan).
-1. Check the owner in [`get_nft_data`](/web3/dns/contracts#domain-get-methods). If the owner field is empty, stop and check the [auction status](/web3/dns/domains#ownership-after-bidding-ends). During bidding, the contract can treat a transfer as a bid.
-1. Continue only if the owner's address matches the address of the [wallet](/foundations/glossary#wallet) that will send the renewal. Save the [Unix timestamp](https://en.wikipedia.org/wiki/Unix_time) from `get_last_fill_up_time`. Add [366 days](/web3/dns/domains#eligibility-for-a-new-auction) to get the expiration date.
+1. Check the owner in [`get_nft_data`](/web3/dns/contracts#get_nft_data). If the owner field is empty, stop and check the [auction status](/web3/dns/domains#ownership-after-bidding-ends). During bidding, the contract can treat a transfer as a bid.
+1. Continue only if the owner's address matches the address of the wallet that will send the renewal. Save the Unix timestamp from [`get_last_fill_up_time`](/web3/dns/contracts#get_last_fill_up_time). Add 366 days to get the expiration date.
 
 ## Choose how to renew
 
 <Callout type="caution">
-  For a [label](/web3/dns/domains#length-and-allowed-characters) longer than 87 characters or a domain with custom [record keys](/web3/dns/records#record-categories), renew directly through the [domain contract](/web3/dns/expired#find-the-domain-contract). Longer labels exceed the space in the website's [renewal message](https://github.com/ton-blockchain/dns/blob/429f58774b05d8f3cfa05bd22f0e18df615daa01/src/utils.js#L528-L539). That message also [deletes the record](/web3/dns/contracts#record-and-content-changes) with a key of 28 zero bytes followed by the first four bytes of the label, if such a record exists.
+  For a [label](/web3/dns/domains#length-and-allowed-characters) longer than 87 characters or a domain with custom [record keys](/web3/dns/records#record-categories), renew directly through the domain contract. Longer labels exceed the space in the website's [renewal message](https://github.com/ton-blockchain/dns/blob/429f58774b05d8f3cfa05bd22f0e18df615daa01/src/utils.js#L528-L539). That message also [deletes the record](/web3/dns/contracts#record-and-content-changes) with a key of 28 zero bytes followed by the first four bytes of the label, if such a record exists.
 </Callout>
 
 ### Use dns.ton.org
 
-1. Connect the owner's [wallet](/foundations/glossary#wallet) to dns.ton.org and search for the name.
+1. Connect the owner's wallet to dns.ton.org and search for the name.
 1. Select <kbd>Renew this domain</kbd>. The site shows this button when fewer than 181 days remain or the domain has [expired](/web3/dns/domains#renewal-and-expiration).
-1. Select <kbd>Pay</kbd> and check the [network](/start-here#mainnet-and-testnet) and domain contract address in the wallet. Confirm the request for 0.015 [Gram](/foundations/glossary#gram).
+1. Select <kbd>Pay</kbd> and check the [network](/start-here#mainnet-and-testnet) and domain contract address in the wallet. Confirm the request for 0.015 Gram.
 
 ### Send a renewal directly to the domain contract
 
-The [payment address](/web3/dns/overview#ecosystem-integration) that the name resolves to can belong to a different account. In the owner's wallet, select the domain's network and paste the domain contract address.
+The [payment address](/web3/dns/overview#wallet-and-website-integration) that the name resolves to can belong to a different account. In the owner's wallet, select the domain's network and paste the domain contract address.
 
-Send Gram with an [empty message body](/web3/dns/contracts#bids-and-renewals) by leaving the comment blank. The contract sets no fixed renewal amount, but the balance must cover [fees](/foundations/fees). This method works even before the website offers renewal.
+Send Gram with an [empty message body](/web3/dns/contracts#bids-and-renewals) by leaving the comment blank. The contract sets no fixed renewal amount, but the balance must cover fees. This method works even before the website offers renewal.
 
 ## Verify the new expiration date
 
-[Check the receiving transaction](/onboarding/explorers#check-a-transfer) and read [`get_last_fill_up_time`](/web3/dns/contracts#domain-get-methods) again. It should show the time of the successful renewal. The [new 366-day period](/web3/dns/domains#renewal-and-expiration) starts at that time, even for an early renewal.
+[Check the receiving transaction](/onboarding/explorers#check-a-transfer) and read `get_last_fill_up_time` again. It should show the time of the successful renewal. The new 366-day period starts at that time, even for an early renewal.

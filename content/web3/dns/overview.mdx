@@ -9,13 +9,13 @@ TON DNS is a domain name system that stores records on the [TON blockchain](/sta
 
 ## What TON DNS resolves
 
-A domain can have several _records_, one for each use of the name. An application resolves the name by looking up the record it needs. For example, a [wallet](/foundations/glossary#wallet) can look up the [payment address](/foundations/addresses/overview#internal-addresses) for `example.ton`, while a browser configured to use [TON Proxy](/web3/proxy/overview) opens the [TON Site](/web3/sites/overview) with the same name.
+A domain can have several _records_, one for each use of the name. An application resolves the name by looking up the record it needs. For example, a wallet can look up the payment address for `example.ton`, while a browser configured to use [TON Proxy](/web3/proxy/overview) opens the [TON Site](/web3/sites/overview) with the same name.
 
 Other records can identify files in [TON Storage](/web3/storage/overview) or store text. A domain can also [direct lookups for its subdomains](/web3/dns/delegate) to another [smart contract](/start-here#smart-contracts). For example, `temp.ton` can tell a client which contract to ask about `mysite.temp.ton`.
 
 ## Domain ownership
 
-Each domain [registered directly under `.ton`](/web3/dns/domains#domain-names) is a [non-fungible token (NFT)](/contracts/standard/tokens/nft/overview). The domain's [smart contract](/start-here#smart-contracts) has its [own address](/web3/dns/contracts#domain-index-and-address) and stores both the owner's address and the [records](#what-ton-dns-resolves). The owner can [edit those records](/web3/dns/manage) or [transfer the domain](/contracts/standard/tokens/nft/overview#transfer-mechanism) with its records intact.
+Each domain [registered directly under `.ton`](/web3/dns/domains#domain-names) is a [non-fungible token (NFT)](/contracts/standard/tokens/nft/overview). The domain's smart contract has its [own address](/web3/dns/contracts#domain-index-and-address) and stores both the owner's address and the [records](#what-ton-dns-resolves). The owner can [edit those records](/web3/dns/manage) or [transfer the domain](/contracts/standard/tokens/nft/overview#transfer-mechanism) with its records intact.
 
 ### Domain lifecycle
 
@@ -25,24 +25,24 @@ The owner can [renew the domain](/web3/dns/renew) on [dns.ton.org](https://dns.t
 
 A domain [expires](/web3/dns/domains#eligibility-for-a-new-auction) 366 days after the last bid or renewal. After that, anyone can [start a new auction](/web3/dns/expired). The owner can still renew until that auction starts.
 
-An application can [prepare a DNS transaction](/web3/dns/transactions) and use [TON Connect](/applications/ton-connect/overview) to ask the user to approve it in a [wallet](/foundations/glossary#wallet).
+An application can [prepare a DNS transaction](/web3/dns/transactions) and use [TON Connect](/applications/ton-connect/overview) to ask the user to approve it in a wallet.
 
-## Resolver contracts \[#implementation]
+## Resolver contracts
 
-A _resolver_ is a [smart contract](/start-here#smart-contracts) that answers name lookups. TON DNS resolvers form a tree. The [root resolver](/web3/dns/records#root-resolver) delegates `.ton` and `.t.me` names to separate contracts.
+A _resolver_ is a smart contract that answers name lookups. TON DNS resolvers form a tree. The [root resolver](/web3/dns/records#root-resolver) delegates `.ton` and `.t.me` names to separate contracts.
 
-To [look up `example.ton`](/web3/dns/resolve), a client calls the [`dnsresolve` get method](/web3/dns/records#the-dnsresolve-get-method) on each resolver in turn. The root points to the `.ton` [NFT collection](/contracts/standard/tokens/nft/overview#architecture-and-smart-contracts). The collection points to the [domain contract](#domain-ownership), which returns the requested [record](#what-ton-dns-resolves) if one exists.
+To [look up `example.ton`](/web3/dns/resolve), a client calls the [`dnsresolve` get method](/web3/dns/records#the-dnsresolve-get-method) on each resolver in turn. The root points to the `.ton` [NFT collection](/contracts/standard/tokens/nft/overview#architecture-and-smart-contracts). The collection points to the [domain contract](#domain-ownership), which returns the requested record if one exists.
 
 ### Record categories
 
-A [category](/web3/dns/records#record-categories) tells the resolver which record to return. For example, a payment app asks for `wallet` and [TON Proxy](/web3/proxy/overview) asks for `site`. Category `0` requests all records.
+A [category](/web3/dns/records#record-categories) tells the resolver which record to return. For example, a payment app asks for `wallet` and TON Proxy asks for `site`. Category `0` requests all records.
 
 ### DNS record types
 
 The [record type](/web3/dns/records#dns-record-types) tells the application how to read the value. A `site` record can hold either an [ADNL address](/foundations/network/adnl#adnl-address) for a server or a [bag ID](/web3/storage/overview#bags) for a set of files.
 
-## Wallet and website integration \[#ecosystem-integration]
+## Wallet and website integration
 
-When a [wallet](/foundations/glossary#wallet) resolves a name, the [`wallet` record](/web3/dns/records#wallet-and-contract-addresses) supplies the payment address. It can differ from both the [domain owner's address](#domain-ownership) and the domain contract's address. If the owner [changes the record](/web3/dns/manage#set-the-payment-address), the next payment to the same name can reach a different recipient.
+When a wallet resolves a name, the [`wallet` record](/web3/dns/records#wallet-and-contract-addresses) supplies the payment address. It can differ from both the domain owner's address and the domain contract's address. If the owner [changes the record](/web3/dns/manage#set-the-payment-address), the next payment to the same name can reach a different recipient.
 
-To open a [TON Site](/web3/sites/overview), [TON Proxy](/web3/proxy/overview) reads the [`site` record](#dns-record-types). For [a site hosted in TON Storage](/web3/dns/manage#point-the-domain-to-a-website), this record holds the [bag ID](/web3/storage/overview#bags). Setting only the [`storage` record](/web3/dns/records#record-categories) does not make the site accessible by name.
+To open a TON Site, TON Proxy reads the [`site` record](#dns-record-types). For [a site hosted in TON Storage](/web3/dns/manage#point-the-domain-to-a-website), this record holds the bag ID. Setting only the `storage` record does not make the site accessible by name.
