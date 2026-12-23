@@ -18,7 +18,7 @@ npm install @tonconnect/sdk@5.1.2 @ton/core@0.63.1 @ton/crypto@3.3.0
   There are other SDKs for different languages too, see the [main list](/applications/sdks).
 </Callout>
 
-## Check the network and destination
+## 1. Check the network and destination \[#check-the-network-and-destination]
 
 <Callout type="caution">
   Sending a bid to a name's [payment address](/web3/dns/overview#wallet-and-website-integration) can pay someone else. Use the testnet collection address for new names. For an existing name, [verify the domain contract address](/web3/dns/expired#find-the-domain-contract) and pass it to `parseAddress` to get `domain`.
@@ -49,7 +49,7 @@ export function parseAddress(value: unknown) {
 }
 ```
 
-## Build the message body
+## 2. Build the message body \[#build-the-message-body]
 
 Each action specifies the recipient and a positive amount in [nanograms](/foundations/glossary#gram). One Gram equals 1,000,000,000 nanograms. The domain contract interprets an [empty message body](/web3/dns/reference#bids-and-renewals) as a bid or a renewal depending on the [auction deadline](/web3/dns/reference#auction-deadlines).
 
@@ -105,7 +105,7 @@ export function setWallet(to: Address, amount: bigint, recipient: Address | null
 }
 ```
 
-## Prepare the TON Connect request
+## 3. Prepare the TON Connect request \[#prepare-the-ton-connect-request]
 
 The following function checks that the destination is on the basechain and marks it as bounceable. It encodes any message body as a base64 [Bag of Cells](/foundations/serialization/boc). The [request](/applications/ton-connect/how-to/send-transaction) includes the sender's raw address and expires in three minutes.
 
@@ -122,7 +122,7 @@ export function prepare({ account }: ITonConnect, { to, amount, body }: Action):
 }
 ```
 
-## Request approval in the wallet
+## 4. Request approval in the wallet \[#request-approval-in-the-wallet]
 
 The following function checks the request before asking the connected wallet to sign it.
 
@@ -169,7 +169,7 @@ To [renew a domain](#renew-a-domain), send `topUp` without a message body:
 const result = await sendDns(client, () => ({ to: domain, amount: topUp }));
 ```
 
-## Verify the change on the blockchain
+## 5. Verify the change on the blockchain \[#verify-the-change-on-the-blockchain]
 
 Check `result.status` after the [wallet request](#request-approval-in-the-wallet).
 

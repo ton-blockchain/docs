@@ -16,7 +16,7 @@ The full setup requires a [testnet wallet](/onboarding/wallet-apps/get-coins) wi
 acton new subdomain --template empty && cd subdomain
 ```
 
-## Define the subdomain records
+## 1. Define the subdomain records \[#define-the-subdomain-records]
 
 The starter contract's `owner()` method returns its owner's address. The [resolver](/web3/dns/overview#resolver-contracts) uses that address as the [payment destination](/web3/dns/reference#wallet-and-contract-addresses) for `app`. Transferring ownership of this contract changes who receives payments to the subdomain.
 
@@ -34,7 +34,7 @@ struct Answer {
 }
 ```
 
-## Implement `dnsresolve`
+## 2. Implement `dnsresolve` \[#implement-the-resolver]
 
 Append this [get method](/tolk/features/contract-getters) to `contracts/Empty.tolk`. After the [parent contract delegates the lookup](/web3/dns/reference#partial-matches-and-delegation), the client passes `app\0` to the resolver as four bytes, written as `61707000` in hexadecimal. A direct lookup adds a leading zero byte.
 
@@ -64,9 +64,9 @@ get fun dnsresolve(name: slice, category: uint256): Answer {
 
 [Category](/web3/dns/reference#record-categories) zero requests the full [record dictionary](/tolk/types/maps). For the `wallet` category, the method returns just the record. An unknown name matches zero bits.
 
-## Deploy and test the resolver
+## 3. Deploy and test the resolver \[#deploy-and-test-the-resolver]
 
-Run `acton build && acton wrapper Empty` to build the contract and generate a [Tolk wrapper](https://ton-blockchain.github.io/acton/docs/commands/wrapper). The wrapper lets the deployment script call [`dnsresolve`](#implement-dnsresolve).
+Run `acton build && acton wrapper Empty` to build the contract and generate a [Tolk wrapper](https://ton-blockchain.github.io/acton/docs/commands/wrapper). The wrapper lets the deployment script call [`dnsresolve`](#implement-the-resolver).
 
 In `scripts/deploy.tolk`, insert the following lines before the first `println`. They check that the resolver matched all 32 bits of `app\0` and returned the deployer's address.
 
@@ -84,7 +84,7 @@ To [deploy](/foundations/messages/deploy) on [testnet](/start-here#mainnet-and-t
 acton run deploy-testnet --tonconnect
 ```
 
-## Link the resolver to the parent domain
+## 4. Link the resolver to the parent domain \[#link-the-resolver-to-the-parent-domain]
 
 <Callout type="caution">
   Changing the resolver affects every subdomain and can redirect payments. If the domain already has a resolver, save its address to restore the delegation later. Check the new address against the testnet deployment output before signing.
@@ -92,7 +92,7 @@ acton run deploy-testnet --tonconnect
 
 [Open the parent domain](/web3/dns/manage#open-the-domain-settings) on [dns.ton.org](https://dns.ton.org/). Enter the [resolver address](/web3/dns/reference#subdomain-resolvers) in <kbd>Subdomains</kbd> and [save the change](/web3/dns/manage#check-and-save-the-change).
 
-## Verify the full subdomain lookup
+## 5. Verify the full subdomain lookup \[#verify-the-full-subdomain-lookup]
 
 Run the [TypeScript lookup](/web3/dns/resolve) for `app.example.ton`, replacing `example.ton` with the parent domain. The [payment address](/web3/dns/overview#wallet-and-website-integration) must match the [wallet that deployed the resolver](#deploy-and-test-the-resolver).
 
