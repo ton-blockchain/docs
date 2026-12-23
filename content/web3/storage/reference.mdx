@@ -1,0 +1,194 @@
+---
+title: "TON Storage reference"
+sidebarTitle: "Reference"
+pageKind: "reference"
+---
+
+This page describes the [client](#client) and the [bag format and verification rules](#bag-format-and-verification).
+
+## Client
+
+### Startup and data directory
+
+The [Linux release](https://github.com/xssnick/tonutils-storage/releases/tag/v1.5.5) of [`tonutils-storage`](https://github.com/xssnick/tonutils-storage/tree/v1.5.5) (v1.5.5) includes binaries for AMD64 and ARM64. The `-version` flag prints the build version and exits. The client needs a connection to a [liteserver](/nodes/overview#full-node-modes) at startup, even to create a [bag](/web3/storage/overview#bags) from local files.
+
+The `-db` option defaults to `tonutils-storage-db`. On first start, the client creates `config.json` for settings and `db/` for bag state inside it. Active bags resume on restart.
+
+<Callout type="caution">
+  Keep the `-db` directory outside shared folders and run `umask 077` before starting the client for the first time on Linux. Back up [`config.json`](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/config/config.go#L17-L25) securely before upgrading. If `Version` is missing or `0`, startup [replaces the tunnel keys](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/config/config.go#L168-L177), including the private key for the [payment wallet](/foundations/glossary#wallet).
+</Callout>
+
+#### Interactive and daemon modes
+
+By default, the client accepts [commands](#interactive-commands) at the `Command` prompt. The `-daemon` flag disables the prompt. However, [HTTP access](#api-and-diagnostics) requires a separate `-api` address in either mode.
+
+#### Client and server modes
+
+The client can connect to [peers](/web3/storage/overview#peer-discovery) in either mode. With a valid `ExternalIP`, it also runs in server mode and advertises its address and [UDP](https://en.wikipedia.org/wiki/User_Datagram_Protocol) port. Direct connections from the Internet require a public address and a port open to incoming traffic.
+
+### Client options
+
+#### Network and discovery
+
+- [`-network-config`](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/cli/main.go#L53-L75) loads the network configuration from a local file. Use it for [testnet](/start-here#mainnet-and-testnet). If the file cannot be loaded, startup fails.
+- `-dht-parallelism` sets the base number of workers for [distributed hash table (DHT)](/foundations/network/dht) requests. The default is `20`. The client scales workers for announcing [bags](/web3/storage/overview#bags) separately.
+- `-enable-tunnel` starts a configured [ADNL](/foundations/network/adnl) tunnel.
+
+#### Transfers and resource limits
+
+- `-threads` sets the number of network listener threads. The default uses the CPU count up to 80.
+- `-fd-cache-limit` limits cached file descriptors to `800` by default.
+- `-force-piece-size` overrides the [automatic piece size](#piece-size) in bytes for new bags.
+- `-limit-download` and `-limit-upload` set limits in bytes per second. Zero means unlimited.
+- `-no-verify` skips automatic checks when a download starts or resumes. By default, a failed check can delete downloaded files. Keep backups outside the download directory.
+- `-no-remove` prevents deletion of bag files. Downloads can still overwrite their contents. Removing a bag clears its metadata and cached [pieces](#piece-boundaries).
+
+#### API and diagnostics
+
+The API can publish or delete local files. Keep both listeners on a trusted host's loopback interface. Credentials are visible in process arguments and do not protect the profiler.
+
+- `-api` sets the HTTP listener address, for example `127.0.0.1:9955`. `-api-login` and `-api-password` enable [HTTP Basic authentication](https://en.wikipedia.org/wiki/Basic_access_authentication) together. Supplying only one with the API enabled stops startup.
+- `-pprof-addr` starts a separate [Go profiler](https://pkg.go.dev/net/http/pprof) at the given address.
+- `-verbosity` defaults to `2` for informational logs. Level `3` enables debug messages. Levels `11` through `13` progressively add storage and network logs.
+
+### Client configuration
+
+#### Network address and identity
+
+- `Key` is the [base64](https://www.rfc-editor.org/rfc/rfc4648#section-4)-encoded private key for the client's [ADNL identity](/foundations/network/adnl#adnl-address).
+- `ListenAddr` sets the local [UDP](https://en.wikipedia.org/wiki/User_Datagram_Protocol) address and port. It defaults to `0.0.0.0:17555`.
+- `ExternalIP` is the public IP address without a port. The first-run [TCP](https://en.wikipedia.org/wiki/Transmission_Control_Protocol) callback can detect it but does not check the advertised UDP port in `ListenAddr`. An empty address selects [client mode](#client-and-server-modes) for direct connections.
+- `NetworkConfigUrl` defaults to [TON's global configuration](https://ton-blockchain.github.io/global.config.json). If the download fails, the client uses the [built-in configuration](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/config/fallback.go#L437-L453) for [mainnet](/start-here#mainnet-and-testnet), even if the URL points to testnet. A [local file](#network-and-discovery) prevents this fallback.
+
+#### Download directory
+
+`DownloadsPath` defaults to `./downloads/` relative to the process's working directory. Each new download gets a subdirectory named after the [bag ID](/web3/storage/overview#bags). Changing this setting leaves existing paths intact.
+
+#### Tunnel settings
+
+`TunnelConfig` contains private keys and settings for an [ADNL tunnel](#network-and-discovery). Enabling the tunnel requires a nonempty `NodesPoolConfigPath`. The client [checks `Version`](#startup-and-data-directory) even when the tunnel is disabled.
+
+### Interactive commands
+
+`help` lists the available commands. The client splits arguments at spaces, including spaces inside quotes. `<BAG_ID>` is the [bag ID](/web3/storage/overview#bags) in 64 hexadecimal digits.
+
+#### Bag creation and downloads
+
+- `create <PATH> <DESCRIPTION>` creates a bag from a local file or directory at `<PATH>` with the label `<DESCRIPTION>`. It immediately shares the original files. Hidden files and symbolic links can expose private data.
+- `download <BAG_ID>` starts or resumes a full download with uploads enabled.
+
+#### Bag and peer information
+
+- `list` shows local bags, transfer rates, and status.
+- `info <BAG_ID>` shows the local path and connected [peers](/web3/storage/overview#peer-discovery). It counts [pieces](#piece-boundaries) across the entire bag but reports completion for the selected files. An empty selection can count as complete.
+
+#### File verification and removal
+
+- `verify <BAG_ID>` checks local pieces and expected files without changing them. Appending `files` lists files that overlap damaged pieces.
+- `verify_all` checks every bag and writes failed checks to a CSV file in the [data directory](#startup-and-data-directory). An optional positive worker count defaults to `1`. The `damaged_pieces` count includes missing pieces, even those outside the selection.
+- `remove <BAG_ID> false` stops transfers and removes the entry. Replacing `false` with `true` can delete the files, including the originals.
+
+#### Storage rental
+
+`<OWNER>` is the contract owner's [user-friendly address](/foundations/addresses/formats#user-friendly-format). `<PROVIDER>` is the [provider's](/web3/storage/overview#storage-providers) public key in 64 hexadecimal digits. `<AMOUNT>` is the amount to send in [Gram](/foundations/glossary#gram).
+
+- `rent-storage <BAG_ID> <OWNER> <PROVIDER> <AMOUNT>` requests a quote for a bag with uploads enabled. Confirming the quote prepares a transfer with the updated provider list.
+- `providers <BAG_ID> <OWNER>` queries the contract and its providers. A status request can start a provider's download.
+- `rent-topup <BAG_ID> <OWNER> <AMOUNT>` adds funds. The client mistakenly labels the transfer as a withdrawal.
+- `rent-withdraw <BAG_ID> <OWNER> <AMOUNT>` requests the entire available balance. `<AMOUNT>` is attached to the request. It does not limit the withdrawal.
+
+<Callout type="caution">
+  The `rent-` commands prepare [wallet](/foundations/glossary#wallet) transfers. [Mainnet](/start-here#mainnet-and-testnet) transfers are irreversible. Before signing, check the operation and amount, then confirm the destination on the intended network.
+</Callout>
+
+## Bag format and verification
+
+### Bag contents
+
+A [bag](/web3/storage/overview#bags) consists of a header followed by the contents of the files in header order.
+
+#### File order and paths
+
+For a single file, the header stores the file name without the parent path. For a directory, it stores the directory name with a trailing `/` and each file's relative path. The [client](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/db/fs.go#L108-L142) omits the directory name for a root directory or one whose name starts with a dot.
+
+Paths use `/` as the separator. The client rejects absolute paths, traversal components such as `..`, and duplicate paths after normalization. A file cannot also be a parent directory.
+
+#### Header fields
+
+The [header](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/storage.go#L259-L297) uses [TL](https://core.telegram.org/mtproto/TL) with a constructor ID and [little-endian](https://en.wikipedia.org/wiki/Endianness) integers. Its fields appear in this order.
+
+1. The 32-bit `torrent_header` constructor ID `0x9128aab7`.
+1. The 32-bit file count, from 1 to 1,000,000.
+1. Two 64-bit byte counts for the concatenated file names and the data embedded in the header. The client writes zero for the second count.
+1. The 32-bit `fec_info_none` constructor ID `0xc82a1964`, indicating no error correction.
+1. The 32-bit directory name length in bytes, then the name bytes, up to 256.
+1. Two arrays of 64-bit end offsets. The first indexes file names and the second indexes file contents. Each has one entry per file.
+1. The concatenated file names, then any embedded data.
+
+#### File data
+
+Each end offset points one byte past the name or file, counting from the start of the corresponding sequence. For files of 3 and 5 bytes, the data offsets are `3` and `8`. The second file starts 3 bytes after the end of the header.
+
+### Piece boundaries
+
+The client splits the [header and file data](#bag-contents) into consecutive pieces. A boundary between files can fall inside a piece.
+
+#### Piece size
+
+The [default size](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/create.go#L68-L86) depends on the total file size before adding the header.
+
+- Up to 512 MiB, the piece size is 128 KiB.
+- Above 512 MiB through 2 GiB, the piece size is 256 KiB.
+- Above 2 GiB through 10 GiB, the piece size is 512 KiB.
+- Above 10 GiB, the piece size is 1 MiB.
+
+#### Piece count and offsets
+
+For a bag of `S` bytes including the header and a piece size of `P` bytes, the piece count is `ceil(S / P)`. Piece `i` starts at byte `i × P`, counting from zero. The last piece contains only the remaining bytes.
+
+### Merkle tree
+
+The [tree](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/merkle_tree.go#L14-L53) combines the hashes of all [pieces](#piece-boundaries) into one root hash.
+
+#### Leaves and padding
+
+Each leaf is a [cell](/foundations/serialization/cells) containing the [SHA-256](https://en.wikipedia.org/wiki/SHA-2) hash of one piece, in piece order. If the leaf count is not a power of two, the client appends leaves containing 256 zero bits until it reaches the next power of two.
+
+#### Root hash
+
+Each parent cell has no data bits and references two adjacent cells in order. The [representation hash](/foundations/serialization/cells#standard-cell-representation-and-its-hash) of the last remaining cell is the root hash. For a [bag](#bag-contents) with one piece, the leaf itself is the root.
+
+### Bag ID
+
+#### The `TorrentInfo` cell
+
+The [`TorrentInfo` cell](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/client.go#L641-L648) encodes the following fields in order using [TL-B](/foundations/tlb/overview).
+
+1. `PieceSize`, the [piece size](#piece-size) in bytes, as a 32-bit unsigned integer.
+1. `FileSize`, the size of the [whole bag](#bag-contents) in bytes, as a 64-bit unsigned integer.
+1. `RootHash`, the 256-bit [Merkle root hash](#root-hash).
+1. `HeaderSize`, the [header](#header-fields) length in bytes, as a 64-bit unsigned integer.
+1. `HeaderHash`, the [SHA-256](https://en.wikipedia.org/wiki/SHA-2) hash of the header bytes including the constructor ID.
+1. `Description`, the [description text](https://github.com/xssnick/tonutils-go/blob/v1.19.1/tlb/text.go#L52-L98).
+
+A one-byte count gives the number of length-prefixed chunks, zero for an empty description. Each length takes one byte. The [first chunk](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/torrent.go#L935-L947) fits 41 bytes inline. Each subsequent chunk occupies a referenced cell and holds up to 125 bytes.
+
+#### Calculation
+
+The bag ID is the [representation hash](/foundations/serialization/cells#standard-cell-representation-and-its-hash) of the `TorrentInfo` cell, written as 64 hexadecimal digits. Changing the description changes the ID even if the piece hashes stay the same.
+
+### Metadata and size limits
+
+The client checks the [`TorrentInfo` cell](#the-torrentinfo-cell) against the requested [bag ID](#calculation) before accepting the metadata. The [receiver](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/server.go#L1174-L1213) enforces these limits.
+
+- The [header](#header-fields) must be nonempty and at most 20 MiB.
+- The [piece size](#piece-size) must be between 4 KiB and 8 MiB, inclusive.
+- The [piece count](#piece-count-and-offsets) cannot exceed 32,000,000.
+
+Local creation can succeed with a smaller piece size or a larger header. Other clients can reject the resulting bag.
+
+### Proofs and piece hashes
+
+The client downloads the pieces containing the header first. For each piece, it checks the [expected length](#piece-count-and-offsets) and validates the [Merkle proof](/foundations/serialization/merkle) against the [root hash](#root-hash).
+
+The [path to the leaf](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/client.go#L1089-L1140) uses one bit of the piece index per tree level, most significant bit first. Zero selects the left reference and one selects the right. The leaf must contain the [SHA-256](https://en.wikipedia.org/wiki/SHA-2) hash of the received bytes.
