@@ -4,23 +4,25 @@ sidebarTitle: "Reference"
 pageKind: "reference"
 ---
 
-This page describes [domain rules](#domain-names) for [`.ton`](/web3/dns/overview), [name resolution and record formats](#name-encoding), and [collection and domain contracts](#contract-addresses).
+This page describes [domain rules](#domain-rules) for [`.ton`](/web3/dns/overview), [name resolution and record formats](#name-resolution-and-record-formats), and [collection and domain contracts](#collection-and-domain-contracts).
 
-## Domain names
+## Domain rules
 
-### Length and allowed characters
+### Domain names
+
+#### Length and allowed characters
 
 The _label_ is the part before `.ton`, such as `example` in `example.ton`. The collection contract accepts 4 to 126 characters. A label consists of lowercase letters `a` through `z` or digits `0` through `9`, with optional hyphens between them.
 
 [TON DNS lookups](#name-encoding) have a 126-byte limit for the full name. The suffix `.ton` takes four bytes, leaving at most 122 characters for the label. Longer labels can pass registration and still fail to resolve.
 
-### Reserved names
+#### Reserved names
 
 The collection rejects a label if [configuration parameter](/foundations/config#overview) 80 contains its index. The index is the [hash of a cell](/foundations/serialization/cells#standard-cell-representation-and-its-hash) containing only the label bytes.
 
-## Minimum bids
+### Minimum bids
 
-### Opening bids
+#### Opening bids
 
 The minimum opening bid depends on the [label length](#length-and-allowed-characters). The same minimum applies when an [expired domain](/web3/dns/overview#domain-lifecycle) goes back up for auction.
 
@@ -37,27 +39,27 @@ The minimum opening bid depends on the [label length](#length-and-allowed-charac
 
 For a new name, the [collection](/web3/dns/overview#resolver-contracts) forwards the bid to the [domain contract](/web3/dns/overview#domain-ownership). The contract records the amount it receives after [fees](/foundations/fees).
 
-### Subsequent bids and refunds
+#### Subsequent bids and refunds
 
 The next bid must be at least 105% of the bid stored in the contract, rounded down to the nearest nanogram. One Gram equals 1,000,000,000 nanograms.
 
 When someone raises the bid, the contract [refunds the previous bidder](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-item.fc#L163-L168) up to the amount of their bid. It must keep 1 Gram in reserve, so the refund can be partial or zero.
 
-## Auction deadlines
+### Auction deadlines
 
 On [mainnet](/start-here#mainnet-and-testnet), the initial bidding period is one hour for a new name and seven days for an expired domain.
 
 The domain contract accepts [bids](#subsequent-bids-and-refunds) up to and including the deadline. A bid accepted with less than an hour left extends the deadline to one hour after that bid.
 
-## Ownership after bidding ends
+### Ownership after bidding ends
 
 When [bidding ends](#auction-deadlines), the owner field stays empty until the domain contract finalizes the auction. The contract assigns the domain to the highest bidder when it successfully processes an [internal message](/foundations/messages/internal) with a nonzero [operation code](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-item.fc#L151-L194). A failed operation leaves the auction pending.
 
 The winner can finalize the auction by setting a [record](/web3/dns/overview#what-ton-dns-resolves). Anyone can also finalize it by requesting the domain's index and collection address with [`get_static_data`](/contracts/standard/tokens/nft/how-it-works#get-static-data). An empty message cannot finalize the auction.
 
-## Renewal and expiration
+### Renewal and expiration
 
-### Actions that renew a domain
+#### Actions that renew a domain
 
 The domain contract records the time of each accepted [bid](#minimum-bids). [Finalization](#ownership-after-bidding-ends) alone leaves that timestamp unchanged. Each of these owner actions resets the timestamp.
 
@@ -68,17 +70,19 @@ The domain contract records the time of each accepted [bid](#minimum-bids). [Fin
 
 [dns.ton.org](https://dns.ton.org/) requests 0.015 Gram for renewal. The contract sets no fixed renewal price. The balance must cover transaction fees.
 
-### Eligibility for a new auction
+#### Eligibility for a new auction
 
 The domain expires 366 days after the recorded timestamp. One second later, anyone can request a [release](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-item.fc#L242-L257) with at least the [minimum opening bid](#opening-bids). A release clears the owner field and starts a new auction.
 
 The owner can renew until the contract accepts a release request. If the previous auction still awaits finalization, the contract can finalize it and release the domain in the same [transaction](/foundations/messages/ordinary-tx).
 
-## Records after a change of ownership
+### Records after a change of ownership
 
 A transfer or a [new auction](#eligibility-for-a-new-auction) leaves the records intact. Payments may still go to the [previous owner's wallet](/web3/dns/overview#wallet-and-website-integration) until the new owner changes the payment address.
 
-## Name encoding
+## Name resolution and record formats
+
+### Name encoding
 
 A name consists of labels separated by dots. The [TON DNS standard (TEP-81)](https://github.com/ton-blockchain/TEPs/blob/4341b0933e8a3c4d92db3b5047e31128eff77e74/text/0081-dns-standard.md#domain-names) limits the full name to 126 UTF-8 bytes and excludes byte values 0 through 32.
 
@@ -86,24 +90,24 @@ Resolvers compare names byte for byte, so clients convert them to lowercase befo
 
 A single `\0` requests the resolver's own records. If the first call goes to a resolver below the root of the DNS tree, the client prepends `\0` to the encoded name. The entire input must fit in 127 bytes.
 
-## Root resolver
+### Root resolver
 
 A lookup normally starts at the root resolver. [Configuration parameter 4](/foundations/config#4) stores its 256-bit [account ID](/foundations/addresses/overview#internal-addresses) on the [masterchain](/foundations/glossary#masterchain). The [root contract](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/root-dns.fc#L17-L75) directs `.ton` and `.t.me` lookups to separate resolvers, with a dedicated resolver for `www.ton`.
 
-## The `dnsresolve` get method
+### The `dnsresolve` get method
 
-A client calls this [get method](/tvm/get-method) on each resolver to retrieve a [record](/web3/dns/overview#what-ton-dns-resolves) or find the next resolver.
+A client calls this [get method](/tvm/get-method) on each resolver to retrieve a record or find the next resolver.
 
 ```func
 (int, cell) dnsresolve(slice subdomain, int category)
 ```
 
-### Arguments
+#### Arguments
 
-- `subdomain` is a [slice](/tvm/builders-and-slices#slice) containing the part of the [encoded name](#name-encoding) left to resolve.
+- `subdomain` is a [slice](/tvm/builders-and-slices#slice) containing the part of the encoded name left to resolve.
 - `category` is an unsigned 256-bit key that selects a record, such as a payment address. Zero requests all records.
 
-### Return values
+#### Return values
 
 A successful call returns the number of bits matched at the start of `subdomain` and a [cell](/foundations/serialization/cells) or `null`. The number of matched bits determines how to read the second result.
 
@@ -111,7 +115,7 @@ A successful call returns the number of bits matched at the start of `subdomain`
 - **Full match** means the resolver consumed the entire input. It returns the requested record, the [dictionary](/foundations/tlb/complex-and-non-trivial-examples#hashmap) root for category `0`, or `null` if the value is absent.
 - **Partial match** leaves part of the name unresolved. A `dns_next_resolver` record gives the next contract's address. A `null` result ends the lookup.
 
-### Partial matches and delegation
+#### Partial matches and delegation
 
 A partial match must consume a whole number of bytes, with at least one byte matched and one left to resolve. The client passes the remaining bytes to the next resolver with the original category. For example, a client can reach the resolver for `app.example.ton` through three delegations.
 
@@ -119,7 +123,7 @@ A partial match must consume a whole number of bytes, with at least one byte mat
 1. The collection matches `\0example` and returns the address of the domain contract for `example.ton`.
 1. The domain contract matches `\0` and returns the subdomain resolver's address. The client sends `app\0` to that resolver.
 
-## Record categories
+### Record categories
 
 A category tells a resolver which record to return. The 256-bit key in the [record dictionary](/foundations/tlb/complex-and-non-trivial-examples#hashmap) is the SHA-256 hash of the category's UTF-8 name. [TEP-81](https://github.com/ton-blockchain/TEPs/blob/4341b0933e8a3c4d92db3b5047e31128eff77e74/text/0081-dns-standard.md#dns-records) defines three categories.
 
@@ -129,11 +133,11 @@ A category tells a resolver which record to return. The 256-bit key in the [reco
 
 [dns.ton.org](https://dns.ton.org/) also supports `storage` for files in [TON Storage](/web3/storage/overview). To open those files as a website, TON Proxy looks for the bag ID in `site`.
 
-## DNS record types
+### DNS record types
 
 The same [category](#record-categories) can hold different types of records. The first 16 bits of a record identify its [TL-B](/foundations/tlb/overview) constructor. The digits after `#` in the [node schema](https://github.com/ton-blockchain/ton/blob/v2026.11/crypto/block/block.tlb#L966-L994) give this tag in hexadecimal.
 
-### Wallet and contract addresses
+#### Wallet and contract addresses
 
 `smc_addr` holds the internal address of a smart contract. The optional capability list lets the record's author identify the contract as a wallet.
 
@@ -142,7 +146,7 @@ dns_smc_address#9fd3 smc_addr:MsgAddressInt flags:(## 8) { flags <= 1 }
   cap_list:flags . 0?SmcCapList = DNSRecord;
 ```
 
-### Network addresses
+#### Network addresses
 
 `adnl_addr` holds the 256-bit ADNL address of a network service such as a [TON Site](/web3/sites/overview). The optional protocol list tells clients how to communicate with the service, for example over [HTTP](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview).
 
@@ -151,7 +155,7 @@ dns_adnl_address#ad01 adnl_addr:bits256 flags:(## 8) { flags <= 1 }
   proto_list:flags . 0?ProtoList = DNSRecord;
 ```
 
-### File identifiers
+#### File identifiers
 
 A 256-bit bag ID identifies a file or directory in TON Storage.
 
@@ -159,7 +163,7 @@ A 256-bit bag ID identifies a file or directory in TON Storage.
 dns_storage_address#7473 bag_id:bits256 = DNSRecord;
 ```
 
-### Subdomain resolvers
+#### Subdomain resolvers
 
 `resolver` holds the address of the next resolver to ask about the remaining part of the name.
 
@@ -167,7 +171,7 @@ dns_storage_address#7473 bag_id:bits256 = DNSRecord;
 dns_next_resolver#ba93 resolver:MsgAddressInt = DNSRecord;
 ```
 
-### Text records
+#### Text records
 
 The [`Text` encoding](https://github.com/ton-blockchain/ton/blob/v2026.11/crypto/block/block.tlb#L970-L975) starts with an 8-bit chunk count. Each chunk stores an 8-bit byte length and that many UTF-8 bytes. Each chunk except the last references the next one.
 
@@ -175,7 +179,7 @@ The [`Text` encoding](https://github.com/ton-blockchain/ton/blob/v2026.11/crypto
 dns_text#1eda _:Text = DNSRecord;
 ```
 
-## Protocol and capability lists
+### Protocol and capability lists
 
 [Network address](#network-addresses) and [contract address](#wallet-and-contract-addresses) records store an 8-bit `flags` field after the address. If `flags` is `0`, the record ends without declaring any protocols or capabilities. If `flags` is `1`, a list follows in the same cell.
 
@@ -184,24 +188,28 @@ A decoder reads a single bit. A `0` ends the list. After a `1`, the decoder read
 - `proto_http#4854` in `proto_list` indicates that the service accepts HTTP requests.
 - `cap_is_wallet#2177` in `cap_list` identifies the contract as a wallet. The marker does not establish who controls the wallet.
 
-## Contract addresses
+## Collection and domain contracts
 
-### Collection address
+The collection and domain contracts implement [`dnsresolve`](#the-dnsresolve-get-method) and [NFT get methods](/contracts/standard/tokens/nft/api#tep-62).
 
-The collection handles names directly under `.ton`. The [root resolver](#root-resolver) points to this collection. dns.ton.org uses the following [collection addresses](https://github.com/ton-blockchain/dns/blob/429f58774b05d8f3cfa05bd22f0e18df615daa01/src/constants.js#L9-L10), shown in [raw format](/foundations/addresses/formats#raw-format).
+### Contract addresses
 
-- [Mainnet](/start-here#mainnet-and-testnet) uses `0:b774d95eb20543f186c06b371ab88ad704f7e256130caf96189368a7d0cb6ccf`.
+#### Collection address
+
+The collection handles names directly under `.ton`. The root resolver points to this collection. dns.ton.org uses the following [collection addresses](https://github.com/ton-blockchain/dns/blob/429f58774b05d8f3cfa05bd22f0e18df615daa01/src/constants.js#L9-L10), shown in [raw format](/foundations/addresses/formats#raw-format).
+
+- Mainnet uses `0:b774d95eb20543f186c06b371ab88ad704f7e256130caf96189368a7d0cb6ccf`.
 - Testnet uses `0:e33ed33a42eb2032059f97d90c706f8400bb256d32139ca707f1564ad699c7dd`.
 
-### Domain index and address
+#### Domain index and address
 
-The 256-bit index is the [hash of a cell](/foundations/serialization/cells#standard-cell-representation-and-its-hash) containing only the [label](#length-and-allowed-characters) bytes. The domain's [`StateInit`](/foundations/messages/deploy) contains the item code and initial data. The initial data consists of the index followed by the collection address.
+The 256-bit index is the hash of a cell containing only the label bytes. The domain's [`StateInit`](/foundations/messages/deploy) contains the item code and initial data. The initial data consists of the index followed by the collection address.
 
 The [derived address](/foundations/addresses/derive) is in [workchain](/start-here#workchains-and-shards) 0. Since the collection can compute it before registration, an address alone does not prove that the name is registered.
 
-## Stored data
+### Stored data
 
-The collection stores two [cell](/foundations/serialization/cells) references, one to its content and one to the code for new domains.
+The collection stores two cell references, one to its content and one to the code for new domains.
 
 A [domain contract](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-item.fc#L30-L61) starts with the first two fields. Initialization adds the remaining fields in order.
 
@@ -210,12 +218,8 @@ A [domain contract](https://github.com/ton-blockchain/dns-contract/blob/d0813103
 1. The owner address is `addr_none` until [auction finalization](#ownership-after-bidding-ends).
 1. The content reference points to an 8-bit zero tag followed by the [record dictionary](#record-categories).
 1. The next reference points to the label bytes without `.ton`.
-1. An optional reference points to the auction cell. It stores the highest bidder's address, the bid as [`Coins`](/foundations/tlb/simple-examples#varuinteger-n), and the 64-bit [deadline](#auction-deadlines).
+1. An optional reference points to the auction cell. It stores the highest bidder's address, the bid as [`Coins`](/foundations/tlb/simple-examples#varuinteger-n), and the 64-bit deadline.
 1. The 64-bit [renewal timestamp](#renewal-and-expiration) and the deadline count seconds since the Unix epoch.
-
-## Get methods
-
-The collection and domain contracts implement [`dnsresolve`](#the-dnsresolve-get-method) and [NFT get methods](/contracts/standard/tokens/nft/api#tep-62).
 
 ### Collection get methods
 
@@ -243,70 +247,70 @@ Returns the owner address, or `addr_none` during an auction.
 
 #### `get_domain()`
 
-Returns the label as a [slice](/tvm/builders-and-slices#slice).
+Returns the label as a slice.
 
 #### `get_auction_info()`
 
-Returns the highest bidder's address, bid in [nanograms](#subsequent-bids-and-refunds), and deadline in Unix seconds. With no auction it returns `(null, 0, 0)`.
+Returns the highest bidder's address, bid in nanograms, and deadline in Unix seconds. With no auction it returns `(null, 0, 0)`.
 
 #### `get_last_fill_up_time()`
 
 Returns the [renewal timestamp](#actions-that-renew-a-domain) in Unix seconds.
 
-## Message processing
+### Message processing
 
-### Bounced and empty messages
+#### Bounced and empty messages
 
 The collection rejects an empty body before checking whether the message [bounced](/foundations/messages/internal#bounces). It ignores other bounced messages.
 
 The domain contract ignores all bounced messages. For other messages from a bidder or owner, the first 32 bits select the operation. An empty body has the same effect as operation code `0`.
 
-### Auction finalization
+#### Auction finalization
 
 After the deadline, a message with a nonzero operation code triggers finalization. The contract assigns ownership to the winner and clears the auction before checking the sender's permissions. If the operation fails, both changes roll back.
 
-## Incoming messages
+### Incoming messages
 
-Unless stated otherwise, the body of an [internal message](/foundations/messages/internal) starts with a 32-bit unsigned operation code followed by a 64-bit unsigned query ID. The code selects the operation. The sender chooses the ID to match replies to requests.
+Unless stated otherwise, the body of an internal message starts with a 32-bit unsigned operation code followed by a 64-bit unsigned query ID. The code selects the operation. The sender chooses the ID to match replies to requests.
 
-### Registration and initialization
+#### Registration and initialization
 
 A [registration request](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-collection.fc#L66-L93) to the collection contains a 32-bit zero followed immediately by the label bytes. For `example.ton`, the label is `example` without a trailing zero byte. The label can continue in a single chain of cell references.
 
 Only the collection can initialize the domain contract. It sends the bidder's address followed by a reference to the label, with no operation code or query ID. An initialized contract returns the remaining incoming value to the bidder.
 
-### Bids and renewals
+#### Bids and renewals
 
 An empty body or a 32-bit zero requires no query ID. The domain contract treats it as a bid through the deadline. Afterward, only the registered owner can use it to renew.
 
 To accept auction proceeds, the collection reads only the 32-bit code `0x370fec51`.
 
-### Release requests
+#### Release requests
 
 Anyone can send `0x4ed14b65` and a query ID to the contract of an [eligible domain](#eligibility-for-a-new-auction). The attached amount becomes the first bid and must meet the [minimum opening bid](#opening-bids).
 
-### Record and content changes
+#### Record and content changes
 
 Only the owner can change a [record](#dns-record-types) or replace the content. The contract does not validate the replacement.
 
 - `0x4eb1f0f9` takes a 256-bit category key and an optional reference to the record, without a presence bit. The first reference sets the value. Omitting the reference deletes the key.
 - `0x1a0b9d51` takes one reference to the entire new content. An incorrect tag or dictionary layout can prevent lookups and individual record changes.
 
-### Ownership transfers
+#### Ownership transfers
 
 Only the owner can send the [NFT transfer message](/contracts/standard/tokens/nft/api#transfer-message-layout) `0x5fcc3d14`. The new owner and any response destination must be in workchain 0. The contract reserves 1 Gram and checks that the rest covers the forward amount and estimated forwarding fees.
 
 The `custom_payload` field should contain a single `0` bit for an absent payload. The contract [skips this bit](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-item.fc#L79-L98). If a custom payload is present, its reference becomes part of the data forwarded to the new owner.
 
-### Static data requests
+#### Static data requests
 
 Anyone can request the domain index and collection address by sending [`0x2fcb26a2`](/contracts/standard/tokens/nft/api#get-static-data-message-layout) and a query ID.
 
-### Governance decisions
+#### Governance decisions
 
-Anyone can send `0x44beae41` once bidding ends. The domain contract looks up its domain index in [configuration parameter](/foundations/config#overview) 80. If the first byte is `0`, the contract reads the remaining fields as an [ownership transfer](#ownership-transfers). A `1` instructs it to close the account.
+Anyone can send `0x44beae41` once bidding ends. The domain contract looks up its domain index in configuration parameter 80. If the first byte is `0`, the contract reads the remaining fields as an [ownership transfer](#ownership-transfers). A `1` instructs it to close the account.
 
-## Outgoing messages
+### Outgoing messages
 
 The domain contract starts each non-bounceable message with a [32-bit operation code and a 64-bit query ID](#incoming-messages). A reply copies the incoming query ID unless stated otherwise. The [send mode](/foundations/messages/modes) controls fee payment and error handling.
 
@@ -323,7 +327,7 @@ The domain contract starts each non-bounceable message with a [32-bit operation 
 
 The contract sends bid refunds, auction proceeds, and release payments only for positive amounts. Mode `2` lets the transaction succeed even if the transfer fails for lack of funds.
 
-## Exit codes
+### Exit codes
 
 The collection and domain contracts use the codes below. Malformed input can also trigger a standard [TVM exit code](/tvm/exit-codes).
 
