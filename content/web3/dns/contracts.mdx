@@ -10,7 +10,7 @@ This page describes the state, messages, and exit codes for the [`.ton` collecti
 
 ### Collection address
 
-The [collection](/web3/dns/overview#implementation) handles names directly under `.ton`. The [root resolver](/web3/dns/records#root-resolver) points to this collection. [dns.ton.org](https://github.com/ton-blockchain/dns/blob/429f58774b05d8f3cfa05bd22f0e18df615daa01/src/constants.js#L9-L10) uses the following collection addresses, shown in [raw format](/foundations/addresses/formats#raw-format).
+The collection handles names directly under `.ton`. The [root resolver](/web3/dns/records#root-resolver) points to this collection. dns.ton.org uses the following [collection addresses](https://github.com/ton-blockchain/dns/blob/429f58774b05d8f3cfa05bd22f0e18df615daa01/src/constants.js#L9-L10), shown in [raw format](/foundations/addresses/formats#raw-format).
 
 - [Mainnet](/start-here#mainnet-and-testnet) uses `0:b774d95eb20543f186c06b371ab88ad704f7e256130caf96189368a7d0cb6ccf`.
 - Testnet uses `0:e33ed33a42eb2032059f97d90c706f8400bb256d32139ca707f1564ad699c7dd`.
@@ -23,7 +23,7 @@ The [derived address](/foundations/addresses/derive) is in [workchain](/start-he
 
 ## Stored data
 
-The [collection](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-collection.fc#L3-L14) stores two [cell](/foundations/serialization/cells) references, one to its content and one to the code for new domains.
+The collection stores two [cell](/foundations/serialization/cells) references, one to its content and one to the code for new domains.
 
 A [domain contract](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-item.fc#L30-L61) starts with the first two fields. Initialization adds the remaining fields in order.
 
@@ -31,39 +31,61 @@ A [domain contract](https://github.com/ton-blockchain/dns-contract/blob/d0813103
 1. The [collection address](#collection-address) identifies the contract that can initialize the domain.
 1. The owner address is `addr_none` until [auction finalization](/web3/dns/domains#ownership-after-bidding-ends).
 1. The content reference points to an 8-bit zero tag followed by the [record dictionary](/web3/dns/records#record-categories).
-1. The next reference points to the [label](/web3/dns/domains#length-and-allowed-characters) bytes without `.ton`.
-1. An optional reference points to the [auction cell](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-item.fc#L9-L27). It stores the highest bidder's address, the bid as [`Coins`](/foundations/tlb/simple-examples#varuinteger-n), and the 64-bit [deadline](/web3/dns/domains#auction-deadlines).
-1. The 64-bit [renewal timestamp](/web3/dns/domains#renewal-and-expiration) and the deadline count seconds since the [Unix epoch](https://en.wikipedia.org/wiki/Unix_time).
+1. The next reference points to the label bytes without `.ton`.
+1. An optional reference points to the auction cell. It stores the highest bidder's address, the bid as [`Coins`](/foundations/tlb/simple-examples#varuinteger-n), and the 64-bit [deadline](/web3/dns/domains#auction-deadlines).
+1. The 64-bit [renewal timestamp](/web3/dns/domains#renewal-and-expiration) and the deadline count seconds since the Unix epoch.
 
 ## Get methods
 
-The [collection](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-collection.fc#L104-L139) and [domain](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-item.fc#L270-L319) contracts implement [`dnsresolve`](/web3/dns/records#the-dnsresolve-get-method) and [NFT get methods](/contracts/standard/tokens/nft/api#tep-62).
+The collection and domain contracts implement [`dnsresolve`](/web3/dns/records#the-dnsresolve-get-method) and [NFT get methods](/contracts/standard/tokens/nft/api#tep-62).
 
 ### Collection get methods
 
-- `get_collection_data()` returns `-1` for the next index because [domain indexes](#domain-index-and-address) are hashes. The other results are the collection content and `addr_none` for the owner address.
-- `get_nft_address_by_index(index)` returns the [domain contract address](#domain-index-and-address).
-- `get_nft_content(index, individual_content)` returns `individual_content` unchanged.
+#### `get_collection_data()`
+
+Returns `-1` for the next index because domain indexes are hashes. The other results are the collection content and `addr_none` for the owner address.
+
+#### `get_nft_address_by_index`
+
+Takes a domain index (`index`) and returns the domain contract address.
+
+#### `get_nft_content`
+
+Takes an integer `index` followed by a cell `individual_nft_content`. The collection ignores `index` and returns the cell unchanged.
 
 ### Domain get methods
 
-- `get_nft_data()` returns an initialization flag followed by the first four [stored fields](#stored-data). The flag is `-1` for an initialized contract and `0` otherwise. The fourth result is the owner address.
-- `get_editor()` returns the owner address, or `addr_none` during an [auction](/web3/dns/domains#ownership-after-bidding-ends).
-- `get_domain()` returns the [label](/web3/dns/domains#length-and-allowed-characters) as a [slice](/tvm/builders-and-slices#slice).
-- `get_auction_info()` returns the highest bidder's address, bid in [nanograms](/web3/dns/domains#subsequent-bids-and-refunds), and [deadline](/web3/dns/domains#auction-deadlines) in [Unix seconds](https://en.wikipedia.org/wiki/Unix_time). With no auction it returns `(null, 0, 0)`.
-- `get_last_fill_up_time()` returns the [renewal timestamp](/web3/dns/domains#actions-that-renew-a-domain) in Unix seconds.
+#### `get_nft_data()`
+
+Returns an initialization flag followed by the first four [stored fields](#stored-data). The flag is `-1` for an initialized contract and `0` otherwise. The fourth result is the owner address.
+
+#### `get_editor()`
+
+Returns the owner address, or `addr_none` during an auction.
+
+#### `get_domain()`
+
+Returns the label as a [slice](/tvm/builders-and-slices#slice).
+
+#### `get_auction_info()`
+
+Returns the highest bidder's address, bid in [nanograms](/web3/dns/domains#subsequent-bids-and-refunds), and deadline in Unix seconds. With no auction it returns `(null, 0, 0)`.
+
+#### `get_last_fill_up_time()`
+
+Returns the [renewal timestamp](/web3/dns/domains#actions-that-renew-a-domain) in Unix seconds.
 
 ## Message processing
 
 ### Bounced and empty messages
 
-The [collection](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-collection.fc#L52-L62) rejects an empty body before checking whether the message [bounced](/foundations/messages/internal#bounces). It ignores other bounced messages.
+The collection rejects an empty body before checking whether the message [bounced](/foundations/messages/internal#bounces). It ignores other bounced messages.
 
-The [domain contract](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-item.fc#L109-L179) ignores all bounced messages. For other messages from a bidder or owner, the first 32 bits select the operation. An empty body has the same effect as operation code `0`.
+The domain contract ignores all bounced messages. For other messages from a bidder or owner, the first 32 bits select the operation. An empty body has the same effect as operation code `0`.
 
 ### Auction finalization
 
-After the [deadline](/web3/dns/domains#auction-deadlines), a message with a nonzero operation code triggers [finalization](/web3/dns/domains#ownership-after-bidding-ends). The contract assigns ownership to the winner and clears the auction before checking the sender's permissions. If the operation fails, both changes roll back.
+After the deadline, a message with a nonzero operation code triggers finalization. The contract assigns ownership to the winner and clears the auction before checking the sender's permissions. If the operation fails, both changes roll back.
 
 ## Incoming messages
 
@@ -71,13 +93,13 @@ Unless stated otherwise, the body of an [internal message](/foundations/messages
 
 ### Registration and initialization
 
-A [registration request](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-collection.fc#L66-L93) to the [collection](#collection-address) contains a 32-bit zero followed immediately by the [label](/web3/dns/domains#length-and-allowed-characters) bytes. For `example.ton`, the label is `example` without a trailing zero byte. The label can continue in a single chain of [cell](/foundations/serialization/cells) references.
+A [registration request](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-collection.fc#L66-L93) to the collection contains a 32-bit zero followed immediately by the label bytes. For `example.ton`, the label is `example` without a trailing zero byte. The label can continue in a single chain of cell references.
 
-Only the collection can initialize the [domain contract](#domain-index-and-address). It sends the bidder's address followed by a reference to the label, with no operation code or query ID. An initialized contract returns the remaining incoming value to the bidder.
+Only the collection can initialize the domain contract. It sends the bidder's address followed by a reference to the label, with no operation code or query ID. An initialized contract returns the remaining incoming value to the bidder.
 
 ### Bids and renewals
 
-An empty body or a 32-bit zero requires no query ID. The domain contract treats it as a [bid](/web3/dns/domains#subsequent-bids-and-refunds) through the [deadline](/web3/dns/domains#auction-deadlines). Afterward, only the registered owner can use it to [renew](/web3/dns/domains#actions-that-renew-a-domain).
+An empty body or a 32-bit zero requires no query ID. The domain contract treats it as a bid through the deadline. Afterward, only the registered owner can use it to renew.
 
 To accept auction proceeds, the collection reads only the 32-bit code `0x370fec51`.
 
@@ -87,45 +109,45 @@ Anyone can send `0x4ed14b65` and a query ID to the contract of an [eligible doma
 
 ### Record and content changes
 
-Only the owner can change a [record](/web3/dns/records#dns-record-types) or replace the [content](#stored-data). The contract does not validate the replacement.
+Only the owner can change a [record](/web3/dns/records#dns-record-types) or replace the content. The contract does not validate the replacement.
 
-- `0x4eb1f0f9` takes a 256-bit [category key](/web3/dns/records#record-categories) and an optional reference to the record, without a presence bit. The first reference sets the value. Omitting the reference deletes the key.
+- `0x4eb1f0f9` takes a 256-bit category key and an optional reference to the record, without a presence bit. The first reference sets the value. Omitting the reference deletes the key.
 - `0x1a0b9d51` takes one reference to the entire new content. An incorrect tag or dictionary layout can prevent lookups and individual record changes.
 
 ### Ownership transfers
 
-Only the owner can send the [NFT transfer message](/contracts/standard/tokens/nft/api#transfer-message-layout) `0x5fcc3d14`. The new owner and any response destination must be in [workchain](/start-here#workchains-and-shards) 0. The contract reserves 1 [Gram](/foundations/glossary#gram) and checks that the rest covers the forward amount and estimated forwarding fees.
+Only the owner can send the [NFT transfer message](/contracts/standard/tokens/nft/api#transfer-message-layout) `0x5fcc3d14`. The new owner and any response destination must be in workchain 0. The contract reserves 1 Gram and checks that the rest covers the forward amount and estimated forwarding fees.
 
-The `custom_payload` field should contain a single `0` bit for an absent payload. The [contract](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-item.fc#L79-L98) skips this bit. If a custom payload is present, its reference becomes part of the data forwarded to the new owner.
+The `custom_payload` field should contain a single `0` bit for an absent payload. The contract [skips this bit](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-item.fc#L79-L98). If a custom payload is present, its reference becomes part of the data forwarded to the new owner.
 
 ### Static data requests
 
-Anyone can request the [domain index](#domain-index-and-address) and collection address by sending [`0x2fcb26a2`](/contracts/standard/tokens/nft/api#get-static-data-message-layout) and a query ID.
+Anyone can request the domain index and collection address by sending [`0x2fcb26a2`](/contracts/standard/tokens/nft/api#get-static-data-message-layout) and a query ID.
 
 ### Governance decisions
 
-Anyone can send `0x44beae41` once bidding ends. The [domain contract](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-item.fc#L226-L241) looks up its [domain index](#domain-index-and-address) in [configuration parameter](/foundations/config#overview) 80. If the first byte is `0`, the contract reads the remaining fields as an [ownership transfer](#ownership-transfers). A `1` instructs it to close the account.
+Anyone can send `0x44beae41` once bidding ends. The domain contract looks up its domain index in [configuration parameter](/foundations/config#overview) 80. If the first byte is `0`, the contract reads the remaining fields as an [ownership transfer](#ownership-transfers). A `1` instructs it to close the account.
 
 ## Outgoing messages
 
-The [domain contract](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-item.fc#L64-L106) starts each [non-bounceable message](/foundations/messages/internal#bounces) with a [32-bit operation code and a 64-bit query ID](#incoming-messages). A reply copies the incoming query ID unless stated otherwise. The [send mode](/foundations/messages/modes) controls fee payment and error handling.
+The domain contract starts each non-bounceable message with a [32-bit operation code and a 64-bit query ID](#incoming-messages). A reply copies the incoming query ID unless stated otherwise. The [send mode](/foundations/messages/modes) controls fee payment and error handling.
 
-| Operation    |  Mode | Recipient and payload                                                                                                                                                                 |
-| ------------ | ----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`          |  `64` | Original bidder after a repeat [registration](#registration-and-initialization). The query ID is the current [logical time](/foundations/traces#logical-time).                        |
-| `0x557cea20` |   `1` | Previous bidder for a [refund](/web3/dns/domains#subsequent-bids-and-refunds). The query ID is the current logical time.                                                              |
-| `0x370fec51` |   `2` | [Collection](#collection-address) at [finalization](#auction-finalization). The amount cannot exceed the winning bid or the prior balance above 1 [Gram](/foundations/glossary#gram). |
-| `0x4ed14b65` |   `2` | Previous owner on [release](#release-requests). The amount is the prior balance above 1 Gram.                                                                                         |
-| `0x370fec51` | `160` | Collection on [destruction](#governance-decisions). The contract sends its remaining balance and closes the account.                                                                  |
-| `0x05138d91` |   `1` | New owner if the forwarding amount is positive. Carries the [previous owner and forward payload](/contracts/standard/tokens/nft/api#ownership-assigned-message-layout).               |
-| `0xd53276db` |   `1` | [Excesses](/contracts/standard/tokens/nft/api#excesses-message-layout) to the response destination, if specified.                                                                     |
-| `0x8b771735` |  `64` | [Static data](/contracts/standard/tokens/nft/api#report-static-data-message-layout) to the requester, with the index and collection address.                                          |
+| Operation    |  Mode | Recipient and payload                                                                                                                                                   |
+| ------------ | ----: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`          |  `64` | Original bidder after a repeat [registration](#registration-and-initialization). The query ID is the current [logical time](/foundations/traces#logical-time).          |
+| `0x557cea20` |   `1` | Previous bidder for a refund. The query ID is the current logical time.                                                                                                 |
+| `0x370fec51` |   `2` | Collection at [finalization](#auction-finalization). The amount cannot exceed the winning bid or the prior balance above 1 Gram.                                        |
+| `0x4ed14b65` |   `2` | Previous owner on [release](#release-requests). The amount is the prior balance above 1 Gram.                                                                           |
+| `0x370fec51` | `160` | Collection on [destruction](#governance-decisions). The contract sends its remaining balance and closes the account.                                                    |
+| `0x05138d91` |   `1` | New owner if the forwarding amount is positive. Carries the [previous owner and forward payload](/contracts/standard/tokens/nft/api#ownership-assigned-message-layout). |
+| `0xd53276db` |   `1` | [Excesses](/contracts/standard/tokens/nft/api#excesses-message-layout) to the response destination, if specified.                                                       |
+| `0x8b771735` |  `64` | [Static data](/contracts/standard/tokens/nft/api#report-static-data-message-layout) to the requester, with the index and collection address.                            |
 
 The contract sends bid refunds, auction proceeds, and release payments only for positive amounts. Mode `2` lets the transaction succeed even if the transfer fails for lack of funds.
 
 ## Exit codes
 
-The [collection](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-collection.fc#L52-L100) and [domain](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-item.fc#L109-L263) contracts use the codes below. Malformed input can also trigger a standard [TVM exit code](/tvm/exit-codes).
+The collection and domain contracts use the codes below. Malformed input can also trigger a standard [TVM exit code](/tvm/exit-codes).
 
 | Code     | Cause                                                                                                                                              |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
