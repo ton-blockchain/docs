@@ -4,7 +4,7 @@ sidebarTitle: "Reference"
 pageKind: "reference"
 ---
 
-This page describes the [client](#client) and the [bag format and verification rules](#bag-format-and-verification).
+This page describes the [client](#client), [client commands](#client-commands), and the [bag format and verification rules](#bag-format-and-verification).
 
 ## Client
 
@@ -20,7 +20,7 @@ The `-db` option defaults to `tonutils-storage-db`. On first start, the client c
 
 #### Interactive and daemon modes
 
-By default, the client accepts [commands](#interactive-commands) at the `Command` prompt. The `-daemon` flag disables the prompt. However, [HTTP access](#api-and-diagnostics) requires a separate `-api` address in either mode.
+By default, the client accepts [commands](#client-commands) at the `Command` prompt. The `-daemon` flag disables the prompt. However, [HTTP access](#api-and-diagnostics) requires a separate `-api` address in either mode.
 
 #### Client and server modes
 
@@ -95,27 +95,79 @@ The [HTTP API](/web3/storage/http-api#listener-and-authentication) can publish o
 
 `TunnelConfig` contains private keys and settings for an ADNL tunnel. Enabling the tunnel requires a nonempty `NodesPoolConfigPath`. The client [checks `Version`](#startup-and-data-directory) even when the tunnel is disabled.
 
-### Interactive commands
+## Client commands
 
-<span id="command-help" className="scroll-m-28">`help`</span> lists the available commands. The client splits arguments at spaces, including spaces inside quotes. `<BAG_ID>` is the bag ID in 64 hexadecimal digits.
+Enter one command at a time at the client's `Command` prompt. The client splits arguments at spaces, even inside quotes.
 
-#### Bag creation and downloads
+Replace the placeholders in angle brackets. Square brackets mark optional arguments. `<BAG_ID>` is the [bag ID](#bag-id) in 64 hexadecimal digits.
 
-- <span id="command-create" className="scroll-m-28">`create <PATH> <DESCRIPTION>`</span> creates a bag from a local file or directory at `<PATH>` with the label `<DESCRIPTION>`. It immediately shares the original files. Hidden files and symbolic links can expose private data.
-- <span id="command-download" className="scroll-m-28">`download <BAG_ID>`</span> starts or resumes a full download with uploads enabled.
+### `help`
 
-#### Bag and peer information
+Lists the available commands and their arguments.
 
-- <span id="command-list" className="scroll-m-28">`list`</span> shows local bags, transfer rates, and status.
-- <span id="command-info" className="scroll-m-28">`info <BAG_ID>`</span> shows the local path and connected peers. It counts pieces across the entire bag but reports completion for the selected files. An empty selection can count as complete.
+```ton-storage noCopy
+help
+```
 
-#### File verification and removal
+### Bag creation and downloads
+
+#### `create`
+
+Creates a bag from a local file or directory and starts sharing the original files.
+
+<Callout type="caution">
+  Hidden files and symbolic links can expose private data. Check the contents of `<PATH>` before sharing a directory.
+</Callout>
+
+```ton-storage noCopy
+create <PATH> <DESCRIPTION>
+```
+
+Neither `<PATH>` nor `<DESCRIPTION>` can contain spaces.
+
+The client prints the bag ID after `Bag created and ready:` and then lists the local bags.
+
+#### `download`
+
+Starts or resumes a full download with uploads enabled.
+
+```ton-storage noCopy
+download <BAG_ID>
+```
+
+The client saves a new bag under [`DownloadsPath`](#download-directory) in a directory named after the bag ID. An existing bag keeps its local path.
+
+`Bag added` confirms that the client accepted the download. Check progress with [`info`](#info).
+
+### Bag and peer information
+
+#### `list`
+
+Lists local bags newest first, with their IDs, transfer rates, peer counts, and status.
+
+```ton-storage noCopy
+list
+```
+
+The `Active bags` table includes inactive bags. The client displays `???` for the size until it loads the bag metadata.
+
+#### `info`
+
+Shows the local path, file selection, download progress, and connected peers.
+
+```ton-storage noCopy
+info <BAG_ID>
+```
+
+`Pieces` counts pieces across the entire bag. `Completed` applies to the selected files. An empty selection can count as complete, so check the selected count in `Files`.
+
+### File verification and removal
 
 - <span id="command-verify" className="scroll-m-28">`verify <BAG_ID>`</span> checks local pieces and expected files without changing them. Appending `files` lists files that overlap damaged pieces.
 - <span id="command-verify-all" className="scroll-m-28">`verify_all`</span> checks every bag and writes failed checks to a CSV file in the data directory. An optional positive worker count defaults to `1`. The `damaged_pieces` count includes missing pieces, even those outside the selection.
 - <span id="command-remove" className="scroll-m-28">`remove <BAG_ID> false`</span> stops transfers and removes the entry. Replacing `false` with `true` can delete the files, including the originals.
 
-#### Storage rental
+### Storage rental
 
 `<OWNER>` is the contract owner's [user-friendly address](/foundations/addresses/formats#user-friendly-format). `<PROVIDER>` is the [provider's](/web3/storage/overview#storage-providers) public key in 64 hexadecimal digits. `<AMOUNT>` is the amount to send in Gram.
 

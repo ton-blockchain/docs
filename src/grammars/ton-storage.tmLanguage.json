@@ -1,0 +1,29 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "ton-storage",
+  "displayName": "TON Storage",
+  "scopeName": "source.ton-storage",
+  "patterns": [
+    {
+      "begin": "^(create|download|help|info|list|providers|remove|rent-storage|rent-topup|rent-withdraw|verify|verify_all)(?= |$)",
+      "beginCaptures": {
+        "1": { "name": "entity.name.function.command.ton-storage" }
+      },
+      "end": "$",
+      "patterns": [
+        {
+          "match": "<[A-Z][A-Z_]*>",
+          "name": "variable.parameter.placeholder.ton-storage"
+        },
+        {
+          "match": "(?<= )(?:true|false)$",
+          "name": "constant.language.boolean.ton-storage"
+        },
+        {
+          "match": "(?<=\\[)files(?=\\])",
+          "name": "constant.other.option.ton-storage"
+        }
+      ]
+    }
+  ]
+}
