@@ -91,3 +91,37 @@ Several [peers](/web3/storage/overview#peer-discovery) may supply pieces. A succ
 Run `get_providers()` on the storage contract. Check that the last proof time advances for each provider. "Just now" in the client report can refer to the client's own check instead of the payment time.
 
 Compare the available balance with the sum of the next proof payments. A low balance can cause a provider to stop serving the files.
+
+## Add funds
+
+At the client prompt, run [`rent-topup`](/web3/storage/reference#rent-topup) with the bag ID, owner address, and amount to add in Gram.
+
+```ton-storage noCopy
+rent-topup <BAG_ID> <OWNER> <AMOUNT>
+```
+
+<Callout type="caution">
+  The client mistakenly labels the link as a withdrawal. A top-up sends funds to the contract with an empty body. Cancel if the link includes a `bin` payload or the network, contract, or amount differs.
+</Callout>
+
+Confirm the transfer in the wallet and recheck the [available balance](#monitor-the-balance-and-payments).
+
+## Change or remove a provider
+
+To add a replacement, [request a quote](#request-a-quote) with the new key and [fund the update](#fund-the-storage-contract). Both providers remain on the list. [Verify an independent copy](/web3/storage/download#verify-the-local-files) before removing the old provider, which may delete its files.
+
+The client has no removal command. To remove an entry, read `get_providers()` and send a provider list update from the owner's wallet with only the entries to keep. The Go helper [`PrepareV1DeployData`](https://github.com/xssnick/tonutils-storage-provider/blob/v0.4.5/pkg/contract/v1.go#L53-L105) builds this message.
+
+## Withdraw the available balance
+
+<Callout type="caution">
+  A withdrawal takes the entire available balance and leaves providers registered. They may stop serving the files. [Verify an independent copy](/web3/storage/download#verify-the-local-files) first.
+</Callout>
+
+At the client prompt, run [`rent-withdraw`](/web3/storage/reference#rent-withdraw) with the bag ID and owner address. Here `<AMOUNT>` is the value in Gram to attach for fees.
+
+```ton-storage noCopy
+rent-withdraw <BAG_ID> <OWNER> <AMOUNT>
+```
+
+Check the network, contract address, and attached amount before signing. The withdrawal body must contain only the 32-bit operation code `0x61fff683` and a 64-bit query ID. [Verify the return transfer](/onboarding/explorers#check-a-transfer) to the owner.
