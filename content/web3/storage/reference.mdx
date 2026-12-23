@@ -163,9 +163,53 @@ info <BAG_ID>
 
 ### File verification and removal
 
-- <span id="command-verify" className="scroll-m-28">`verify <BAG_ID>`</span> checks local pieces and expected files without changing them. Appending `files` lists files that overlap damaged pieces.
-- <span id="command-verify-all" className="scroll-m-28">`verify_all`</span> checks every bag and writes failed checks to a CSV file in the data directory. An optional positive worker count defaults to `1`. The `damaged_pieces` count includes missing pieces, even those outside the selection.
-- <span id="command-remove" className="scroll-m-28">`remove <BAG_ID> false`</span> stops transfers and removes the entry. Replacing `false` with `true` can delete the files, including the originals.
+#### `verify`
+
+Checks local pieces and expected files without modifying them.
+
+```ton-storage noCopy
+verify <BAG_ID> [files]
+```
+
+Append `files` to list files that overlap corrupted pieces. The client lists missing files even without this argument.
+
+The client prints one character per piece.
+
+| Symbol | Meaning                                     |
+| ------ | ------------------------------------------- |
+| `.`    | The piece matches its expected hash.        |
+| `!`    | The piece does not match its expected hash. |
+| `?`    | The piece is missing locally.               |
+
+A partial download can have missing pieces even when every downloaded piece is valid.
+
+#### `verify_all`
+
+Checks all local bags and writes failed checks to a CSV report.
+
+```ton-storage noCopy
+verify_all [<WORKERS>]
+```
+
+`<WORKERS>` is a positive integer that defaults to `1`. The client uses at most one worker per bag.
+
+The client prints the path to `verify_all_report_YYYYMMDD_HHMMSS.csv` in the [data directory](#startup-and-data-directory). With no local bags, it skips the report.
+
+The `damaged_pieces` count includes missing pieces, even those outside the selection. For a breakdown, run [`verify`](#verify) on the bag.
+
+#### `remove`
+
+Stops transfers and removes the bag's metadata and cached pieces.
+
+<Callout type="caution">
+  Keep `false` to preserve the files. Replacing it with `true` can delete the original files used to create the bag.
+</Callout>
+
+```ton-storage noCopy
+remove <BAG_ID> false
+```
+
+The [`-no-remove` flag](#transfers-and-resource-limits) prevents file deletion even with `true`.
 
 ### Storage rental
 
