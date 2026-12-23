@@ -1,0 +1,100 @@
+---
+title: "How to host a TON Site on a web server"
+sidebarTitle: "Use a web server"
+pageKind: "how-to"
+---
+
+A reverse proxy receives requests from the [TON network](/web3/overview) and forwards them to an HTTP server. The server can keep listening on a local port while visitors open the site at its [`.adnl` address](/web3/sites/overview#adnl-address-as-identity).
+
+## Prerequisites
+
+This guide uses [`tonutils-reverse-proxy` v0.6.0](https://github.com/tonutils/reverse-proxy/releases/tag/v0.6.0) on Linux AMD64. No domain name or wallet is required.
+
+- The host needs [`curl`](https://curl.se/), `sha256sum`, and a web server. The examples use `http://127.0.0.1:8081/`.
+- The reverse proxy needs a public IPv4 address, an incoming UDP port, and outbound access to TON [liteservers](/nodes/overview#full-node-modes).
+- A computer on another network needs a [local TON Proxy](/web3/proxy/run) to check the site.
+
+## Check the local web server
+
+On the host, request a page with recognizable content. Replace `8081` with the server's port throughout this guide.
+
+```bash
+curl -i --noproxy '*' --max-time 10 http://127.0.0.1:8081/
+```
+
+Check the status and the page contents. If the server redirects the browser, check the redirect target before continuing.
+
+## Install the reverse proxy
+
+Download the Linux binary into a new private directory outside the web server's public files.
+
+```bash
+umask 077
+mkdir ton-site && cd ton-site &&
+  curl -fL 'https://github.com/tonutils/reverse-proxy/releases/download/v0.6.0/tonutils-reverse-proxy-linux-amd64' -o tonutils-reverse-proxy &&
+  echo 'e5fd1fb41f89586c534e73bb0414e0b5dac4e8feb3ce5bede92eab6952fa1ae4  tonutils-reverse-proxy' | sha256sum --check - &&
+  chmod +x tonutils-reverse-proxy
+```
+
+Continue only if the check prints `tonutils-reverse-proxy: OK` and the last command succeeds.
+
+## Configure the reverse proxy
+
+The environment variables in the startup command apply only to that run. Use a shell without other overrides, especially `PRIVATE_KEY`.
+
+### Choose which server to expose
+
+<Callout type="caution">
+  Anyone who reaches the proxy can request pages from the selected server, including local admin pages. Use a dedicated server that exposes only public content.
+</Callout>
+
+Set `PROXY_PASS` to the [tested URL](#check-the-local-web-server) in the startup command. Without this setting, the proxy forwards requests to `http://127.0.0.1:80/` by default.
+
+### Set the public address and port
+
+Choose an unused UDP port for `LISTEN_PORT`, such as `3333`. Allow incoming traffic on that port. If the host is behind a router, forward the same public UDP port to the host.
+
+On first startup, the proxy gets the host's public address from [`api.ipify.org`](https://www.ipify.org/). If the address for incoming traffic differs, add `EXTERNAL_IP=<PUBLIC_IP>` before `PROXY_PASS` in the command, replacing `<PUBLIC_IP>` with that address. The lookup must still succeed.
+
+## Start the proxy
+
+In the [installation directory](#install-the-reverse-proxy), run the proxy without a domain name.
+
+```bash
+PROXY_PASS=http://127.0.0.1:8081/ LISTEN_PORT=3333 ./tonutils-reverse-proxy
+```
+
+The first run creates `config.json`. Look for `Server's ADNL address` and `Starting server`. Leave the proxy and the web server running.
+
+## Save the site's address and key
+
+Copy the two public forms of the site's ADNL address from the log.
+
+- `ADNL_address` is the 55-character string for the direct URL.
+- `hex_address` is the hexadecimal value for a domain record.
+
+<Callout type="caution">
+  The private key in `config.json` controls the site's address. Keep a private backup. Losing the key prevents reuse of the address. Anyone with a copy can impersonate the site.
+</Callout>
+
+## Test the site from another network
+
+On the visitor's computer, [request the direct URL](/web3/proxy/run#reach-a-server-by-adnl-address) with [`ADNL_address`](#save-the-sites-address-and-key). Check for the same page as in the local test. The startup message alone does not confirm that visitors can reach the site.
+
+## Troubleshoot a failed request
+
+### Check the advertised address
+
+If the request times out, check the public IPv4 address and the [UDP port](#set-the-public-address-and-port), including any port forwarding. The proxy publishes the address in TON's [distributed hash table (DHT)](/foundations/network/dht). A new address can take time to reach other peers.
+
+### Check the server's response
+
+The web server may select a site by the `Host` header. If the wrong page appears, repeat the local check with [`-H 'Host: <ADDRESS>.adnl'`](https://curl.se/docs/manpage.html#-H), replacing `<ADDRESS>` with `ADNL_address`. If that changes the response, configure the server to accept the site's hostname and repeat the [external test](#test-the-site-from-another-network).
+
+## Restart the proxy with the same settings
+
+Press <kbd>Ctrl</kbd> + <kbd>C</kbd> and wait for `Server stopped`.
+
+Environment overrides are absent from the saved settings. Starting without them can expose a different server. Repeat the [full startup command](#start-the-proxy) in the directory with the original `config.json`.
+
+Check that the ADNL address is unchanged and test the site again.
