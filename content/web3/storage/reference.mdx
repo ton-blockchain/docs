@@ -213,16 +213,65 @@ The [`-no-remove` flag](#transfers-and-resource-limits) prevents file deletion e
 
 ### Storage rental
 
-`<OWNER>` is the contract owner's [user-friendly address](/foundations/addresses/formats#user-friendly-format). `<PROVIDER>` is the [provider's](/web3/storage/overview#storage-providers) public key in 64 hexadecimal digits. `<AMOUNT>` is the amount to send in Gram.
+The storage rental commands use the following arguments in addition to the `<BAG_ID>` of a local bag:
 
-- <span id="command-rent-storage" className="scroll-m-28">`rent-storage <BAG_ID> <OWNER> <PROVIDER> <AMOUNT>`</span> requests a quote for a bag with uploads enabled. Confirming the quote prepares a transfer with the updated provider list.
-- <span id="command-providers" className="scroll-m-28">`providers <BAG_ID> <OWNER>`</span> queries the contract and its providers. A status request can start a provider's download.
-- <span id="command-rent-topup" className="scroll-m-28">`rent-topup <BAG_ID> <OWNER> <AMOUNT>`</span> adds funds. The client mistakenly labels the transfer as a withdrawal.
-- <span id="command-rent-withdraw" className="scroll-m-28">`rent-withdraw <BAG_ID> <OWNER> <AMOUNT>`</span> requests the entire available balance. `<AMOUNT>` is attached to the request. It does not limit the withdrawal.
+| Argument     | Meaning                                                                                             |
+| ------------ | --------------------------------------------------------------------------------------------------- |
+| `<OWNER>`    | Contract owner's [user-friendly address](/foundations/addresses/formats#user-friendly-format).      |
+| `<PROVIDER>` | [Storage provider's](/web3/storage/overview#storage-providers) public key in 64 hexadecimal digits. |
+| `<AMOUNT>`   | Amount in Gram to attach to the wallet transfer.                                                    |
 
 <Callout type="caution">
-  The `rent-` commands prepare wallet transfers. Mainnet transfers are irreversible. Before signing, check the operation and amount, then confirm the destination on the intended network.
+  The `rent-` commands generate `ton://transfer/` links. The wallet sends the transfer after signing. Mainnet transfers are irreversible. Before signing, check the operation, amount, destination, and network.
 </Callout>
+
+#### `rent-storage`
+
+Requests a storage quote and prepares an update to the contract's provider list.
+
+```ton-storage noCopy
+rent-storage <BAG_ID> <OWNER> <PROVIDER> <AMOUNT>
+```
+
+**Prerequisites**
+
+If the client reports `Bag is not active for upload`, check `Header Loaded` and `Active` in [`info`](#info). The client needs the bag header and must have uploads enabled.
+
+**Confirmation**
+
+The client displays the daily price and proof interval, then asks `You agree?`. Enter `YES` to generate the transfer link. The client ignores case and declines the quote for any other answer.
+
+The update replaces the terms for this provider and keeps the others. It includes the entire provider list. Check for changes to the list before signing to avoid overwriting a newer update.
+
+#### `providers`
+
+Shows the contract address, balance, and provider status. The status request can start a provider's download.
+
+```ton-storage noCopy
+providers <BAG_ID> <OWNER>
+```
+
+`Just now` in `Last Proof At` can reflect the client's own check. To confirm that the contract recorded a new proof, compare successive results from `get_providers()`.
+
+#### `rent-topup`
+
+Prepares a transfer that adds `<AMOUNT>` to the contract balance.
+
+```ton-storage noCopy
+rent-topup <BAG_ID> <OWNER> <AMOUNT>
+```
+
+The client mistakenly prints the same withdrawal message as [`rent-withdraw`](#rent-withdraw). The top-up link contains only the `amount` query parameter.
+
+#### `rent-withdraw`
+
+Prepares a request to withdraw the entire available balance. The providers remain registered.
+
+```ton-storage noCopy
+rent-withdraw <BAG_ID> <OWNER> <AMOUNT>
+```
+
+`<AMOUNT>` specifies how much Gram to attach to the request. It does not limit the withdrawal. The link includes the withdrawal payload in `bin`.
 
 ## Bag format and verification
 
