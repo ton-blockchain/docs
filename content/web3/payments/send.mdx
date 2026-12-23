@@ -1,0 +1,89 @@
+---
+title: "How to send a channel payment"
+sidebarTitle: "Send a payment"
+pageKind: "how-to"
+---
+
+A sender with a payment channel to the recipient can pay directly. Otherwise, other nodes can forward the payment through a chain of channels called a _route_.
+
+## Prerequisites
+
+Each pair of neighbors on the route needs a [funded channel](/web3/payments/fund) on the same network. This example sends 1 Gram on [testnet](/start-here#mainnet-and-testnet) with [automatic deposits and withdrawals disabled](/web3/payments/run-node#review-automatic-balance-changes).
+
+For this example, use one active channel per pair and pause other activity on the route. The sender's node chooses the first active channel to the next peer with enough funds.
+
+## 1. Choose the route \[#choose-the-route]
+
+The interactive `send` command takes the [payment public key](/web3/payments/run-node#check-the-wallet-and-payment-key) of each node after the sender, in order. Check the recipient's key with the recipient over a trusted connection.
+
+### Pay a direct peer
+
+Check the active channels in the node's terminal with `list`.
+
+```text noCopy
+list
+```
+
+If the recipient's key appears in `with` for an [active channel](/web3/payments/fund#verify-both-sides-of-the-channel), the route needs only that key.
+
+### Pay through another node
+
+A node that forwards the payment is a _relay_. For a route through one relay, check that the sender has a channel to the relay and that the relay has a channel to the recipient.
+
+The route has the form `<RELAY_KEY>,<RECIPIENT_KEY>`. Replace both values with their keys. Keep the comma and omit spaces.
+
+## 2. Check capacity and fees \[#check-capacity-and-fees]
+
+Use `show` with the [local channel address](/web3/payments/fund#check-the-two-contract-addresses) from `list`.
+
+```text noCopy
+show
+<LOCAL_ADDRESS>
+```
+
+Find `TON` in `Balances to THEM`. The `avail` field shows how much the node can send. Record both participants' available balances before the payment.
+
+- A [direct payment](#pay-a-direct-peer) of 1 Gram needs 1 Gram on the sender's side.
+- With [one relay](#pay-through-another-node) charging 0.01 Gram, the sender needs 1.01 Gram. The relay needs 1 Gram to send to the recipient.
+
+For a longer route, agree on a single fee per relay that each relay accepts. Each node that forwards the payment needs the payment amount plus the fees for the remaining relays.
+
+## 3. Send the payment \[#send-the-payment]
+
+<Callout type="caution">
+  The node signs the full amount as soon as it receives the last answer. A wrong [route](#choose-the-route) can pay another recipient. Confirm that each key belongs to the intended node on [testnet](/web3/payments/run-node#select-testnet). Check the amount and [fees](#check-capacity-and-fees) before submitting.
+</Callout>
+
+In the sender's terminal, enter one line per prompt. For a direct payment, replace `<ROUTE>` with the recipient's key. The last three answers specify Gram, the amount, and the fee per relay.
+
+For the example with one relay, use the comma-separated route and replace the final `0` with `0.01`.
+
+```text noCopy
+send
+<ROUTE>
+TON
+1
+0
+```
+
+The message `virtual transfer requested` means the node queued the payment. The recipient's node requests collection automatically.
+
+With two or more relays, `total_amount` counts some fees more than once. For two relays at 0.01 Gram each, the node displays 1.03 Gram. The sender needs 1.02 Gram.
+
+## 4. Verify the result with the recipient \[#verify-the-result-with-the-recipient]
+
+Look for `our conditional executed, sent amounts` in the sender's log. Ask the recipient to check receipt using the same `key`, which identifies this virtual channel.
+
+Compare the balances before and after the payment. The recipient should have 1 Gram more available to send.
+
+With one relay, the sender should have 1.01 Gram less. The relay keeps the difference.
+
+## Check a pending payment before retrying
+
+<Callout type="caution">
+  Running [`send`](#send-the-payment) again creates a separate payment. A timeout alone does not establish that the first payment failed.
+</Callout>
+
+Use `show` with the local address. A payment under `Conditionals` → `from US (outgoing)` can still complete. The reserved amount reduces `avail` before the recipient collects it.
+
+If the entry has disappeared, [compare both participants' records](#verify-the-result-with-the-recipient). If the result is still unclear, reconcile the payment before sending another one.
