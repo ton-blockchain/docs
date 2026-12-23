@@ -55,10 +55,37 @@ The [HTTP API](/web3/storage/http-api#listener-and-authentication) can publish o
 
 #### Network address and identity
 
-- `Key` is the base64-encoded private key for the client's [ADNL identity](/foundations/network/adnl#adnl-address).
-- <span id="listen-addr" className="scroll-m-28">`ListenAddr`</span> sets the local UDP address and port. It defaults to `0.0.0.0:17555`.
-- <span id="external-ip" className="scroll-m-28">`ExternalIP`</span> is the public IP address without a port. The first-run TCP callback can detect it but does not check the advertised UDP port in `ListenAddr`. An empty address selects [client mode](#client-and-server-modes) for direct connections.
-- `NetworkConfigUrl` defaults to [TON's global configuration](https://ton-blockchain.github.io/global.config.json). If the download fails, the client uses the built-in configuration for mainnet, even if the URL points to testnet. A [local file](#network-and-discovery) prevents this fallback.
+<Param
+  name="Key"
+  type="string"
+>
+  The base64-encoded private key for the client's [ADNL identity](/foundations/network/adnl#adnl-address).
+</Param>
+
+<Param
+  name="ListenAddr"
+  id="client-listen-addr"
+  type="string"
+  default="0.0.0.0:17555"
+>
+  Sets the local UDP address and port. It defaults to `0.0.0.0:17555`.
+</Param>
+
+<Param
+  name="ExternalIP"
+  id="client-external-ip"
+  type="string"
+>
+  The public IP address without a port. The first-run TCP callback can detect it but does not check the advertised UDP port in `ListenAddr`. An empty address selects [client mode](#client-and-server-modes) for direct connections.
+</Param>
+
+<Param
+  name="NetworkConfigUrl"
+  type="string"
+  default="https://ton-blockchain.github.io/global.config.json"
+>
+  Defaults to [TON's global configuration](https://ton-blockchain.github.io/global.config.json). If the download fails, the client uses the built-in configuration for mainnet, even if the URL points to testnet. A [local file](#network-and-discovery) prevents this fallback.
+</Param>
 
 #### Download directory
 
