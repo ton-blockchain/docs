@@ -19,7 +19,7 @@ import { Tooltip } from '@/components/mdx/tooltip';
 import { CatchainVisualizer } from '@/snippets/catchain-visualizer';
 import { TvmInstructionTable } from '@/snippets/tvm-instruction-table';
 import { Param } from '@/components/mdx/param';
-import { ParamField, ResponseField } from '@/snippets/stub-components';
+import { ResponseField } from '@/snippets/stub-components';
 
 export function getMDXComponents(components?: MDXComponents): MDXComponents {
   return {
@@ -67,7 +67,6 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     CatchainVisualizer,
     TvmInstructionTable,
     // NOTE: dummy or shim components
-    ParamField,
     ResponseField,
     ...components,
   } satisfies MDXComponents;

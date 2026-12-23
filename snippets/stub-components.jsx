@@ -3,30 +3,6 @@
  * TODO: keep it as is or take from OpenAPI
  *
  * @param {{
- *    path: string,
- *    body: string,
- *    type: string,
- *    default: any,
- *    required: boolean,
- *    children: any,
- *  }} props
- */
-export const ParamField = ({ path = '', body = '', type = '', required = false, children }) => (
-  <div className="my-3">
-    <p className="font-mono text-sm">
-      <span className="font-bold">{path || body}</span>
-      {type && <span className="ml-2 opacity-70">{type}</span>}
-      {required && <span className="ml-2 text-red-500">required</span>}
-    </p>
-    {children}
-  </div>
-);
-
-/**
- * Shim component for the Mintlify -> Fumadocs migration.
- * TODO: keep it as is or take from OpenAPI
- *
- * @param {{
  *    name: string,
  *    type: string,
  *    required: boolean,
