@@ -2,315 +2,88 @@
 title: "TON Storage"
 sidebarTitle: "Overview"
 pageKind: "overview"
-description: "Distributed file storage for the TON Blockchain using torrent-like technology and on-chain payment contracts"
+description: "Peer-to-peer file storage on TON with optional smart contracts for storage payments and proof verification"
 ---
 
-TON Storage is a distributed file storage system on the TON Network. Files are shared using a torrent-like protocol, with optional on-chain smart contracts for paid storage guarantees. The TON Blockchain uses TON Storage to distribute archive copies of blocks and state snapshots.
+TON Storage is a distributed file storage system on the [TON network](/web3/overview). It uses a torrent-like protocol in which storage clients exchange data directly with one another as peers.
 
-The [storage provider guide](#run-a-storage-provider) below explains how to deploy, configure, and operate a TON Storage provider.
+## Use cases
+
+TON Storage assigns a single identifier to a file or directory packaged as a _bag_. Storage clients use the bag ID to discover peers and verify downloaded data. Publishers can share several kinds of content this way.
+
+- **Software releases**. A computer downloading a release can share the parts it has already received. The publisher no longer needs to send a full copy to every recipient.
+- **Static websites**. A single identifier covers a [directory of HTML files and other assets](/web3/sites/update#publish-and-test-the-new-bag). [TON Proxy](/web3/proxy/overview) retrieves the requested files and serves them to the browser.
+- **NFT images**. A collection can store its images in TON Storage and link to each file from the [NFT metadata](/contracts/standard/tokens/metadata#nft-metadata-attributes). The application displaying the NFT needs to support the link format.
+
+### Integration with TON DNS
+
+[TON DNS](/web3/dns/overview) lets a publisher associate a domain name such as `example.ton` with an identifier. The domain owner can update the name's [records](/web3/dns/overview#what-ton-dns-resolves) when the files change.
+
+- The [`storage` record](/web3/dns/manage#link-to-stored-files) identifies files for applications that look them up by name.
+- The [`site` record](/web3/dns/manage#point-the-domain-to-a-website) tells TON Proxy where to find the website.
+
+When either record points to files in TON Storage, it holds their identifier in a [`dns_storage_address` value](/web3/dns/reference#file-identifiers).
 
 ## Bags
 
-Files are organized into _bags_, each identified by a unique 256-bit `BagID` (the hash of the torrent info cell). A bag can contain a single file or a directory.
+Files are organized into _bags_, each identified by a unique 256-bit `BagID` (the [hash](/foundations/serialization/cells#standard-cell-representation-and-its-hash) of the torrent info [cell](/foundations/serialization/cells)). A bag can contain a single file or a directory.
 
-Files in a bag are split into **128 KiB chunks**. A Merkle tree built from SHA-256 hashes allows verification of individual chunks without downloading the full bag. Bag metadata can be exported as a metafile.
+The `TorrentInfo` cell summarizes the bag's contents and includes a description. Changing a file, its name, or the description produces a new [bag ID](/web3/storage/reference#bag-id), usually written as 64 hexadecimal digits.
+
+## Pieces and verification
+
+A [storage client](#storage-clients) builds a [header](/web3/storage/reference#header-fields) listing the names and sizes of the files in a [bag](#bags). It places the header before the file contents.
+
+The client divides this sequence of bytes into _pieces_. The [piece size](/web3/storage/reference#piece-size) depends on the amount of data. A piece can contain the end of one file and the start of the next.
+
+The client builds a [Merkle tree](/foundations/serialization/merkle) from the hashes of the pieces. The `TorrentInfo` cell stores the root hash. With a proof from the tree, another client can [verify a piece](/web3/storage/reference#proofs-and-piece-hashes) without downloading the rest of the bag.
 
 ## Peer discovery
 
-Nodes that store a bag register in the TON DHT under a key derived from the `BagID`. Clients query the DHT to find seeder addresses for a given bag.
+Computers sharing the same bag form a group of _peers_. A client looks up the group in TON's [distributed hash table (DHT)](/foundations/network/dht) under a key derived from the bag ID. It then looks up the network addresses of individual peers.
 
-## Storage daemon
+Peers tell one another which [pieces](#pieces-and-verification) they have. They exchange the pieces directly over [RLDP2](/foundations/network/rldp).
 
-`storage-daemon` is the official implementation, distributed as part of the TON software suite. To start:
+## File availability
 
-```bash
-storage-daemon -v 3 -C global.config.json -I <IP>:3333 -p 5555 -D storage-db
-```
+For a complete download, every piece must be available from at least one [peer](#peer-discovery). If the only computer with a copy goes offline, the bag ID still identifies the files, but no one can download them.
 
-There,
+A publisher can keep a storage client online or pay a [storage provider](#storage-providers) to keep another copy available.
 
-- `-v` - log verbosity, where `3` = INFO
-- `-C` - path to the global network config
-- `-I` - ADNL listen IP and port, where `<IP>` is the public or reachable address of the host
-- `-p` - TCP port for the console interface
-- `-D` - path to the daemon database — CLI keys are generated inside the `cli-keys/` subdirectory on first start
+## Storage clients
 
-### Manage bags
+The [`tonutils-storage` client](/web3/storage/reference#client) keeps track of the bags on a computer. Stopping the client interrupts transfers. On restart, the client resumes active transfers from its database.
 
-| Command                            | Description                                                |
-| ---------------------------------- | ---------------------------------------------------------- |
-| `create <path> -d "description"`   | Create a new bag from a file or directory                  |
-| `add-by-hash <hash> -d <dir>`      | Add a bag by its `BagID`                                   |
-| `add-by-meta <metafile> -d <dir>`  | Add a bag from a metafile                                  |
-| `list`                             | List all bags                                              |
-| `list --hashes`                    | List bags with their `BagID`s                              |
-| `get <BagID>`                      | Show full bag information                                  |
-| `get-peers <BagID>`                | Show peers connected for a bag                             |
-| `get-meta <BagID> <file>`          | Export the bag metafile                                    |
-| `download-pause <BagID>`           | Pause a download                                           |
-| `download-resume <BagID>`          | Resume a download                                          |
-| `priority-name <BagID> <name> <N>` | Set download priority for a file (0 = skip, 255 = highest) |
+### Managing bags
 
-To download only specific files from a bag, use the `--partial` flag when adding:
+A client can [create a bag from local files](/web3/storage/create) or [download a bag by ID](/web3/storage/download). The interactive [`download` command](/web3/storage/reference#download) requests the entire bag. The [HTTP API](/web3/storage/http-api#start-or-resume-a-download) also supports selecting individual files.
 
-```bash
-add-by-hash <BagID> --partial file1.txt file2.txt
-```
+### Seeding a bag
 
-Files not listed are assigned priority 0 and are not downloaded.
+_Seeding_ means sharing pieces with other peers. The client starts seeding a new bag from the original files. Moving or editing them can interrupt uploads.
 
 ## Storage providers
 
-A storage provider is a node that stores bags for a fee, backed by an on-chain smart contract. The provider system has two components:
+A storage provider keeps a copy of a bag online for a fee. A [smart contract](/start-here#smart-contracts) pays the provider for submitting periodic [proofs](/web3/storage/rent#check-the-proof-and-file-availability). Each proof covers one piece and cannot establish whether other peers can download the whole bag.
 
-- Smart contract: deployed on the TON Blockchain, stores the Merkle tree hash of each bag, issues proof challenges, and manages client payments.
-- `storage-daemon`: runs on the provider's machine, downloads bags, serves data to peers, and submits storage proofs to the contract.
+### Renting storage
 
-Provider workflow:
+A publisher who plans to take the original copy offline can arrange for a provider to keep sharing the bag.
 
-1. The provider deploys a main smart contract and shares its address with clients.
-1. A client creates a bag and sends a storage request to the provider contract.
-1. The provider contract deploys a per-bag storage contract and notifies the client.
-1. The provider downloads the bag and activates the per-bag contract.
-1. The client transfers payment. The provider submits periodic Merkle proofs to prove data possession.
-1. When the client balance reaches zero or either party closes the contract, remaining funds return to the client and the contract self-destructs.
+1. The publisher [requests a quote](/web3/storage/rent#request-a-quote) for the bag and checks the price and proof interval.
+1. The publisher [funds the storage contract](/web3/storage/rent#fund-the-storage-contract) from the wallet that will own it.
+1. The publisher's client [asks the provider to download the bag](/web3/storage/rent#ask-the-provider-to-start-the-download). The original copy must stay online until the download finishes.
 
-Storage pricing is expressed in **nanogram per megabyte per day**.
+The contract owner can [monitor the balance](/web3/storage/rent#monitor-the-balance-and-payments) and [change or remove a provider](/web3/storage/rent#change-or-remove-a-provider).
 
-## Integration with TON DNS
+### Provider responsibilities
 
-A `.ton` domain can point to a bag using the `dns_storage_address` record:
+[Running a storage provider](/web3/storage/run-provider) requires a publicly reachable server and a funded wallet. The provider service uses a separate storage client to download and share files.
 
-```tlb
-dns_storage_address#7473 bag_id:bits256 = DNSRecord;
-```
+The operator manages the service and its wallet.
 
-The `storage` record holds the [bag ID](#bags) for [files shared by name](/web3/dns/manage#link-to-stored-files). For a [website](/web3/dns/manage#point-the-domain-to-a-website), [TON Proxy](/web3/proxy/overview) looks up the bag ID in `site`. Both use the same [record format](/web3/dns/reference#file-identifiers).
+- Before accepting bags, the operator sets [capacity limits, prices, and proof intervals](/web3/storage/run-provider#set-capacity-and-prices).
+- For each contract, the operator checks [downloads and proof payments](/web3/storage/run-provider#monitor-contracts-and-proofs).
+- When [transferring earnings](/web3/storage/run-provider#transfer-provider-funds), the operator leaves enough in the wallet for proof transactions.
 
-## Ecosystem use cases
-
-- NFT metadata: NFT collections can reference off-chain media and metadata stored as bags, using the `BagID` as a stable content identifier. Individual files within a bag are addressed using the `tonstorage://<BagID>/path` URI scheme.
-- [Static TON Sites](/web3/sites/overview): a bag containing HTML and static assets can be served as a TON Site by combining TON Storage, [TON DNS](/web3/dns/overview), and TON Proxy.
-
-## Run a storage provider
-
-Run the `storage-daemon` in provider mode, deploy its main contract, and manage paid storage contracts.
-
-<Callout
-  type="danger"
-  title="Funds and provider data at risk"
->
-  Provider commands deploy contracts, transfer funds, close storage contracts, and may delete local bag files. Test the complete workflow on testnet first. Mainnet transactions and contract closures cannot be rolled back.
-
-  Keep independent backups of required files, verify every address and network, and use a small initialization transfer.
-</Callout>
-
-### Prerequisites
-
-- `storage-daemon` and `storage-daemon-cli` from the same [TON release](https://github.com/ton-blockchain/ton/releases/tag/v2026.08)
-- A global configuration file for the target network: [mainnet](https://ton-blockchain.github.io/global.config.json) or [testnet](https://ton-blockchain.github.io/testnet-global.config.json)
-- A funded wallet on the target network
-- A public IP address and reachable [ADNL](/foundations/network/adnl) port
-
-### Start provider mode
-
-1. Start the `storage-daemon` with `-P`:
-
-   ```bash
-   storage-daemon -v 3 -P \
-     -C <GLOBAL_CONFIG_PATH> \
-     -I <PUBLIC_IP>:<ADNL_PORT> \
-     -p <CONTROL_PORT> \
-     -D <STORAGE_DB_DIR> \
-   ```
-
-   There,
-
-   - `<GLOBAL_CONFIG_PATH>` is the target network's global configuration file.
-   - `<PUBLIC_IP>` and `<ADNL_PORT>` identify the public ADNL endpoint.
-   - `<CONTROL_PORT>` is the local CLI control port.
-   - `<STORAGE_DB_DIR>` is the daemon's persistent data directory.
-
-   On its first launch, the daemon creates CLI keys under `<STORAGE_DB_DIR>/cli-keys`.
-
-1. Connect `storage-daemon-cli` to the control interface:
-
-   ```bash
-   storage-daemon-cli \
-     -I 127.0.0.1:<CONTROL_PORT> \
-     -k <STORAGE_DB_DIR>/cli-keys/client \
-     -p <STORAGE_DB_DIR>/cli-keys/server.pub
-   ```
-
-### Deploy the provider contract
-
-Run the deployment command inside `storage-daemon-cli`:
-
-```bash
-deploy-provider
-```
-
-<Callout
-  type="danger"
-  title="Initialization transfer"
->
-  Use testnet for the first deployment. The command prints an address that requires a non-bounceable initialization message containing 1 GRAM. Verify the network and address before sending funds. A transfer to the wrong network or address cannot be recovered.
-</Callout>
-
-Do not attach a large balance to the initialization message. Verify the deployed provider:
-
-```bash
-get-provider-info
-```
-
-Fund the deployed provider contract separately to cover later transaction fees. Increase the balance only after verifying the deployment.
-
-### Configure capacity
-
-Set the maximum number and total size of managed storage contracts:
-
-```bash
-set-provider-config \
-  --max-contracts <MAX_CONTRACTS> \
-  --max-total-size <MAX_TOTAL_SIZE_BYTES>
-```
-
-There,
-
-- `<MAX_CONTRACTS>` is the maximum number of concurrent storage contracts.
-- `<MAX_TOTAL_SIZE_BYTES>` is the maximum combined bag size in bytes.
-
-### Configure contract terms
-
-Keep new requests disabled while configuring the on-chain terms:
-
-```bash
-set-provider-params --accept 0 \
-  --rate <RATE_NANOGRAM_PER_MB_DAY> \
-  --max-span <MAX_PROOF_SPAN_SECONDS> \
-  --min-file-size <MIN_BAG_SIZE_BYTES> \
-  --max-file-size <MAX_BAG_SIZE_BYTES>
-```
-
-There,
-
-- `<RATE_NANOGRAM_PER_MB_DAY>` is the price per megabyte per day in nanograms.
-- `<MAX_PROOF_SPAN_SECONDS>` is the maximum interval between storage proofs.
-- `<MIN_BAG_SIZE_BYTES>` and `<MAX_BAG_SIZE_BYTES>` define the accepted bag-size range.
-
-Omitted flags retain their prior values. Wait for each on-chain update and verify it with `get-provider-info` before submitting another update.
-
-Enable requests after verifying every parameter:
-
-```bash
-set-provider-params --accept 1
-```
-
-The daemon then downloads accepted bags, distributes them to peers, and submits storage proofs.
-
-### Request storage from a provider
-
-1. Inspect a provider's on-chain terms by its contract address:
-
-   ```bash
-   get-provider-params <PROVIDER_ADDRESS>
-   ```
-
-   The result states whether the provider accepts contracts, its bag-size limits, its rate, and its maximum proof interval.
-
-1. Create a bag with the [storage daemon bag commands](#manage-bags), record its `BagID`, and generate a request body:
-
-   ```bash
-   new-contract-message <BAG_ID> \
-     <MESSAGE_BODY_PATH> \
-     --query-id <QUERY_ID> \
-     --provider <PROVIDER_ADDRESS>
-   ```
-
-   There,
-
-   - `<BAG_ID>` is the bag's 256-bit identifier.
-   - `<MESSAGE_BODY_PATH>` receives the internal message body, not a complete message.
-   - `<QUERY_ID>` is an integer from `0` through `2^64 - 1`.
-
-   Large bags can take longer to process. Review the rate and proof interval printed by the command before sending the body. The provider contract rejects the request if its parameters change before processing.
-
-1. Send the generated body in a bounceable internal message to the provider contract. A successful deployment returns [`0xbf7bd0c1`](https://github.com/ton-blockchain/ton/blob/v2026.08/storage/storage-daemon/smartcont/constants.fc#L4) with the original query ID. After the provider downloads the bag and activates the contract, it returns [`0xd4caedcd`](https://github.com/ton-blockchain/ton/blob/v2026.08/storage/storage-daemon/smartcont/constants.fc#L5).
-
-### Monitor the client balance
-
-The storage contract deducts provider earnings from the client balance according to the configured rate. The initial balance comes from the storage request message. Any wallet can top up the storage contract with a transfer.
-
-Call [`get_storage_contract_data`](https://github.com/ton-blockchain/ton/blob/v2026.08/storage/storage-daemon/smartcont/storage-contract.fc#L222) to inspect the contract. Its second return value, `balance`, is the unpaid client balance.
-
-A storage contract can close when:
-
-- The provider declines it before activation.
-- Its client balance reaches `0`.
-- The provider closes it.
-- The client sends [`0x79f937ea`](https://github.com/ton-blockchain/ton/blob/v2026.08/storage/storage-daemon/smartcont/constants.fc#L3) with any 64-bit query ID from the client's wallet.
-
-### Operate active contracts
-
-List active contracts and their balances:
-
-```bash
-get-provider-info --contracts --balances
-```
-
-`Client$` is the unpaid client balance. The difference between `Contract$` and `Client$` is available provider earnings.
-
-Withdraw earnings from one per-bag storage contract managed by the provider:
-
-```bash
-withdraw <STORAGE_CONTRACT_ADDRESS>
-```
-
-Withdraw from every contract with at least 1 GRAM available:
-
-```bash
-withdraw-all
-```
-
-### Close a storage contract
-
-<Callout
-  type="caution"
-  title="Local bag files may be deleted"
->
-  Closing a contract may delete its local bag files when no other active contract uses the bag. Keep an independent copy before closing the contract. The on-chain closure cannot be rolled back.
-</Callout>
-
-Close one provider-managed contract:
-
-```bash
-close-contract <STORAGE_CONTRACT_ADDRESS>
-```
-
-Closing transfers available provider earnings to the main provider contract.
-
-### Transfer provider funds
-
-<Callout
-  type="danger"
-  title="Provider funds at risk"
->
-  Test transfers with a small amount on testnet. Verify the destination, amount, and network before sending. Mainnet transfers cannot be rolled back.
-</Callout>
-
-Transfer nanograms from the main provider contract:
-
-```bash
-send-coins <DESTINATION_ADDRESS> <AMOUNT_NANOGRAM>
-send-coins <DESTINATION_ADDRESS> <AMOUNT_NANOGRAM> --message "<MESSAGE>"
-```
-
-There,
-
-- `<DESTINATION_ADDRESS>` is the receiving account.
-- `<AMOUNT_NANOGRAM>` is the transferred amount in nanograms.
-- `<MESSAGE>` is an optional text message.
-
-### Protect provider data
-
-The `list` command shows all bags managed by the daemon. Do not remove these bags or use the provider daemon to manage unrelated bags. Keep independent copies of data that must remain available after a storage contract closes.
+When the provider stops serving a bag, automatic cleanup can delete its files. [Independent backups](/web3/storage/run-provider#protect-stored-files-during-cleanup) protect files the operator needs to keep.
