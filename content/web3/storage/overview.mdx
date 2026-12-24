@@ -11,7 +11,7 @@ TON Storage is a distributed file storage system on the [TON network](/web3/over
 
 TON Storage assigns a single identifier to a file or directory packaged as a _bag_. Storage clients use the bag ID to discover peers and verify downloaded data. Publishers can share several kinds of content this way.
 
-- **Software releases**. A computer downloading a release can share the parts it has already received. The publisher no longer needs to send a full copy to every recipient.
+- **Software releases**. A storage client downloading a release can share the [pieces](#pieces-and-verification) it has already received. The publisher no longer needs to send a full copy to every recipient.
 - **Static websites**. A single identifier covers a [directory of HTML files and other assets](/web3/sites/update#publish-and-test-the-new-bag). [TON Proxy](/web3/proxy/overview) retrieves the requested files and serves them to the browser.
 - **NFT images**. A collection can store its images in TON Storage and link to each file from the [NFT metadata](/contracts/standard/tokens/metadata#nft-metadata-attributes). The application displaying the NFT needs to support the link format.
 
@@ -40,13 +40,15 @@ The client builds a [Merkle tree](/foundations/serialization/merkle) from the ha
 
 ## Peer discovery
 
-Computers sharing the same bag form a group of _peers_. A client looks up the group in TON's [distributed hash table (DHT)](/foundations/network/dht) under a key derived from the bag ID. It then looks up the network addresses of individual peers.
+Storage clients sharing the same bag are _peers_. Together they form a [bag overlay](/web3/storage/reference#bag-overlay).
+
+A client uses a key derived from the bag ID to find peers in TON's [distributed hash table (DHT)](/foundations/network/dht). It then looks up the network addresses of individual peers.
 
 Peers tell one another which [pieces](#pieces-and-verification) they have. They exchange the pieces directly over [RLDP2](/foundations/network/rldp).
 
 ## File availability
 
-For a complete download, every piece must be available from at least one [peer](#peer-discovery). If the only computer with a copy goes offline, the bag ID still identifies the files, but no one can download them.
+For a complete download, every piece must be available from at least one [peer](#peer-discovery). If the last peer sharing a piece goes offline, the bag ID remains valid, but clients missing that piece cannot finish the download.
 
 A publisher can keep a storage client online or pay a [storage provider](#storage-providers) to keep another copy available.
 

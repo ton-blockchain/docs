@@ -4,7 +4,7 @@ sidebarTitle: "Reference"
 pageKind: "reference"
 ---
 
-This page describes the [client](#client), [client commands](#client-commands), and the [bag format and verification rules](#bag-format-and-verification).
+This page describes the [client](#client), [client commands](#client-commands), [bag format and verification](#bag-format-and-verification), and [peer discovery and piece requests](#peer-discovery-and-piece-requests).
 
 ## Client
 
@@ -364,3 +364,30 @@ Local creation can succeed with a smaller piece size or a larger header. Other c
 The client downloads the pieces containing the header first. For each piece, it checks the expected length and validates the [Merkle proof](/foundations/serialization/merkle) against the root hash.
 
 The [path to the leaf](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/client.go#L1089-L1140) uses one bit of the piece index per tree level, most significant bit first. Zero selects the left reference and one selects the right. The leaf must contain the SHA-256 hash of the received bytes.
+
+## Peer discovery and piece requests
+
+### Bag overlay
+
+Peers sharing a [bag](/web3/storage/overview#bags) form an _overlay_. To compute its short ID, the client sets the `name` field of `pub.overlay` to the 32 bytes of the bag ID. It then computes the SHA-256 hash of the [TL](https://core.telegram.org/mtproto/TL) serialization of `pub.overlay`, including the constructor ID.
+
+### Peer addresses
+
+The client makes two kinds of lookups in the [distributed hash table (DHT)](/foundations/network/dht).
+
+1. To find [overlay nodes](/foundations/network/dht#overlay-node-value-verification), the client uses the overlay's short ID, the key name `nodes`, and index `0`.
+1. To connect to a peer, the client looks up its network endpoints by [ADNL address](/foundations/network/adnl#adnl-address).
+
+Connected peers can introduce additional peers. They exchange updates about which pieces they have and use [RLDP2](/foundations/network/rldp) for the following [download requests](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/storage.go#L16-L20).
+
+### `storage.getTorrentInfo`
+
+Requests the bag metadata. The request has no arguments. The peer returns `storage.torrentInfo` with the [`TorrentInfo` cell](#the-torrentinfo-cell) serialized as a [bag of cells](/foundations/serialization/boc) in `data`.
+
+The client [checks the metadata](#metadata-and-size-limits) against the requested bag ID before using it.
+
+### `storage.getPiece`
+
+Requests one piece by its zero-based index, `piece_id`. The peer returns `storage.piece` with the piece bytes in `data` and the serialized Merkle proof in `proof`.
+
+The client [verifies the piece](#proofs-and-piece-hashes) against the root hash in `TorrentInfo`.
