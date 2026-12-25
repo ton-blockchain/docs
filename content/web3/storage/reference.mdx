@@ -4,7 +4,7 @@ sidebarTitle: "Reference"
 pageKind: "reference"
 ---
 
-This page describes the [storage client](#client), [client commands](#client-commands), [bag format and verification](#bag-format-and-verification), [peer discovery and piece requests](#peer-discovery-and-piece-requests), and [provider settings](#provider).
+This page describes the [storage client](#client), [client commands](#client-commands), [bag format and verification](#bag-format-and-verification), [peer discovery and piece requests](#peer-discovery-and-piece-requests), [provider settings](#provider), and the [v1 storage contract](#contract-v1).
 
 ## Client
 
@@ -627,7 +627,7 @@ The configuration file stores two base64-encoded [Ed25519](https://www.rfc-edito
   name="ProviderKey"
   type="string"
 >
-  Signs storage proofs and controls a [V3R2 wallet](/contracts/standard/wallets/history#wallet-v3).
+  Signs [storage proofs](#storage-proofs) and controls a [V3R2 wallet](/contracts/standard/wallets/history#wallet-v3).
 </Param>
 
 #### Network addresses
@@ -715,7 +715,7 @@ The following limits apply to the provider.
   type="string"
   default="0.0001"
 >
-  The minimum rate in Gram per MiB per day. The default is the string `"0.0001"`.
+  The minimum [rate](#rate-and-proof-interval) in Gram per MiB per day. The default is the string `"0.0001"`.
 </Param>
 
 <Param
@@ -761,7 +761,7 @@ A rate request includes the bag size in bytes. The response gives the [rate and 
 
 #### Contract status requests
 
-A request includes the contract address and a byte position. For a new contract, a request can start a download. The response reports one of these states.
+A request includes the [contract address](#contract-address-and-initial-data) and a byte position. For a new contract, a request can start a download. The response reports one of these states.
 
 - `resolving` means no file data is available yet.
 - `downloading` reports a partial download.
@@ -777,7 +777,7 @@ The [storage client](/web3/storage/http-api#sign-a-provider-association) signs t
 
 #### Admission checks
 
-The service checks the v1 code, the provider entry, and local limits. Admission requires at least 0.08 Gram in available funds and a full interval reward of at least 0.05 Gram. Restarting a stopped contract also requires enough funds to cover that reward.
+The service checks the v1 code, the [provider entry](#provider-dictionary), and local limits. Admission requires at least 0.08 Gram in available funds and a [full interval reward](#payment-calculation) of at least 0.05 Gram. Restarting a stopped contract also requires enough funds to cover that reward.
 
 #### Downloads and proof submission
 
@@ -810,3 +810,75 @@ withdraw <AMOUNT> <ADDRESS>
 ```
 
 `<AMOUNT>` is in Gram and `<ADDRESS>` is the recipient's user-friendly address. A successful transfer prints the transaction hash in base64.
+
+## Contract (v1)
+
+### Contract address and initial data
+
+A contract pays storage providers for one bag. The client derives its [basechain address](/foundations/addresses/overview#workchain-id) from the [`StateInit`](/foundations/messages/deploy) containing the v1 code and initial data.
+
+#### Bag and owner
+
+The [data cell](https://github.com/xssnick/tonutils-storage-provider/blob/v0.4.5/pkg/contract/v1.go#L17-L28) contains the following fields in order.
+
+1. The 256-bit [bag ID](#bag-id).
+1. An empty [dictionary](/foundations/tlb/complex-and-non-trivial-examples#hashmap) of providers.
+1. The owner's [address](/foundations/addresses/overview#internal-addresses).
+1. The total size in bytes including the header, as `uint64`.
+1. The piece size in bytes, as `uint32`.
+1. The 256-bit Merkle root hash.
+1. The tree depth, initially `0`, as `uint8`.
+
+#### Provider dictionary
+
+The provider list arrives in a separate message. Changing the list leaves the contract address unchanged.
+
+The contract indexes providers by 256-bit public key. Each [stored entry](https://github.com/xssnick/tonutils-contracts/blob/1fa35d6f761ee99477524c71331047baff2825ae/contracts/storage/storage-contract.fc#L203-L215) contains the following fields.
+
+1. The next byte position to prove, as `uint64`.
+1. The last accepted proof time in Unix seconds, as `uint32`.
+1. A `uint64` _nonce_, a value that changes after each accepted proof.
+1. A reference to the provider's terms, a maximum interval in seconds as `uint32` followed by the rate as [`Coins`](/foundations/tlb/simple-examples#varuinteger-n).
+
+### Contract balance and rewards
+
+#### Rate and proof interval
+
+Each provider's rate specifies the cost of storing 1 MiB for one day in nanograms. One Gram equals 1,000,000,000 nanograms. The proof interval limits how many seconds of storage each proof pays for.
+
+#### Payment calculation
+
+The [contract](https://github.com/xssnick/tonutils-contracts/blob/1fa35d6f761ee99477524c71331047baff2825ae/contracts/storage/storage-contract.fc#L97-L134) multiplies the [bag size](#bag-and-owner) in bytes by the rate and the number of seconds since the last proof, capped at the provider's interval. It divides the result by `86,400 × 1,048,576` and rounds down to whole nanograms.
+
+For example, at 1 Gram per MiB per day, a bag of 867,102 bytes earns 17,227,768 nanograms over 30 minutes if the interval and balance cover that payment.
+
+#### Reserves and fees
+
+The contract excludes the value attached to the proof message and reserves 0.005 Gram. The reward cannot exceed the remaining balance. The provider receives the reward and any unused part of the incoming payment after transaction fees.
+
+### Incoming messages
+
+The contract ignores [bounced messages](/foundations/messages/internal#bounces). Other senders must be in [workchain](/start-here#workchains-and-shards) 0. An empty body or a 32-bit zero adds funds.
+
+The following operations start with a 32-bit unsigned operation code and a 64-bit unsigned query ID.
+
+#### Provider list updates
+
+Only the owner can send `modify_providers` (`0x3dc680ae`). The payload is a dictionary keyed by provider public key. Each value contains the interval and rate inline.
+
+<Callout type="caution">
+  This message replaces the entire list. An omitted provider loses its entry, and changing its terms resets its proof history. Before signing, compare the proposed list with the current one and include every provider to keep.
+</Callout>
+
+#### Storage proofs
+
+The `proof_storage` message (`0x48f548ce`) contains these fields after the query ID.
+
+1. The provider's 256-bit public key.
+1. A 512-bit signature.
+1. The 64-bit nonce.
+1. A reference to a [Merkle proof](/foundations/serialization/merkle). The contract receives no file bytes.
+
+#### Owner withdrawals
+
+Only the owner can send `withdraw_owner` (`0x61fff683`). The body ends after the query ID. The contract returns the [available balance](#reserves-and-fees) and keeps the provider list.
