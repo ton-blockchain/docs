@@ -1,0 +1,59 @@
+---
+title: "TON Payment Network reference"
+sidebarTitle: "Reference"
+pageKind: "reference"
+---
+
+This page describes startup options for the TON payment node.
+
+## Node
+
+### Command-line options
+
+The [Linux binaries](https://github.com/xssnick/ton-payment-network/releases/tag/v1.3.2) for the TON payment node (v1.3.2) accept these startup options.
+
+#### Startup and scanning
+
+<Param
+  name="-config"
+  type="string"
+  default="payment-network-config.json"
+>
+  Reads this JSON file or creates it if missing. Defaults to `payment-network-config.json`. An empty path stops startup.
+</Param>
+
+<Param
+  name="-daemon"
+  type="boolean"
+  default={false}
+>
+  Disables terminal commands. Defaults to `false`.
+</Param>
+
+<Param
+  name="-web-conn-info"
+  type="boolean"
+  default={false}
+>
+  Prints the [ADNL](/foundations/network/adnl#peer-identity) and payment public keys, in that order, then exits before connecting to the blockchain. Defaults to `false`.
+</Param>
+
+<Param
+  name="-use-block-scanner"
+  type="boolean"
+  default={false}
+>
+  Scans blocks instead of following each channel contract separately. Defaults to `false`. The node recommends block scanning when the database contains more than 16 channels.
+</Param>
+
+<Callout type="caution">
+  Starting too far ahead can skip a channel closure and leave too little time to respond. Keep `-force-block` at `0` to resume from the saved position.
+</Callout>
+
+<Param
+  name="-force-block"
+  type="integer"
+  default={0}
+>
+  Overrides the starting point for the block scanner with a positive 32-bit unsigned [masterchain](/foundations/glossary#masterchain) block sequence number. The default is `0`, which preserves the saved starting point.
+</Param>
