@@ -239,3 +239,81 @@ The generator creates separate 32-byte seeds and stores them as base64 strings.
 >
   Defaults to `./payment-node-db`. This [LevelDB](https://github.com/google/leveldb) directory holds channel state and pending tasks. A relative path starts at the working directory.
 </Param>
+
+#### Network and peer discovery
+
+<Param
+  name="NetworkConfigUrl"
+  type="string"
+  default="https://ton-blockchain.github.io/global.config.json"
+>
+  Defaults to [the mainnet configuration](https://ton-blockchain.github.io/global.config.json). The node downloads it at startup and stops if the download fails. [Testnet](/web3/payments/run-node#select-testnet) uses a separate configuration, keys, and database.
+</Param>
+
+<Param
+  name="SecureProofPolicy"
+  type="boolean"
+  default={false}
+>
+  Defaults to `false`. The [liteserver](/nodes/overview#full-node-modes) client uses the fast proof policy by default. With `true`, it uses the secure policy and the trusted block from the network configuration.
+</Param>
+
+<Param
+  name="ExternalIP"
+  type="string"
+>
+  Public IP address without a port. On the first run, a TCP probe can fill this field. An empty address selects client mode.
+</Param>
+
+<Param
+  name="NodeListenAddr"
+  type="string"
+  default="0.0.0.0:17555"
+>
+  With a public IP address, the node listens on this UDP address. The default is `0.0.0.0:17555`.
+</Param>
+
+The probe cannot confirm UDP reachability. [Incoming connections](/web3/payments/run-node#configure-incoming-connections) require the advertised port to reach the node.
+
+Peers look up the payment public key in the distributed hash table. The result identifies the ADNL peer. The nodes exchange messages over RLDP2.
+
+#### Monitoring and local services
+
+<Param
+  name="MetricsListenAddr"
+  type="string"
+  default="127.0.0.1:8097"
+>
+  Defaults to `127.0.0.1:8097` and serves [Prometheus](https://prometheus.io/) metrics at `/metrics`. An empty address disables the server.
+</Param>
+
+<Param
+  name="MetricsNamespace"
+  type="string"
+  default=""
+>
+  Sets the metric name prefix. It defaults to an empty string.
+</Param>
+
+<Param
+  name="APIListenAddr"
+  type="string"
+  default="127.0.0.1:8096"
+>
+  Defaults to `127.0.0.1:8096`. The binary uses [`-api`](#api) for the actual listen address.
+</Param>
+
+<Param
+  name="WebhooksSignatureHMACSHA256Key"
+  type="string"
+>
+  Contains the text key for signing notifications.
+</Param>
+
+<Param
+  name="WebTransportListenAddr"
+  type="string"
+  default=""
+>
+  Controls a separate web transport. It defaults to an empty string, which disables it.
+</Param>
