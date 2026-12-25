@@ -176,7 +176,7 @@ Each entry in `NodesPool` is an object with the following fields.
 
 ### Relay payment terms
 
-Each [`Payment`](#payment) object specifies the asset, the price per packet, and the nodes that receive payments. The asset must be enabled in the client's payment settings. The default is Gram. A relay can specify a jetton or an extra currency, but [cannot combine them](https://github.com/xssnick/ton-payment-network/blob/v1.2.3/tonpayments/api.go#L44-L68).
+Each [`Payment`](#payment) object specifies the asset, the price per packet, and the nodes that receive payments. The asset must be enabled in the [client's payment settings](#channels-config). The default is Gram. A relay can specify a jetton or an extra currency, but [cannot combine them](https://github.com/xssnick/ton-payment-network/blob/v1.2.3/tonpayments/api.go#L44-L68).
 
 <Param
   name="JettonMaster"
@@ -248,4 +248,96 @@ Each entry in `Chain` describes one payment node. Capacity limits and minimum fe
   type="number"
 >
   Sets the fee as a percentage of the capacity at this node. The client [calculates fees](https://github.com/ton-blockchain/adnl-tunnel/blob/v0.1.8/tunnel/regularOutTunnel.go#L357-L410) from the last node back to the first. It rounds the percentage fee down to the smallest unit, then uses the higher of that fee and the minimum.
+</Param>
+
+## Tunnel payment settings
+
+The [`Payments`](#payments) object in `TunnelConfig` belongs to the proxy client. This client uses [TON Payment Network v1.2.3](https://github.com/ton-blockchain/adnl-tunnel/blob/v0.1.8/go.mod). A [paid route](/web3/proxy/tunnel#check-payment-compatibility-and-costs) requires compatible payment nodes.
+
+<Callout type="caution">
+  Anyone with the wallet key can spend its funds. Keep `config.json` and the current channel database private and back them up together.
+</Callout>
+
+The three private keys are base64-encoded 32-byte Ed25519 seeds.
+
+<Param
+  name="ADNLServerKey"
+  type="string"
+>
+  Identifies the payment node on the [ADNL network](/foundations/network/adnl).
+</Param>
+
+<Param
+  name="PaymentsNodeKey"
+  type="string"
+>
+  Signs payment channel updates.
+</Param>
+
+<Param
+  name="WalletPrivateKey"
+  type="string"
+>
+  Controls the [Highload Wallet V3](/contracts/standard/wallets/highload/v3/specification) that funds the channels.
+</Param>
+
+<Param
+  name="DBPath"
+  type="string"
+  default="./payments-db/"
+>
+  Specifies the directory for channel state. Defaults to `./payments-db/`.
+</Param>
+
+<Param
+  name="SecureProofPolicy"
+  type="boolean"
+  default={false}
+>
+  Defaults to `false`. The tunnel client [uses fast proof checking](https://github.com/ton-blockchain/adnl-tunnel/blob/v0.1.8/tunnel/setup.go#L140-L165) regardless of this setting.
+</Param>
+
+<Param
+  name="ChannelsConfig"
+  type="object"
+>
+  Sets channel terms and supported assets. By default, `SupportedCoins` enables Gram, disables the example jetton, and lists no extra currencies.
+</Param>
+
+### Channel selection
+
+Before opening a payment channel, the client [checks for an open channel with the first payment node](https://github.com/ton-blockchain/adnl-tunnel/blob/v0.1.8/tunnel/setup.go#L527-L565). This check ignores the asset. A channel for a different asset can prevent the client from opening the channel it needs.
+
+When the client opens a virtual channel, the payment node [checks the asset and available balance](https://github.com/xssnick/ton-payment-network/blob/v1.2.3/tonpayments/api.go#L196-L233). The balance must cover the capacity and fees.
+
+### Automatic deposits
+
+<Callout type="caution">
+  The client can deposit funds repeatedly without asking for confirmation. Each channel has its own target. Limit the funds in the tunnel wallet to the amount budgeted for all channels and fees.
+</Callout>
+
+For Gram, `ChannelsConfig.SupportedCoins.Ton.BalanceControl` sets these thresholds. The [balance controller](https://github.com/xssnick/ton-payment-network/blob/v1.2.3/tonpayments/service.go#L388-L454) accounts for funds on hold. Existing commitments can raise the deposit threshold and target.
+
+<Param
+  name="DepositWhenAmountLessThan"
+  type="string"
+  default="1"
+>
+  A balance below this amount triggers a deposit. Defaults to `"1"` Gram.
+</Param>
+
+<Param
+  name="DepositUpToAmount"
+  type="string"
+  default="3"
+>
+  The target balance after a deposit. Defaults to `"3"` Gram.
+</Param>
+
+<Param
+  name="WithdrawWhenAmountReached"
+  type="string"
+  default="0"
+>
+  The withdrawal threshold. The default of `"0"` disables automatic withdrawals.
 </Param>
