@@ -2,137 +2,73 @@
 title: "TON Proxy"
 sidebarTitle: "Overview"
 pageKind: "overview"
-description: "HTTP-to-ADNL bridge for accessing and hosting TON Sites from a conventional browser"
+description: "HTTP access to TON Sites hosted in TON Storage or behind a reverse proxy"
 ---
 
-TON Proxy is an HTTP-to-ADNL bridge that allows ordinary web browsers to access TON Sites. It is implemented by the `rldp-http-proxy` binary, which operates as a forward proxy for clients and as a reverse proxy for servers hosting TON Sites.
+TON Proxy is a bridge between HTTP and [ADNL](/foundations/network/adnl), TON's peer-to-peer network protocol. It lets ordinary web browsers access [TON Sites](/web3/sites/overview) without implementing ADNL.
 
 ## How TON Proxy works
 
-`rldp-http-proxy` runs locally and listens for HTTP requests from a web browser. When a request arrives for a `.ton` domain, the proxy resolves it via TON DNS to an ADNL address, then forwards the HTTP request over RLDP to the target TON Site.
+The browser sends its HTTP request to the configured proxy, which can [run on the same computer](/web3/proxy/run). Depending on how the site is hosted, the proxy retrieves a file from [TON Storage](/web3/storage/overview) or forwards the request to the site's reverse proxy. In both cases, the proxy returns an HTTP response to the browser.
 
-By default the forward proxy only intercepts requests for `.ton`, `.adnl`, and `.bag` hostnames; all other requests pass through unchanged. Setting `-P YES` makes the proxy intercept all HTTP requests regardless of suffix.
+### Forward proxy
 
-### Forward proxy (client-side)
+A _forward proxy_ acts on behalf of the visitor. The [`tonutils-proxy` client](/web3/proxy/reference) listens for HTTP requests on `127.0.0.1:8080` by default. The [browser settings](/web3/proxy/run#configure-the-browsers-http-proxy) determine which requests reach it.
 
-To start a local forward proxy:
+By default, the client also forwards [ordinary HTTP requests](/web3/proxy/reference#ordinary-http-requests-and-connect) outside TON. The [`-no-http` option](/web3/proxy/reference#no-http) blocks those requests.
 
-```bash
-rldp-http-proxy -p 8080 -c 3333 -C global.config.json
+### Domain names and direct addresses
+
+For `http://example.ton/docs/`, the forward proxy looks up the [`site` record](/web3/dns/manage#point-the-domain-to-a-website) for `example.ton` in [TON DNS](/web3/dns/overview). The record contains either a bag ID for a collection of files in TON Storage or an ADNL address for a reverse proxy in front of a web server.
+
+A publisher can also share a [direct address](/web3/proxy/reference#direct-addresses). The suffix `.bag` identifies a bag and `.adnl` identifies a server, yet both would work without a domain name.
+
+```mermaid
+graph TD
+  browser[Browser] -->|HTTP| forward[Forward proxy]
+  forward -->|Bag ID| storage[TON Storage peers]
+  forward -->|ADNL address| reverse[Reverse proxy]
+  reverse -->|HTTP| server[Web server]
 ```
 
-Configure the browser to use `127.0.0.1:8080` as an HTTP proxy. TON Sites are then reachable by their `.ton` domain names.
+### Static files in TON Storage
 
-| Flag           | Long form           | Description                                                              |
-| -------------- | ------------------- | ------------------------------------------------------------------------ |
-| `-p <port>`    | `--port`            | HTTP listening port for browser connections                              |
-| `-c <port>`    | `--client-port`     | UDP port for client ADNL queries                                         |
-| `-C <file>`    | `--global-config`   | Path to the TON global network config file                               |
-| `-P <YES\|NO>` | `--proxy-all`       | Proxy all HTTP requests, not only `.ton`, `.adnl`, `.bag` (default `NO`) |
-| `-S <adnl>`    | `--storage-gateway` | ADNL address of a TON Storage gateway for `.bag` resolution              |
-| `-D <path>`    | `--db`              | Database root path                                                       |
-| `-d`           | `--daemonize`       | Daemonize the process                                                    |
-| `-l <file>`    | `--logname`         | Log file path                                                            |
+The forward proxy's built-in storage client retrieves the [pieces](/web3/storage/overview#pieces-and-verification) needed for the requested file from peers that share the [bag](/web3/storage/overview#bags). The publisher needs no web server.
 
-## Reverse proxy mode
+The [file path](/web3/proxy/reference#paths-and-content-types) matters. The proxy serves `index.html` for `/`, but `/docs/` **does not** open `/docs/index.html` — a link to that file must include its name.
 
-`rldp-http-proxy` also operates as a reverse proxy for servers hosting TON Sites. In this mode it accepts inbound ADNL connections and forwards HTTP requests to a local or remote web server. Two implementations are available.
+### Reverse proxy
 
-### Use rldp-http-proxy
+A _reverse proxy_ accepts requests on behalf of a web server. The publisher runs [`tonutils-reverse-proxy`](/web3/sites/reference) in front of the [web server](/web3/sites/web-server). The domain owner can then [point the domain to that site](/web3/sites/domain).
 
-`rldp-http-proxy` is the reverse proxy from the official TON monorepo. Key generation is manual.
+The forward proxy uses the reverse proxy's [ADNL address](/foundations/network/adnl#adnl-address) to look up its network endpoints in the [distributed hash table (DHT)](/foundations/network/dht). It sends the HTTP request over [RLDP2](/foundations/network/rldp#rldp-http), which delivers data reliably over ADNL.
 
-**Step 1.** Generate a persistent ADNL address:
-
-```bash
-mkdir keyring
-utils/generate-random-id -m adnlid
-```
-
-The command prints two values to stdout: the hex address and its user-friendly form:
-
-```text
-45061C1D4EC44A937D0318589E13C73D151D1CEF5D3C0E53AFBCF56A6C2FE2BD vcqmha5j3ceve35ammfrhqty46rkhi455otydstv66pk2tmf7rl25f3
-```
-
-It also writes the private key to a file named after the hex address. Move it into the keyring directory:
-
-```bash
-mv 45061C1D* keyring/
-```
-
-**Step 2.** Start the reverse proxy, using the user-friendly ADNL address from step 1:
-
-```bash
-rldp-http-proxy -a <ip>:3333 -L '*' -C global.config.json -A <adnl-address> -d -l tonsite.log
-```
-
-| Flag                                  | Description                                                                    |
-| ------------------------------------- | ------------------------------------------------------------------------------ |
-| `-a <ip>:<port>`                      | Public IP and UDP port for inbound ADNL connections (published to the TON DHT) |
-| `-A <adnl-address>`                   | ADNL address generated in step 1                                               |
-| `-L <hostname>[:<ports>]`             | Forward requests for `<hostname>` to `127.0.0.1` (default ports: 80, 443)      |
-| `-R <hostname>[:<ports>]@<ip>:<port>` | Forward requests for `<hostname>` to a remote HTTP server at `<ip>:<port>`     |
-| `-C <file>`                           | Path to the TON global network configuration file                              |
-| `-D <path>`                           | Database root path                                                             |
-| `-d`                                  | Daemonize the process                                                          |
-| `-l <file>`                           | Log file path                                                                  |
-
-### Use `tonutils-reverse-proxy`
-
-`tonutils-reverse-proxy` is a Go implementation that handles key generation and domain linking automatically.
-
-**Install on Linux:**
-
-```bash
-wget https://github.com/tonutils/reverse-proxy/releases/latest/download/tonutils-reverse-proxy-linux-amd64
-chmod +x tonutils-reverse-proxy-linux-amd64
-```
-
-To build from source:
-
-```bash
-git clone https://github.com/tonutils/reverse-proxy
-cd reverse-proxy && make build
-```
-
-Run with the target `.ton` domain:
-
-```bash
-./tonutils-reverse-proxy --domain <domain>.ton
-```
-
-On first run, the proxy generates a persistent ADNL key pair. With `--domain`, it can [request a change to the domain's website address](/web3/sites/overview#domain-assignment).
-
-The web server must listen on `http://127.0.0.1:80`. The proxy adds two headers to each forwarded request:
-
-- `X-Adnl-Ip`: the IP address of the connecting client as seen by the ADNL network.
-- `X-Adnl-Id`: the ADNL node ID of the connecting client.
-
-### Domain assignment
-
-The [domain owner](/web3/dns/overview#domain-ownership) can [point a `.ton` domain to the server](/web3/dns/manage#point-the-domain-to-a-website) using the [ADNL address](/foundations/network/adnl#adnl-address) that `tonutils-reverse-proxy` prints as `hex_address`.
+The reverse proxy forwards the request to the web server and sends the response back. For example, the server can generate the page for `/docs/` when the request arrives.
 
 ## Security and privacy
 
-All traffic between the proxy and the TON Site is encrypted at the ADNL layer. The server is authenticated by its ADNL address, derived from its public key.
+ADNL encrypts traffic between peers. The [forward proxy](#forward-proxy) checks the reverse proxy's public key against its ADNL address. This check identifies the peer, but it **does not** reveal the site owner.
 
-The server IP is published to the TON DHT for ADNL routing but is not exposed at the HTTP layer. The proxy does not forward client network information to the upstream web server.
+### What the proxy and the site can see
 
-## Response headers
+The browser sends HTTP requests to the forward proxy in plain text. A remote proxy operator can read the URL, headers, and body. A local proxy keeps this part of the connection on the visitor's computer.
 
-The proxy adds version headers to all responses.
+The proxy adds the connecting client's IP address to [`X-Forwarded-For`](/web3/proxy/reference#request-headers). For a local connection, this is usually `127.0.0.1`. The [reverse proxy](#reverse-proxy) also passes its peer's network address and ADNL identity to the web server in [request headers](/web3/sites/reference#request-and-response-headers).
 
-| Header                    | Added by                    | Value format                  |
-| ------------------------- | --------------------------- | ----------------------------- |
-| `Ton-Proxy-Site-Version`  | Reverse proxy (server-side) | `Commit: <sha>, Date: <date>` |
-| `Ton-Proxy-Entry-Version` | Forward proxy (client-side) | `Commit: <sha>, Date: <date>` |
+The reverse proxy [publishes its network endpoints](/web3/sites/reference#address-publication-and-refresh) in the DHT. The [response headers](/web3/proxy/reference#response-headers) can identify its software build.
 
-The proxy also supports the HTTP `CONNECT` method, which enables WebSocket connections and other TCP-based protocols to be tunneled over ADNL.
+### TON Tunnel
 
-## Related components
+[TON Tunnel](/web3/proxy/tunnel) routes the forward proxy's ADNL traffic through one or more _relays_. The last relay, or _exit_, contacts the destination. The destination sees the exit's network address.
 
-- **ADNL**: the abstract datagram network layer used to reach TON Sites by their abstract address.
-- **RLDP**: the reliable large datagram protocol over ADNL that carries HTTP requests and responses.
-- [TON Sites](/web3/sites/overview): web services accessible through TON Proxy.
-- [TON DNS](/web3/dns/overview): resolves `.ton` domain names to ADNL addresses for request routing.
+The tunnel leaves the HTTP headers and contents intact. A site can still recognize a visitor from cookies or a signed-in account.
+
+<Callout type="note">
+  Some relays [charge for traffic](/web3/proxy/reference#relay-payment-terms).
+</Callout>
+
+## See also
+
+- [TON DNS](/web3/dns/overview)
+- [TON Storage](/web3/storage/overview)
+- [TON Sites](/web3/sites/overview)
