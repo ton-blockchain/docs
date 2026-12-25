@@ -4,7 +4,7 @@ sidebarTitle: "HTTP API"
 pageKind: "reference"
 ---
 
-This page describes the channel endpoints of the [TON payment node](https://github.com/xssnick/ton-payment-network/tree/v1.3.2/tonpayments/api) (v1.3.2).
+This page describes the channel endpoints and payment notifications of the [TON payment node](https://github.com/xssnick/ton-payment-network/tree/v1.3.2/tonpayments/api) (v1.3.2).
 
 ## Access and authentication
 
@@ -244,3 +244,42 @@ The [interactive `sign` command](/web3/payments/reference#sign) returns an encry
 | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | JSON body | [`key` and `state`](#save-a-signed-payment-state)                                                                                                  |
 | `200`     | `{"success":true}` means the node requested collection of the latest known amount on the incoming side. The underlying payment channel stays open. |
+
+## Webhooks
+
+With [`-api`](/web3/payments/reference#api) and [`-webhook`](/web3/payments/reference#webhook) set, the node sends HTTP POST notifications to the configured URL. The sender encodes the body as JSON without setting `Content-Type`.
+
+| Field        | Meaning                                                                                     |
+| ------------ | ------------------------------------------------------------------------------------------- |
+| `id`         | Identifier for the notification                                                             |
+| `type`       | Event type for a [channel](#channel-events) or a [virtual channel](#virtual-channel-events) |
+| `data`       | Object describing the event                                                                 |
+| `event_time` | [Timestamp](#amounts-and-deadlines) when the node queued the notification                   |
+
+### Signature and acknowledgment
+
+The `Signature` header contains a [base64](#addresses-and-keys) [HMAC-SHA256](https://nodejs.org/docs/latest-v24.x/api/crypto.html#cryptocreatehmacalgorithm-key-options) of the raw request body, including the final newline. The key is the literal text of `WebhooksSignatureHMACSHA256Key` from the [node configuration](/web3/payments/reference#monitoring-and-local-services). Decoding that text from base64 changes the key.
+
+The receiver checks the signature before parsing the body. After saving the event, it acknowledges delivery with HTTP 200 and `{"success":true}`.
+
+### Channel events
+
+For `onchain-channel-event`, `data` is a [channel object](#get-a-channel). It describes the node's view when it queued the event.
+
+### Virtual channel events
+
+For `virtual-channel-event`, `data.virtual_channel` is a [virtual channel object](#get-a-virtual-channel). The value of `data.event_type` identifies the change.
+
+- `open` can describe an incoming, outgoing, or forwarded payment.
+- `close` records closure. The recipient of a payment signed in full can receive this event without an earlier `open`.
+- `remove` reports release of a reservation. The attached status can still reflect an earlier state.
+
+<Callout type="caution">
+  A relay can also receive a `close` event. Before crediting an order, match the virtual channel key to the customer and verify the actual increase in the receiving balance. A signed total of zero also produces a close event.
+</Callout>
+
+### Retries and duplicate deliveries
+
+The sender allows ten seconds for a response. After a timeout, a status other than 200, or an invalid acknowledgment, the node schedules another attempt one second later.
+
+Use `id` to recognize a repeated delivery and acknowledge it again. A single payment can produce several notifications with different IDs. The notification ID cannot identify an order.
