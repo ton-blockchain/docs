@@ -10,9 +10,25 @@ This page describes the [client](#client), [client commands](#client-commands), 
 
 ### Startup and data directory
 
-The [Linux release](https://github.com/xssnick/tonutils-storage/releases/tag/v1.5.5) of `tonutils-storage` (v1.5.5) includes binaries for AMD64 and ARM64. The `-version` flag prints the build version and exits. The client needs a connection to a [liteserver](/nodes/overview#full-node-modes) at startup, even to create a [bag](/web3/storage/overview#bags) from local files.
+The [Linux release](https://github.com/xssnick/tonutils-storage/releases/tag/v1.5.5) of `tonutils-storage` (v1.5.5) includes binaries for AMD64 and ARM64. The client needs a connection to a [liteserver](/nodes/overview#full-node-modes) at startup, even to create a [bag](/web3/storage/overview#bags) from local files.
 
-The `-db` option defaults to `tonutils-storage-db`. On first start, the client creates `config.json` for settings and `db/` for bag state inside it. Active bags resume on restart.
+<Param
+  name="-version"
+  id="client-version"
+  type="boolean"
+  default={false}
+>
+  Prints the build version and exits. Defaults to `false`.
+</Param>
+
+<Param
+  name="-db"
+  id="client-db"
+  type="string"
+  default="tonutils-storage-db"
+>
+  Selects the data directory. Defaults to `tonutils-storage-db`. On first start, the client creates `config.json` for settings and `db/` for bag state inside it. Active bags resume on restart.
+</Param>
 
 <Callout type="caution">
   Keep the `-db` directory outside shared folders and run `umask 077` before starting the client for the first time on Linux. Back up `config.json` securely before upgrading. If `Version` is missing or `0`, startup [replaces the tunnel keys](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/config/config.go#L168-L177), including the private key for the payment wallet.
@@ -20,7 +36,15 @@ The `-db` option defaults to `tonutils-storage-db`. On first start, the client c
 
 #### Interactive and daemon modes
 
-By default, the client accepts [commands](#client-commands) at the `Command` prompt. The `-daemon` flag disables the prompt. However, [HTTP access](#api-and-diagnostics) requires a separate `-api` address in either mode.
+<Param
+  name="-daemon"
+  type="boolean"
+  default={false}
+>
+  Disables the interactive prompt. Defaults to `false`, so the client accepts [commands](#client-commands) at the `Command` prompt.
+</Param>
+
+[HTTP access](#api-and-diagnostics) requires a separate `-api` address in either mode.
 
 #### Client and server modes
 
@@ -30,9 +54,30 @@ The client can connect to [peers](/web3/storage/overview#peer-discovery) in eith
 
 #### Network and discovery
 
-- `-network-config` loads the network configuration from a local file. Use it for [testnet](/start-here#mainnet-and-testnet). If the file cannot be loaded, startup fails.
-- `-dht-parallelism` sets the base number of workers for [distributed hash table (DHT)](/foundations/network/dht) requests. The default is `20`. The client scales workers for announcing bags separately.
-- `-enable-tunnel` starts a configured [ADNL](/foundations/network/adnl) tunnel.
+<Param
+  name="-network-config"
+  id="client-network-config"
+  type="string"
+  default=""
+>
+  Loads a local network configuration, for example for [testnet](/start-here#mainnet-and-testnet). If the file cannot be loaded, startup fails. The default is an empty string, which selects [`NetworkConfigUrl`](#network-config-url).
+</Param>
+
+<Param
+  name="-dht-parallelism"
+  type="integer"
+  default={20}
+>
+  Sets the base number of workers for [distributed hash table (DHT)](/foundations/network/dht) requests. Defaults to `20`. The client scales workers for announcing bags separately.
+</Param>
+
+<Param
+  name="-enable-tunnel"
+  type="boolean"
+  default={false}
+>
+  Starts a configured [ADNL](/foundations/network/adnl) tunnel. Defaults to `false`.
+</Param>
 
 #### Transfers and resource limits
 
@@ -52,6 +97,14 @@ The [HTTP API](/web3/storage/http-api#listener-and-authentication) can publish o
 - `-verbosity` defaults to `2` for informational logs. Level `3` enables debug messages. Levels `11` through `13` progressively add storage and network logs.
 
 ### Client configuration
+
+<Param
+  name="Version"
+  type="integer"
+  default={1}
+>
+  Identifies the configuration format. The default is `1`. The client [checks the version](#startup-and-data-directory) even when the tunnel is disabled.
+</Param>
 
 #### Network address and identity
 
@@ -84,16 +137,27 @@ The [HTTP API](/web3/storage/http-api#listener-and-authentication) can publish o
   type="string"
   default="https://ton-blockchain.github.io/global.config.json"
 >
-  Defaults to [TON's global configuration](https://ton-blockchain.github.io/global.config.json). If the download fails, the client uses the built-in configuration for mainnet, even if the URL points to testnet. A [local file](#network-and-discovery) prevents this fallback.
+  Defaults to [TON's global configuration](https://ton-blockchain.github.io/global.config.json). If the download fails, the client uses the built-in configuration for mainnet, even if the URL points to testnet. A [local file](#client-network-config) prevents this fallback.
 </Param>
 
 #### Download directory
 
-`DownloadsPath` defaults to `./downloads/` relative to the process's working directory. Each new download gets a subdirectory named after the bag ID. Changing this setting leaves existing paths intact.
+<Param
+  name="DownloadsPath"
+  type="string"
+  default="./downloads/"
+>
+  Defaults to `./downloads/` relative to the process's working directory. Each new download gets a subdirectory named after the bag ID. Changing this setting leaves existing paths intact.
+</Param>
 
 #### Tunnel settings
 
-`TunnelConfig` contains private keys and settings for an ADNL tunnel. Enabling the tunnel requires a nonempty `NodesPoolConfigPath`. The client [checks `Version`](#startup-and-data-directory) even when the tunnel is disabled.
+<Param
+  name="TunnelConfig"
+  type="object"
+>
+  Contains private keys and settings for an ADNL tunnel. Enabling the tunnel requires a nonempty `NodesPoolConfigPath`.
+</Param>
 
 ## Client commands
 
@@ -135,7 +199,7 @@ Starts or resumes a full download with uploads enabled.
 download <BAG_ID>
 ```
 
-The client saves a new bag under [`DownloadsPath`](#download-directory) in a directory named after the bag ID. An existing bag keeps its local path.
+The client saves a new bag under [`DownloadsPath`](#downloads-path) in a directory named after the bag ID. An existing bag keeps its local path.
 
 `Bag added` confirms that the client accepted the download. Check progress with [`info`](#info).
 
