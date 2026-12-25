@@ -92,3 +92,90 @@ Each side has the following fields.
 - `wallet_seqno` is the contract's counter for [signed wallet requests](/web3/payments/reference#balance-updates-and-withdrawals).
 
 `processed_lt` and `committed_seqno` are unsigned 64-bit JSON numbers. A client that parses them as floating-point values can lose precision. Use a parser that preserves large integers.
+
+### List channels
+
+| Request | `GET /onchain/list`                                                              |
+| ------- | -------------------------------------------------------------------------------- |
+| Query   | `key` (optional) filters by the peer's payment public key.                       |
+| Query   | `status` (optional) accepts `active`, `closing`, `inactive`, or `any` (default). |
+| `200`   | An array of [channel objects](#get-a-channel)                                    |
+
+## Channel operations
+
+These operations use the [local contract address](#addresses-and-keys) returned at opening.
+
+<Callout type="caution">
+  On [mainnet](/start-here#mainnet-and-testnet), a request can move real funds without another confirmation. Verify the peer and addresses, then check the [currency and units](#amounts-and-deadlines). A success response alone cannot confirm a transfer.
+</Callout>
+
+### Open a channel
+
+| Request   | `POST /onchain/open`                                                                           |
+| --------- | ---------------------------------------------------------------------------------------------- |
+| JSON body | `with_node` is the peer's payment public key.                                                  |
+| `200`     | `address` identifies the local contract. The nodes agree on a channel before making a deposit. |
+
+### Add funds
+
+| Request   | `POST /onchain/topup`                                                                                                          |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| JSON body | `address`, `currency`, and `amount_nano`                                                                                       |
+| `200`     | `{"success":true}` means the node queued a deposit from its [wallet](/web3/payments/reference#activation-and-wallet-reserves). |
+
+### Withdraw funds
+
+| Request   | `POST /onchain/withdraw`                                                                              |
+| --------- | ----------------------------------------------------------------------------------------------------- |
+| JSON body | `address`, `to`, `currency`, and `amount_nano`                                                        |
+| `200`     | `{"success":true}` means the node accepted the request to move funds from the local contract to `to`. |
+
+The node can skip the transfer if the [channel is closing](/web3/payments/reference#get_channel_state). Check the [destination balance](/onboarding/explorers#check-a-transfer) after the transfer.
+
+### Close a channel
+
+| Request        | `POST /onchain/close`                                                                                                                                                                            |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| JSON body      | `address` identifies the local contract.                                                                                                                                                         |
+| Optional       | `force` (boolean) defaults to `false` for [cooperative closure](/web3/payments/reference#cooperative-closure). The node schedules forced closure after five minutes if the channel stays active. |
+| Forced closure | `force: true` requests [forced closure](/web3/payments/reference#forced-closure-and-challenges) and leaves any scheduled fallback in place.                                                      |
+| `200`          | `{"success":true}` confirms the closure request. Withdrawal requires a separate request.                                                                                                         |
+
+## Virtual channel status
+
+A virtual channel reserves funds along a route. The API calls each reservation a _conditional_ because its settlement depends on a signed payment state.
+
+### Get a virtual channel
+
+| Request | `GET /conditional`                                                         |
+| ------- | -------------------------------------------------------------------------- |
+| Query   | `key` (required) is the [virtual channel public key](#addresses-and-keys). |
+| `200`   | One virtual channel object describing the local node's part of the payment |
+
+| Field                      | Meaning                                                       |
+| -------------------------- | ------------------------------------------------------------- |
+| `key`                      | Virtual channel public key                                    |
+| `status`                   | `active`, `want_close`, `closed`, `want_remove`, or `removed` |
+| `resolve`                  | Most recent signed payment state known to the node, or `null` |
+| `incoming`, `outgoing`     | Reservation on each side, or `null` when absent               |
+| `created_at`, `updated_at` | Creation and update [timestamps](#amounts-and-deadlines)      |
+
+`want_close` means the node has requested collection. `want_remove` means it has requested release of the reservation. When the status is `closed` or `removed`, both sides are `null`, even if the node forwarded the payment.
+
+Each nonempty side contains these fields.
+
+- `channel_address` is the local contract address for that part of the route.
+- `code` is the payment condition encoded as a [Bag of Cells](/foundations/serialization/boc) in base64.
+- `safe_deadline_at` is the time by which the node needs to start collection to allow for [on-chain settlement](/web3/payments/reference#deadlines).
+- `uncooperative_deadline_at` is the condition's final deadline.
+
+A nonempty `resolve` is a [signed state](/web3/payments/reference#virtual-channel-states) in the same encoding as `code`. It identifies the cumulative amount. It cannot establish the currency or prove that this node received funds.
+
+### List the payments in a channel
+
+| Request | `GET /conditional/list`                                                                                                                     |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Query   | `address` (required) is the local contract address.                                                                                         |
+| `200`   | Two arrays of [virtual channel objects](#get-a-virtual-channel). `their` lists incoming reservations and `our` lists outgoing reservations. |
+
+The list reflects current reservations in the signed channel state. A key lookup can retain a record after the reservation disappears from the list.
