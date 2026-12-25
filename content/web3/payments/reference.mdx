@@ -4,7 +4,7 @@ sidebarTitle: "Reference"
 pageKind: "reference"
 ---
 
-This page describes [payment node settings](#node) and [interactive commands](#interactive-commands).
+This page describes [payment node settings](#node), [interactive commands](#interactive-commands), and the [channel contracts](#channel-contracts) that hold participants' funds.
 
 ## Node
 
@@ -43,7 +43,7 @@ The [Linux binaries](https://github.com/xssnick/ton-payment-network/releases/tag
   type="boolean"
   default={false}
 >
-  Scans blocks instead of following each channel contract separately. Defaults to `false`. The node recommends block scanning when the database contains more than 16 channels.
+  Scans blocks instead of following each [channel contract](#channel-contracts) separately. Defaults to `false`. The node recommends block scanning when the database contains more than 16 channels.
 </Param>
 
 <Callout type="caution">
@@ -61,7 +61,7 @@ The [Linux binaries](https://github.com/xssnick/ton-payment-network/releases/tag
 #### Logging
 
 <Callout type="caution">
-  The terminal and log files can contain private keys for virtual channels. Restrict access to both. The `-log-disable-file` flag leaves console output enabled.
+  The terminal and log files can contain private keys for [virtual channels](#virtual-channel-states). Restrict access to both. The `-log-disable-file` flag leaves console output enabled.
 </Callout>
 
 <Param
@@ -173,7 +173,7 @@ The node writes a file as well as printing to the terminal.
 ### Configuration file
 
 <Callout type="caution">
-  Anyone with the configuration file can spend the wallet's funds. Keep the file private and [back it up with the current database](/web3/payments/run-node#restart-the-node-safely). An old database can lack the latest signed state.
+  Anyone with the configuration file can spend the wallet's funds. Keep the file private and [back it up with the current database](/web3/payments/run-node#restart-the-node-safely). An old database can lack the latest [signed state](#balances-and-signed-states).
 </Callout>
 
 <Param
@@ -729,3 +729,98 @@ Requests cooperative closure and schedules forced closure after five minutes if 
 Requests forced closure. An existing fallback keeps its original time.
 
 **Prompts** Local contract address.
+
+## Channel contracts
+
+### Contract versions and addresses
+
+The payment node that initiates a channel is participant A. Its peer is participant B. Each contract holds funds on behalf of one participant and knows the address of the other contract after initialization.
+
+The node [derives each address](/foundations/addresses/derive) from the contract's [`StateInit`](/foundations/messages/deploy). Both contracts use the same code, channel ID, and public keys. Their initial data differs by one flag, `isA`.
+
+The node [checks the code and reconstructs the address](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/pkg/payments/channel.go#L123-L185) when verifying a channel. Version 1.3.2 recognizes two [code hashes](/foundations/serialization/cells#standard-cell-representation-and-its-hash).
+
+- [New channels](https://github.com/xssnick/payment-channel-contract/blob/9704af6a04b4dfedebb56f4261a07bd5578b667d/contracts/universal/payment-channel-contract.tolk) use `010d2d19ef2c41fa4405d820f7ae1f8193d5bb726fae591f0310bd2b247a34c0`.
+- [Earlier channels](https://github.com/xssnick/payment-channel-contract/blob/29e3ac14637357a050bd3f758bfc7efd511ddfff/contracts/universal/payment-channel-contract.tolk) can use `eb93b907b64ed71a971a7f85de8093d8850cf48ca917ce4e17a92e27825f95f7`.
+
+The layouts below describe new channels. The earlier contract uses a [different settlement tag](https://github.com/xssnick/payment-channel-contract/blob/29e3ac14637357a050bd3f758bfc7efd511ddfff/contracts/universal/messages.tolk#L10-L18) and omits the expected sender from the signed settlement request.
+
+### Stored data
+
+Each contract stores the following [fields](https://github.com/xssnick/payment-channel-contract/blob/9704af6a04b4dfedebb56f4261a07bd5578b667d/contracts/universal/storage.tolk#L37-L50) in order. The nodes keep the latest payment details off the blockchain.
+
+| Field           | Type                                               | Meaning                                                                                         |
+| --------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `isA`           | Boolean                                            | Identifies the [participant](#contract-versions-and-addresses) whose funds this contract holds. |
+| `inited`        | Boolean                                            | Indicates an initialized channel.                                                               |
+| `commitedSeqno` | `uint64`                                           | Sequence number already committed on the blockchain                                             |
+| `walletSeqno`   | `uint32`                                           | Counter for wallet and settlement requests                                                      |
+| `keyA`, `keyB`  | `uint256` each                                     | Payment public keys in participant order                                                        |
+| `id`            | `uint128`                                          | Shared channel identifier                                                                       |
+| `closureConfig` | [Cell](/foundations/serialization/cells) reference | Timers and message amount                                                                       |
+| `partyAddress`  | Address                                            | Peer contract address, empty before initialization                                              |
+| `quarantine`    | Optional cell reference                            | State under review during forced closure                                                        |
+
+#### Channel parameters
+
+The closure configuration contains three 32-bit durations in seconds and a coin amount. The defaults are the same on both sides.
+
+| Field                   | Default  | Purpose                                                      |
+| ----------------------- | -------- | ------------------------------------------------------------ |
+| `quarantineDuration`    | `21600`  | Time to challenge an old state                               |
+| `settlementDuration`    | `10800`  | Time to settle outstanding payments                          |
+| `actionsDuration`       | `7200`   | Time reserved for executing balance changes                  |
+| `replicateAttachAmount` | 0.1 Gram | Value attached to a message that copies a change to the peer |
+
+The nodes compare these values before opening the channel.
+
+#### Balances and signed states
+
+A signed state records each participant's view of the obligations between the two contracts. Each update has a higher sequence number.
+
+The [state body](https://github.com/xssnick/payment-channel-contract/blob/9704af6a04b4dfedebb56f4261a07bd5578b667d/contracts/universal/storage.tolk#L3-L19) starts with `0x2f0638e4`, followed by the channel ID and a 64-bit sequence number. It references one cell per side in A, B order. Each cell contains two 256-bit hashes.
+
+- `conditionalsHash` identifies the [dictionary](/foundations/tlb/complex-and-non-trivial-examples#hashmap) of payments that still depend on a condition, such as a signed amount from the sender.
+- `actionsInputHash` identifies the dictionary of inputs to actions, such as the amount one contract owes the other.
+
+Both participants sign the same state body. The signed state contains a reference to each 512-bit signature, then the body itself.
+
+When a participant starts forced closure, the contract stores a [quarantine record](https://github.com/xssnick/payment-channel-contract/blob/9704af6a04b4dfedebb56f4261a07bd5578b667d/contracts/universal/storage.tolk#L21-L28).
+
+- `seqno` identifies the state under review. `theirState` holds the peer's two hashes if a signed state was supplied.
+- `startedAt` is the original start time in Unix seconds. `committedByOwner` records whether the local owner submitted the state.
+- `ourSettlementFinalized` records whether this side has finished settling the peer's conditions.
+- `actionsToExecuteHash` identifies the finalized action inputs received from the peer's contract.
+
+#### Pending transfers
+
+The [available balance](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/pkg/payments/types.go#L508-L521) starts with the contract balance plus signed changes. The node subtracts funds on hold for outgoing transfers and amounts reserved for payments.
+
+For example, reserving 1 Gram on a channel with 3 Gram available leaves 2 Gram to spend. That reduction alone does not mean the recipient has collected anything.
+
+### Actions and payment conditions
+
+An _action_ defines how a contract changes a balance. A _condition_ determines the input to an action. For example, the last signed amount for a virtual channel determines how much the recipient can collect.
+
+#### Transfers and fees
+
+For a Gram transfer, each side records a running amount, the amount already committed, and the sequence number of that commit.
+
+The [transfer action](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/pkg/payments/actions/sendTonInsured.go#L148-L181) accounts for earlier commits and compares what the two sides owe. Only the contract that owes more sends the difference to the other contract.
+
+Relay fees form part of the amount due. Transaction fees apply when the contracts process messages on the blockchain.
+
+#### Virtual channel states
+
+Each virtual channel has its own public key. Its [payment condition](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/pkg/payments/conditionals/channel.go#L51-L64) specifies the key and the following terms.
+
+- The action to update, identified by its hash.
+- The fee for this part of the route.
+- The maximum amount and any prepayment.
+- The final collection deadline.
+
+A [payment state](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/pkg/payments/conditionals/channel.go#L569-L624) contains a 512-bit signature and the cumulative amount in the currency's smallest units. The sender signs the serialized coin amount, padded with zero bits to a whole number of bytes.
+
+The condition checks the signature, amount limits, and deadline. It adds the signed amount minus any prepayment, plus the fee, to the action's input.
+
+For example, signed totals of 0.1 and 0.3 Gram authorize a total of 0.3 Gram. The second payment adds 0.2 Gram.
