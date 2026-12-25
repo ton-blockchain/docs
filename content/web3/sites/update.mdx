@@ -40,26 +40,26 @@ The reverse proxy identifies the site by its [ADNL address](/web3/sites/overview
 
 ### Change the content or application
 
-Deploy the update to the server and [test the local page](/web3/sites/web-server#check-the-local-web-server). If the server moves to a different URL, set `PROXY_PASS` to that URL in the startup command. To apply the change, keep the other overrides and [restart the proxy](/web3/sites/web-server#restart-the-proxy-with-the-same-settings).
+Deploy the update to the server and [test the local page](/web3/sites/web-server#check-the-local-web-server). If the server moves to a different URL, set [`PROXY_PASS`](/web3/sites/reference#env-proxy-pass) to that URL in the startup command. To apply the change, keep the other overrides and [restart the proxy](/web3/sites/web-server#restart-the-proxy-with-the-same-settings).
 
 ### Move the reverse proxy to another host
 
 <Callout type="caution">
-  A new private key gives the site a different address. Keep the original key private during the move. Two proxies using the same key can publish conflicting addresses.
+  A new private key gives the site a different address. Keep the [original key](/web3/sites/reference#private-key) private during the move. Two proxies using the same key can publish conflicting addresses.
 </Callout>
 
 1. [Check the new server](/web3/sites/web-server#check-the-local-web-server) and [install the proxy](/web3/sites/web-server#install-the-reverse-proxy) on the new host. Leave the new proxy stopped.
-1. Transfer `config.json` securely to the proxy's private directory. If `PRIVATE_KEY` overrides the saved key, transfer that secret separately.
+1. Transfer `config.json` securely to the proxy's private directory. If [`PRIVATE_KEY`](/web3/sites/reference#env-private-key) overrides the saved key, transfer that secret separately.
 1. Update the [public address and UDP port](/web3/sites/web-server#set-the-public-address-and-port) for the new host. On restart the proxy reuses the saved address unless an environment variable overrides it.
-1. Stop the old proxy, [start the new one](/web3/sites/web-server#start-the-proxy), and compare `ADNL_address` with the saved value.
+1. Stop the old proxy, [start the new one](/web3/sites/web-server#start-the-proxy), and compare [`ADNL_address`](/web3/sites/reference#adnl_address) with the saved value.
 
-The proxy publishes the new network address. If the ADNL address is unchanged, the existing [domain record](/web3/dns/manage#point-the-domain-to-a-website) still points to the site.
+The proxy [publishes the new network address](/web3/sites/reference#address-publication-and-refresh). If the ADNL address is unchanged, the existing [domain record](/web3/dns/manage#point-the-domain-to-a-website) still points to the site.
 
 ## Check the live site
 
 From a different network, [open the direct address](/web3/sites/domain#check-the-site-before-changing-the-domain). Look for the [expected change](#prerequisites).
 
-For a site with a domain, [check the name separately](/web3/sites/domain#verify-the-record-and-open-the-domain). A local proxy can keep using the old destination until restarted.
+For a site with a domain, [check the name separately](/web3/sites/domain#verify-the-record-and-open-the-domain). A [local proxy](/web3/proxy/reference#connection-reuse-and-timeouts) can keep using the old destination until restarted.
 
 ## Roll back an update
 
