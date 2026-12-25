@@ -143,11 +143,50 @@ The client can connect to [peers](/web3/storage/overview#peer-discovery) in eith
 
 #### API and diagnostics
 
-The [HTTP API](/web3/storage/http-api#listener-and-authentication) can publish or delete local files. Keep both listeners on a trusted host's loopback interface. Credentials are visible in process arguments and do not protect the profiler.
+<Callout type="caution">
+  The [HTTP API](/web3/storage/http-api#listener-and-authentication) can publish or delete local files. Keep both listeners on a trusted host's loopback interface. Credentials are visible in process arguments and do not protect the profiler.
+</Callout>
 
-- `-api` sets the HTTP listener address, for example `127.0.0.1:9955`. `-api-login` and `-api-password` enable HTTP Basic authentication together. Supplying only one with the API enabled stops startup.
-- `-pprof-addr` starts a separate [Go profiler](https://pkg.go.dev/net/http/pprof) at the given address.
-- `-verbosity` defaults to `2` for informational logs. Level `3` enables debug messages. Levels `11` through `13` progressively add storage and network logs.
+<Param
+  name="-api"
+  type="string"
+  default=""
+>
+  Sets the HTTP listener address, for example `127.0.0.1:9955`. The default is an empty string, which disables the API.
+</Param>
+
+<Param
+  name="-api-login"
+  type="string"
+  default=""
+>
+  Sets the username for HTTP Basic authentication. Defaults to an empty string.
+</Param>
+
+<Param
+  name="-api-password"
+  type="string"
+  default=""
+>
+  Sets the password. Defaults to an empty string. With the API enabled, supplying only one credential stops startup. Omitting both disables authentication.
+</Param>
+
+<Param
+  name="-pprof-addr"
+  type="string"
+  default=""
+>
+  Starts a separate [Go profiler](https://pkg.go.dev/net/http/pprof) at the given address. The default is an empty string, which disables the profiler.
+</Param>
+
+<Param
+  name="-verbosity"
+  id="client-verbosity"
+  type="integer"
+  default={2}
+>
+  Defaults to `2` for informational logs. Level `3` enables debug messages. Levels `11` through `13` progressively add storage and network logs.
+</Param>
 
 ### Client configuration
 
