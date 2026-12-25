@@ -4,7 +4,7 @@ sidebarTitle: "Reference"
 pageKind: "reference"
 ---
 
-This page describes startup options for the TON payment node.
+This page describes command-line options and configuration settings for the TON payment node.
 
 ## Node
 
@@ -168,4 +168,74 @@ The node writes a file as well as printing to the terminal.
   default=""
 >
   Sets the URL for payment notifications. Requires `-api`. The default is an empty string, which disables notifications.
+</Param>
+
+### Configuration file
+
+<Callout type="caution">
+  Anyone with the configuration file can spend the wallet's funds. Keep the file private and [back it up with the current database](/web3/payments/run-node#restart-the-node-safely). An old database can lack the latest signed state.
+</Callout>
+
+<Param
+  name="Version"
+  type="integer"
+  default={6}
+>
+  The configuration format defaults to version `6`. On an [upgrade](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/tonpayments/config/config.go#L244-L345), the node overwrites the file without a backup and exits. If the file is missing, the node generates new keys and selects [mainnet](/start-here#mainnet-and-testnet).
+</Param>
+
+#### Keys and database
+
+The generator creates separate 32-byte seeds and stores them as base64 strings.
+
+<Param
+  name="ADNLServerKey"
+  type="string"
+>
+  Identifies the node on ADNL.
+</Param>
+
+<Param
+  name="PaymentNodePrivateKey"
+  type="string"
+>
+  Signs channel updates. Peers use the corresponding public key to open channels.
+</Param>
+
+<Param
+  name="WalletPrivateKey"
+  type="string"
+>
+  Controls the node's [Highload Wallet V3](/contracts/standard/wallets/highload/v3/specification).
+</Param>
+
+<Param
+  name="Vault.PrivateKey"
+  type="string"
+>
+  Controls the optional vault, which can hold funds separately from the channel contracts.
+</Param>
+
+<Param
+  name="Vault.UseOnOurSide"
+  type="boolean"
+  default={false}
+>
+  Enables the vault for the local participant. Defaults to `false`.
+</Param>
+
+<Param
+  name="Vault.AllowOnTheirSide"
+  type="boolean"
+  default={false}
+>
+  Allows the peer to use a vault. Defaults to `false`.
+</Param>
+
+<Param
+  name="DBPath"
+  type="string"
+  default="./payment-node-db"
+>
+  Defaults to `./payment-node-db`. This [LevelDB](https://github.com/google/leveldb) directory holds channel state and pending tasks. A relative path starts at the working directory.
 </Param>
