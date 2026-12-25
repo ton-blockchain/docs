@@ -469,7 +469,7 @@ When the peer's side lacks capacity, the node can pay the peer to reserve more f
   name="VirtualTunnelConfig"
   type="object"
 >
-  Contains the following capacity limits and fees, as well as the relay settings for the currency.
+  Contains the following capacity limits and fees, as well as the [relay settings](#relay-limits-and-fees) for the currency.
 </Param>
 
 <Param
@@ -497,3 +497,91 @@ When the peer's side lacks capacity, the node can pay the peer to reserve more f
 </Param>
 
 A request for more than 366 days fails.
+
+#### Relay limits and fees
+
+A relay keeps the difference between the incoming fee and the fees it passes on to later relays.
+
+The relay checks use these `VirtualTunnelConfig` settings.
+
+<Param
+  name="AllowTunneling"
+  type="boolean"
+  default={true}
+>
+  Defaults to `true` for Gram. Setting it to `false` disables forwarding and still allows the node to receive payments.
+</Param>
+
+<Param
+  name="ProxyMaxCapacity"
+  type="string"
+  default="5"
+>
+  Limits the amount forwarded, including the remaining relay fees. Defaults to `"5"` Gram.
+</Param>
+
+<Param
+  name="ProxyMinFee"
+  type="string"
+  default="0.0005"
+>
+  Sets the minimum relay fee. Defaults to `"0.0005"` Gram.
+</Param>
+
+<Param
+  name="ProxyFeePercent"
+  type="number"
+  default={0.5}
+>
+  Sets the rate as a percentage of the amount forwarded, including remaining fees. Defaults to 0.5%.
+</Param>
+
+The relay truncates the percentage fee to whole nanograms and requires the larger of the two fees. For 1 Gram going directly from a relay to a recipient, the relay requires at least 0.005 Gram.
+
+#### Deadlines
+
+The timers in `ChannelConfig` use seconds. The nodes must agree on the three closure periods.
+
+<Param
+  name="BufferTimeToCommit"
+  type="integer"
+  default={10800}
+>
+  Time to start on-chain settlement. Defaults to `10800` seconds.
+</Param>
+
+<Param
+  name="QuarantineDurationSec"
+  type="integer"
+  default={21600}
+>
+  Challenge period. Defaults to `21600` seconds.
+</Param>
+
+<Param
+  name="ConditionalCloseDurationSec"
+  type="integer"
+  default={10800}
+>
+  Time to settle outstanding payments. Defaults to `10800` seconds.
+</Param>
+
+<Param
+  name="ActionsDuration"
+  type="integer"
+  default={7200}
+>
+  Time to execute balance changes before finalization. Defaults to `7200` seconds.
+</Param>
+
+<Param
+  name="MinSafeVirtualChannelTimeoutSec"
+  type="integer"
+  default={60}
+>
+  Extra safety margin. Defaults to `60` seconds.
+</Param>
+
+Together the defaults require 50,460 seconds per virtual channel along a route. Each relay needs that much time between its outgoing deadline and the later incoming deadline.
+
+The interactive commands allow another three hours for the recipient to collect. The `till_safe_deadline` countdown in `show` omits the extra 60 seconds. The HTTP field `safe_deadline_at` includes them.
