@@ -1,0 +1,83 @@
+---
+title: "TON Sites reverse proxy reference"
+sidebarTitle: "Reference"
+pageKind: "reference"
+---
+
+This page describes the command-line options, configuration, and HTTP behavior of [`tonutils-reverse-proxy`](https://github.com/tonutils/reverse-proxy/tree/v0.6.0) (v0.6.0).
+
+## Command-line options
+
+<Param
+  name="-domain"
+  type="string"
+  default=""
+>
+  Checks the [TON DNS](/web3/dns/overview) name and prepares a record update if needed. The default is an empty string, which skips domain setup.
+</Param>
+
+<Param
+  name="-tx-url"
+  type="boolean"
+  default={false}
+>
+  Prints the update as a [wallet link](/onboarding/wallet-apps/deep-links#transfer-links) in place of a QR code. Defaults to `false`.
+</Param>
+
+<Param
+  name="-enable-tunnel"
+  type="boolean"
+  default={false}
+>
+  Accepts connections through [TON Tunnel](/web3/proxy/tunnel). Defaults to `false`.
+</Param>
+
+<Param
+  name="-max-concurrent-requests"
+  type="integer"
+  default={20000}
+>
+  Limits concurrent requests across all peers. Defaults to `20000`. Startup fails for zero or a negative integer.
+</Param>
+
+<Callout type="caution">
+  Debug logs can contain credentials. Disabling certificate verification lets a different server impersonate the intended one. Keep both options off for public traffic.
+</Callout>
+
+<Param
+  name="-debug"
+  type="boolean"
+  default={false}
+>
+  Enables detailed logs, including [HTTP request headers and bodies](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/cmd/proxy/main.go#L104-L113). Defaults to `false`.
+</Param>
+
+<Param
+  name="-allow-insecure-https"
+  type="boolean"
+  default={false}
+>
+  Disables certificate verification for HTTPS connections to the web server. Defaults to `false`.
+</Param>
+
+## Configuration file
+
+The proxy reads `config.json` from its working directory. Separate sites need separate directories to avoid sharing the same identity.
+
+### First startup and upgrades
+
+If the file is absent, the proxy requests the public IP address from `api.ipify.org`. This lookup has a 10-second timeout. Failure stops startup even when `EXTERNAL_IP` is set.
+
+The proxy generates keys and writes the file with `version` set to `1`. The file permissions are `0600` before the system applies the file creation mask. Startup continues with the new settings.
+
+<Callout type="caution">
+  A missing `version` or a value below `1` triggers an [in-place upgrade](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/cmd/proxy/main.go#L459-L482) without a backup. It replaces the tunnel configuration, including its wallet key, but keeps the site's key. Back up the entire file securely before upgrading.
+</Callout>
+
+<Param
+  name="version"
+  type="integer"
+  default={1}
+>
+  Identifies the configuration format. The proxy sets it to `1` in new files.
+</Param>
