@@ -4,7 +4,7 @@ sidebarTitle: "Reference"
 pageKind: "reference"
 ---
 
-This page describes the [client](#client), [client commands](#client-commands), [bag format and verification](#bag-format-and-verification), and [peer discovery and piece requests](#peer-discovery-and-piece-requests).
+This page describes the [storage client](#client), [client commands](#client-commands), [bag format and verification](#bag-format-and-verification), [peer discovery and piece requests](#peer-discovery-and-piece-requests), and [provider settings](#provider).
 
 ## Client
 
@@ -547,3 +547,61 @@ The client [checks the metadata](#metadata-and-size-limits) against the requeste
 Requests one piece by its zero-based index, `piece_id`. The peer returns `storage.piece` with the piece bytes in `data` and the serialized Merkle proof in `proof`.
 
 The client [verifies the piece](#proofs-and-piece-hashes) against the root hash in `TorrentInfo`.
+
+## Provider
+
+### Provider options
+
+[`tonutils-storage-provider`](https://github.com/xssnick/tonutils-storage-provider/tree/v0.4.5) (v0.4.5) runs as a separate service alongside the storage client.
+
+<Param
+  name="-version"
+  id="provider-version"
+  type="boolean"
+  default={false}
+>
+  Prints the build version and exits. Defaults to `false`.
+</Param>
+
+<Param
+  name="-config"
+  type="string"
+  default="./config.json"
+>
+  Sets the path to the provider settings file. Defaults to `./config.json`.
+</Param>
+
+<Param
+  name="-db"
+  id="provider-db"
+  type="string"
+  default="./db"
+>
+  Sets the directory for contract state. Defaults to `./db`.
+</Param>
+
+<Param
+  name="-network-config"
+  id="provider-network-config"
+  type="string"
+  default=""
+>
+  Loads a local network configuration. The default is an empty string. In that case the provider fetches [TON's global configuration](https://ton.org/global.config.json) and falls back to a built-in copy on download failure.
+</Param>
+
+<Param
+  name="-verbosity"
+  id="provider-verbosity"
+  type="integer"
+  default={0}
+>
+  Defaults to `0`. Level `1` enables debug messages. Levels `2` and `3` add [DHT](/foundations/network/dht) and [ADNL](/foundations/network/adnl) logs, respectively.
+</Param>
+
+<Param
+  name="-enable-input"
+  type="boolean"
+  default={false}
+>
+  Enables the interactive prompt for wallet transfers. Defaults to `false`.
+</Param>
