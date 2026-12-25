@@ -14,13 +14,13 @@ Obtain a relay pool file from a trusted operator. A free route requires no walle
 
 ## 1. Choose a relay pool \[#choose-a-relay-pool]
 
-The pool file lists relays in a JSON array named `NodesPool`. Each entry contains the relay's public key and may include a `Payment` object with its rates.
+The pool file lists relays in a JSON array named [`NodesPool`](/web3/proxy/reference#nodes-pool). Each entry contains the relay's public key and may include a [`Payment`](/web3/proxy/reference#payment) object with its rates.
 
 For a free route, count only entries where `Payment` is absent or `null`. With payments disabled, the client excludes the other entries.
 
 ### Check the route length
 
-The `TunnelSectionsNum` setting specifies how many relays to use on the way to the destination. The last relay is the exit. A value of `1` selects only the exit.
+The [`TunnelSectionsNum`](/web3/proxy/reference#tunnel-sections-num) setting specifies how many relays to use on the way to the destination. The last relay is the exit. A value of `1` selects only the exit.
 
 Choose a positive number no larger than the number of eligible entries. The client selects relays at random. The return route can include different relays.
 
@@ -50,11 +50,11 @@ Save the [pool file](#choose-a-relay-pool) separately as `pool.json` in the prox
 
 In `config.json`, edit the existing [`TunnelConfig`](/web3/proxy/reference#tunnel-config) object. Leave all keys in place.
 
-1. Set `NodesPoolConfigPath` to `"pool.json"`. A nonempty path enables the tunnel.
+1. Set [`NodesPoolConfigPath`](/web3/proxy/reference#nodes-pool-config-path) to `"pool.json"`. A nonempty path enables the tunnel.
 1. Set `TunnelSectionsNum` to the [route length](#check-the-route-length).
-1. Leave `PaymentsEnabled` set to `false` for a free route.
+1. Leave [`PaymentsEnabled`](/web3/proxy/reference#payments-enabled) set to `false` for a free route.
 
-Leave the top-level `CustomTunnelNetworkConfigPath` empty to use the proxy's network. If the pool requires a separate [network configuration](/start-here#mainnet-and-testnet), set this field to its local file path.
+Leave the top-level [`CustomTunnelNetworkConfigPath`](/web3/proxy/reference#custom-tunnel-network-config-path) empty to use the proxy's network. If the pool requires a separate [network configuration](/start-here#mainnet-and-testnet), set this field to its local file path.
 
 ### Enable payments for a paid route
 

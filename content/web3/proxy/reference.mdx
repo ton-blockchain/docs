@@ -4,7 +4,7 @@ sidebarTitle: "Reference"
 pageKind: "reference"
 ---
 
-This page describes the command-line options and configuration file for [`tonutils-proxy`](https://github.com/xssnick/Tonutils-Proxy/tree/v1.8.3) (v1.8.3).
+This page describes the command-line options, `config.json`, and relay pool file for [`tonutils-proxy`](https://github.com/xssnick/Tonutils-Proxy/tree/v1.8.3) (v1.8.3).
 
 ## Command-line options
 
@@ -92,4 +92,82 @@ At each startup, the client generates three additional ADNL keys.
   type="object"
 >
   Contains the relay pool path, route length, and payment settings. The client enables the tunnel when `NodesPoolConfigPath` is nonempty.
+</Param>
+
+#### Fields in `TunnelConfig`
+
+<Param
+  name="NodesPoolConfigPath"
+  type="string"
+  default=""
+>
+  Specifies the local [relay pool file](#relay-pool-file). The default is an empty string, which disables the tunnel. The client resolves relative paths from its working directory.
+</Param>
+
+<Param
+  name="TunnelSectionsNum"
+  type="integer"
+  default={1}
+>
+  Counts the relays on the outward route, including the exit that contacts the destination. The default is `1`. A value of `0` still [selects an exit](https://github.com/ton-blockchain/adnl-tunnel/blob/v0.1.8/tunnel/setup.go#L262-L273).
+</Param>
+
+<Callout type="caution">
+  With payments enabled, the client can open payment channels and spend funds without asking for confirmation. [Check the relay rates and channel fees](/web3/proxy/tunnel#check-payment-compatibility-and-costs) before enabling payments. Limit the funds in the payment wallet.
+</Callout>
+
+<Param
+  name="PaymentsEnabled"
+  type="boolean"
+  default={false}
+>
+  Defaults to `false`, which limits the route to free relays. When set to `true`, the client considers both free and paid relays.
+</Param>
+
+<Param
+  name="Payments"
+  type="object"
+>
+  Contains the payment keys, channel database path, and channel settings. The client generates these keys when it creates `config.json`.
+</Param>
+
+<Param
+  name="TunnelServerKey"
+  type="string"
+>
+  A base64-encoded 32-byte Ed25519 seed. The tunnel client [generates a fresh key](https://github.com/ton-blockchain/adnl-tunnel/blob/v0.1.8/tunnel/setup.go#L103-L120) at startup and ignores this field.
+</Param>
+
+<Param
+  name="TunnelThreads"
+  type="integer"
+>
+  Defaults to the number of logical CPUs. The tunnel client ignores this field.
+</Param>
+
+## Relay pool file
+
+The client reads the relay pool from a separate JSON file specified by [`NodesPoolConfigPath`](#nodes-pool-config-path).
+
+<Param
+  name="NodesPool"
+  type="array"
+>
+  The client selects relays at random from this array. The pool must contain at least one eligible entry. Startup fails if the number of eligible entries is less than [`TunnelSectionsNum`](#tunnel-sections-num).
+</Param>
+
+Each entry in `NodesPool` is an object with the following fields.
+
+<Param
+  name="Key"
+  type="string"
+>
+  The relay's base64-encoded 32-byte Ed25519 public key.
+</Param>
+
+<Param
+  name="Payment"
+  type="object"
+>
+  Specifies the relay's packet prices, payment asset, and payment route. If this field is absent or `null`, the client treats the relay as free.
 </Param>
