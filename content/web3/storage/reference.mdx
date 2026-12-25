@@ -603,7 +603,7 @@ The client [verifies the piece](#proofs-and-piece-hashes) against the root hash 
   type="boolean"
   default={false}
 >
-  Enables the interactive prompt for wallet transfers. Defaults to `false`.
+  Enables the interactive prompt for [wallet transfers](#provider-wallet). Defaults to `false`.
 </Param>
 
 ### Provider configuration
@@ -750,3 +750,63 @@ The following limits apply to the provider.
 >
   Stores the [logical time](/foundations/traces#logical-time) reached by the last successful startup scan of the provider wallet. If no archive liteserver is available, the service skips the scan.
 </Param>
+
+### Service discovery and requests
+
+The provider publishes a [signed record](/foundations/network/dht#signature-based-value-verification) under `storage-provider` at index `0`. It maps the provider's public key to the service's ADNL address. The service handles [requests](https://github.com/xssnick/tonutils-storage-provider/blob/v0.4.5/internal/server/adnl.go#L121-L201) over RLDP2.
+
+#### Rate requests
+
+A rate request includes the bag size in bytes. The response gives the [rate and interval limits](#capacity-and-price-limits) and a minimum reward of 0.05 Gram. Despite its name, `SpaceAvailableMB` gives the requested byte count if space is available or zero otherwise.
+
+#### Contract status requests
+
+A request includes the contract address and a byte position. For a new contract, a request can start a download. The response reports one of these states.
+
+- `resolving` means no file data is available yet.
+- `downloading` reports a partial download.
+- `active` includes a proof for the piece containing the requested byte. It does not prove that the provider holds every piece.
+- `warning-balance` indicates insufficient funds in the contract.
+- `error` includes a reason for failure.
+
+#### Address verification
+
+The [storage client](/web3/storage/http-api#sign-a-provider-association) signs the provider's public key with its own ADNL key. The response lets a renter identify the peer that serves the files.
+
+### Contract states
+
+#### Admission checks
+
+The service checks the v1 code, the provider entry, and local limits. Admission requires at least 0.08 Gram in available funds and a full interval reward of at least 0.05 Gram. Restarting a stopped contract also requires enough funds to cover that reward.
+
+#### Downloads and proof submission
+
+After reading the bag metadata, the service checks the contract address and requests all files. Once the download finishes and the interval has elapsed, the worker sends a proof with 0.05 Gram. It waits more than 120 seconds between attempts.
+
+#### Balance warnings
+
+When the balance falls below a full reward, the service checks again every 30 seconds. If the shortfall persists, it stops serving the bag one hour after the next proof was due. Before the first proof, that hour starts when the worker starts.
+
+#### Stopped contracts and file removal
+
+<Callout type="caution">
+  [Cleanup](https://github.com/xssnick/tonutils-storage-provider/blob/v0.4.5/internal/service/worker.go#L23-L66) can delete files in the [managed directory](#storage-client-and-file-paths) once no active or newly added contract needs the bag. The service retries some stopped contracts every 15 minutes, but files may already be gone. Keep independent copies outside that directory.
+</Callout>
+
+### Provider wallet
+
+The service warns on startup if the wallet holds less than 0.5 Gram. Sending a [proof](#downloads-and-proof-submission) requires at least 0.08 Gram in the wallet, separate from the [contract balance](#admission-checks).
+
+#### `withdraw`
+
+<Callout type="caution">
+  The `withdraw` command sends funds immediately. Mainnet transfers are irreversible. Check the destination and network first and leave enough for proofs and [fees](/foundations/fees).
+</Callout>
+
+With [`-enable-input`](#enable-input), `help` shows the syntax for sending funds from the provider wallet.
+
+```text noCopy
+withdraw <AMOUNT> <ADDRESS>
+```
+
+`<AMOUNT>` is in Gram and `<ADDRESS>` is the recipient's user-friendly address. A successful transfer prints the transaction hash in base64.
