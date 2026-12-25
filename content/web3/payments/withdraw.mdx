@@ -10,17 +10,17 @@ A withdrawal moves funds from a payment channel to a wallet. The channel can sta
 
 This example uses a [payment node](/web3/payments/run-node) with a [funded channel](/web3/payments/fund) on [testnet](/start-here#mainnet-and-testnet). It transfers 1 Gram to a [testnet wallet](/onboarding/wallet-apps/get-coins).
 
-Keep the node's original keys and database. For an active channel, the peer must also be online.
+Keep the node's original [keys and database](/web3/payments/reference#keys-and-database). For an active channel, the peer must also be online.
 
 ## Check the available balance
 
-Enter `list_all` in the node's terminal.
+Enter [`list_all`](/web3/payments/reference#list_all) in the node's terminal.
 
 ```text noCopy
 list_all
 ```
 
-Find the [local contract address](/web3/payments/fund#check-the-two-contract-addresses) in `address`. Enter `show` and supply that address.
+Find the [local contract address](/web3/payments/fund#check-the-two-contract-addresses) in `address`. Enter [`show`](/web3/payments/reference#show) and supply that address.
 
 ```text noCopy
 show
@@ -38,7 +38,7 @@ After [closure](/web3/payments/close#verify-finalization), the node can still sh
 
 In the [channel report](#check-the-available-balance), check `Conditionals` for payments that still reserve funds. The recipient can [collect the agreed amount](/web3/payments/repeated-payments#collect-the-final-amount) or [release an unused reservation](/web3/payments/repeated-payments#release-unused-capacity).
 
-Wait for any `Pending Commit` or `Pending on-chain transfers` to clear. A _commit_ applies a signed balance change to the contracts.
+Wait for any `Pending Commit` or `Pending on-chain transfers` to clear. A _commit_ applies a signed balance change to the [contracts](/web3/payments/reference#balance-updates-and-withdrawals).
 
 If the local contract holds less than the withdrawal plus fees, the node can request a commit from the peer. For example, after receiving 1 Gram, a participant may have 4 Gram available while the local contract still holds 3 Gram.
 
@@ -56,7 +56,7 @@ Leave enough in the local contract for [every step of a dispute](/web3/payments/
 
 ## Request the withdrawal
 
-Check the state of both contracts. While a channel is closing, the node can accept a request and skip the transfer. Wait for finalization before withdrawing.
+Check the [state of both contracts](/web3/payments/reference#get_channel_state). While a channel is closing, the node can accept a request and skip the transfer. Wait for finalization before withdrawing.
 
 <Callout type="caution">
   The node queues the request after the last answer without asking for confirmation. Check the [destination and amount](#check-the-destination-and-fees) before pressing <kbd>Enter</kbd>.
@@ -66,7 +66,7 @@ Check the state of both contracts. While a channel is closing, the node can acce
 
 When both contracts are open, the two nodes sign the request. The peer submits it to the local contract.
 
-Run `withdraw` with the local `address` from `list_all` and the receiving wallet's address. Enter one line per prompt. The last two answers specify Gram and the amount to withdraw.
+Run [`withdraw`](/web3/payments/reference#withdraw) with the local `address` from `list_all` and the receiving wallet's address. Enter one line per prompt. The last two answers specify Gram and the amount to withdraw.
 
 ```text noCopy
 withdraw
@@ -90,6 +90,6 @@ Follow the [same prompts](#withdraw-from-an-active-channel). Replace `1` with th
 
 [Check the transfer](/onboarding/explorers#check-a-transfer) from the local contract to the receiving wallet. Confirm the amount arrived and check the remaining contract balance. For an active channel, also check that `show` reflects the transfer and fees.
 
-If the credit is missing, enter `debug-tasks` and supply `request-tx-external-` as the prefix. Check `last_error` for the local address. The peer can also check `exec-tx-external-` for an active channel.
+If the credit is missing, enter [`debug-tasks`](/web3/payments/reference#debug-tasks) and supply `request-tx-external-` as the prefix. Check `last_error` for the local address. The peer can also check `exec-tx-external-` for an active channel.
 
 The node retries failed tasks. Before requesting another withdrawal, check both nodes for pending work and the blockchain for a transfer or a [bounce](/foundations/messages/internal#bounces).

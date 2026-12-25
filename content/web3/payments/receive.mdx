@@ -8,30 +8,30 @@ A [payment node](/web3/payments/run-node) can collect a payment for a service or
 
 ## Prerequisites
 
-This example uses a testnet node with a [funded channel](/web3/payments/fund) and [Node.js LTS](https://nodejs.org/en) 24 or later. The service needs a private order database and access to the payment node's execution logs.
+This example uses a testnet node with a [funded channel](/web3/payments/fund) and [Node.js LTS](https://nodejs.org/en) 24 or later. The service needs a private order database and access to the payment node's [execution logs](/web3/payments/reference#logging).
 
 <Callout type="caution">
-  Anyone with access to the payment API can request transfers. Bind it to `127.0.0.1` on a trusted host and set both `-api-login` and `-api-password`. Other users on the host may see command-line arguments.
+  Anyone with access to the [payment API](/web3/payments/http-api#access-and-authentication) can request transfers. Bind it to `127.0.0.1` on a trusted host and set both [`-api-login`](/web3/payments/reference#api-login) and [`-api-password`](/web3/payments/reference#api-password). Other users on the host may see command-line arguments.
 </Callout>
 
-Use a single active channel to a known customer with one outstanding order. For this test, disable forwarding on the receiving node. Set `ChannelConfig.SupportedCoins.Ton.VirtualTunnelConfig.AllowTunneling` to `false` before startup.
+Use a single active channel to a known customer with one outstanding order. For this test, disable [forwarding](/web3/payments/reference#relay-limits-and-fees) on the receiving node. Set `ChannelConfig.SupportedCoins.Ton.VirtualTunnelConfig.AllowTunneling` to `false` before startup.
 
 ## Record the expected payment
 
 Record these details before accepting a payment.
 
 - The order ID and the authenticated customer.
-- The [network](/start-here#mainnet-and-testnet) and currency.
+- The [network](/start-here#mainnet-and-testnet) and [currency](/web3/payments/reference#supported-currencies-and-precision).
 - The total due in the currency's smallest units. For 1 Gram, record `1000000000`.
 - The [local channel address](/web3/payments/fund#check-the-two-contract-addresses) and its available balance before the payment.
 
 Each virtual channel has its own public key. Use a separate virtual channel for each order. Confirm the key with the customer through an authenticated connection.
 
-For [repeated payments](/web3/payments/repeated-payments#open-a-virtual-channel), both participants can see the key in `show` before signing. For a [single payment](/web3/payments/send#verify-the-result-with-the-recipient), the sender's terminal shows the key only after execution. The key is public, so possession alone cannot identify the payer.
+For [repeated payments](/web3/payments/repeated-payments#open-a-virtual-channel), both participants can see the key in [`show`](/web3/payments/reference#show) before signing. For a [single payment](/web3/payments/send#verify-the-result-with-the-recipient), the sender's terminal shows the key only after execution. The key is public, so possession alone cannot identify the payer.
 
 ## Collect payment notifications
 
-A _webhook_ is an HTTP request that the node sends to the service when a channel changes. Before accepting payments, [start the node](/web3/payments/run-node#start-the-node) with `-api 127.0.0.1:8096` and `-webhook` followed by the receiving endpoint URL. The endpoint needs the raw request body.
+A _webhook_ is an HTTP request that the node sends to the service when a channel changes. Before accepting payments, [start the node](/web3/payments/run-node#start-the-node) with [`-api 127.0.0.1:8096`](/web3/payments/reference#api) and [`-webhook`](/web3/payments/reference#webhook) followed by the receiving endpoint URL. The endpoint needs the raw request body.
 
 For balance and status checks, use authenticated requests to `http://127.0.0.1:8096`. Percent-encode query values, including `+` in base64 keys.
 
@@ -42,7 +42,7 @@ For balance and status checks, use authenticated requests to `http://127.0.0.1:8
 
 ### Authenticate the request
 
-Verify the `Signature` header before parsing JSON. Use the literal `WebhooksSignatureHMACSHA256Key` string from the node configuration. The following TypeScript function computes an [HMAC](https://nodejs.org/docs/latest-v24.x/api/crypto.html#cryptocreatehmacalgorithm-key-options) over every byte, including the final newline.
+Verify the [`Signature` header](/web3/payments/http-api#signature-and-acknowledgment) before parsing JSON. Use the literal [`WebhooksSignatureHMACSHA256Key`](/web3/payments/reference#webhooks-signature-hmacsha256-key) string from the node configuration. The following TypeScript function computes an [HMAC](https://nodejs.org/docs/latest-v24.x/api/crypto.html#cryptocreatehmacalgorithm-key-options) over every byte, including the final newline.
 
 ```ts
 import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -59,11 +59,11 @@ export function verifyNotification(body: Buffer, signature: unknown, key: string
 }
 ```
 
-Reject requests that fail the check. For authenticated requests, validate the notification fields before storing them. Keep the webhook key private.
+Reject requests that fail the check. For authenticated requests, validate the [notification fields](/web3/payments/http-api#webhooks) before storing them. Keep the webhook key private.
 
 ### Handle repeated deliveries
 
-Save each authenticated notification under its `id` in a durable queue. Once the notification is safely stored, return HTTP 200 with `{"success":true}`. Acknowledge an already stored notification the same way, without queuing it again.
+Save each authenticated notification under its `id` in a durable queue. Once the notification is safely stored, return HTTP 200 with `{"success":true}`. Acknowledge an [already stored notification](/web3/payments/http-api#retries-and-duplicate-deliveries) the same way, without queuing it again.
 
 ## Match the payment to the order
 
@@ -71,7 +71,7 @@ For a [notification](#collect-payment-notifications) with `type` set to `virtual
 
 ### Check the direction and currency
 
-For an open event, inspect `incoming` and `outgoing` under `data.virtual_channel`. A final recipient has an incoming side and no outgoing side. A relay has both.
+For an [open event](/web3/payments/http-api#virtual-channel-events), inspect `incoming` and `outgoing` under `data.virtual_channel`. A final recipient has an incoming side and no outgoing side. A relay has both.
 
 A single payment can reach the recipient without an open event. A close event hides both sides, even at a relay.
 

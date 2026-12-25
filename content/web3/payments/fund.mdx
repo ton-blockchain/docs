@@ -4,7 +4,7 @@ sidebarTitle: "Open and fund a channel"
 pageKind: "how-to"
 ---
 
-Two [payment nodes](/web3/payments/run-node) first agree on the channel terms. Each participant then deposits funds into a separate smart contract.
+Two [payment nodes](/web3/payments/run-node) first agree on the [channel terms](/web3/payments/reference#channel-parameters). Each participant then deposits funds into a separate smart contract.
 
 This guide uses [Gram](/foundations/glossary#gram) on [testnet](/start-here#mainnet-and-testnet).
 
@@ -28,7 +28,7 @@ The interactive commands run in the node's terminal. Press <kbd>Enter</kbd> afte
 
 Each participant funds their own node's [Highload Wallet V3](/contracts/standard/wallets/highload/v3/specification). Send testnet Gram to its [non-bounceable address](/foundations/addresses/formats#flag-definitions). A balance of 5 Gram leaves room for the example deposit, activation, and fees.
 
-Check the balance with `wallet-ton-balance`. The node displays Gram as `TON`.
+Check the balance with [`wallet-ton-balance`](/web3/payments/reference#wallet-ton-balance). The node displays Gram as `TON`.
 
 ```text noCopy
 wallet-ton-balance
@@ -38,7 +38,7 @@ Wait until `wallet balance` shows the expected amount.
 
 ## Open a channel with the peer
 
-Only one participant needs to run `init`. Replace `<PEER_KEY>` with the peer's [payment public key](#check-the-network-and-the-peers-key) as a single string.
+Only one participant needs to run [`init`](/web3/payments/reference#init). Replace `<PEER_KEY>` with the peer's [payment public key](#check-the-network-and-the-peers-key) as a single string.
 
 ```text noCopy
 init
@@ -47,7 +47,7 @@ init
 
 Wait for `channel opened offchain`. Save the `addr` from that message.
 
-The two nodes have signed the initial state. Their contracts can still be inactive on the blockchain. If the command times out, check `list` on both nodes before starting another channel.
+The two nodes have signed the initial state. Their contracts can still be inactive on the blockchain. If the command times out, check [`list`](/web3/payments/reference#list) on both nodes before starting another channel.
 
 ## Check the two contract addresses
 
@@ -70,7 +70,7 @@ Each participant deposits funds into the [local contract](#check-the-two-contrac
 
 ### Allow for activation and fees
 
-The first deposit activates the contract if needed. With the default wallet reserves, a deposit of 3 Gram requires the following wallet balances.
+The first deposit activates the contract if needed. With the default [wallet reserves](/web3/payments/reference#activation-and-wallet-reserves), a deposit of 3 Gram requires the following wallet balances.
 
 - An inactive local contract requires at least 3.69 Gram.
 - An active local contract requires at least 3.24 Gram.
@@ -83,7 +83,7 @@ These amounts are balance checks. The actual [transaction fees](/foundations/fee
   The node can send funds without another confirmation. Check the channel address and amount before pressing <kbd>Enter</kbd>. Repeating a queued request can cause a second deposit.
 </Callout>
 
-Run `topup` with the local `address` from `list`. The last two answers specify the currency and the 3 Gram deposit.
+Run [`topup`](/web3/payments/reference#topup) with the local `address` from `list`. The last two answers specify the currency and the 3 Gram deposit.
 
 ```text noCopy
 topup
@@ -96,7 +96,7 @@ The message `topup task registered` means that the node queued the request. Each
 
 ## Verify both sides of the channel
 
-Run `show` with the same local channel address.
+Run [`show`](/web3/payments/reference#show) with the same local channel address.
 
 ```text noCopy
 show
@@ -116,7 +116,7 @@ Compare the two views. The outgoing balance on one node should match the incomin
 
 The [deposit request](#request-the-deposit) can enter the queue before the wallet has enough funds to execute it. For example, 3.15 Gram passes the initial check for a 3 Gram deposit but fails the [execution check](#allow-for-activation-and-fees).
 
-Check the queue with `debug-tasks` and the deposit prefix.
+Check the queue with [`debug-tasks`](/web3/payments/reference#debug-tasks) and the deposit prefix.
 
 ```text noCopy
 debug-tasks

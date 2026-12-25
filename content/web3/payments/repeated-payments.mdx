@@ -16,12 +16,12 @@ Both participants need a private connection for exchanging payment details. To v
 
 Agree on the service price and a maximum total. This example reserves 1 Gram for up to ten downloads at 0.1 Gram each. [Check the available balance](/web3/payments/send#check-capacity-and-fees) before reserving it.
 
-The `open` command sets the deadlines automatically. With the default channel settings, the recipient has about three hours from the request to start collection safely. Agree to finish well before then.
+The [`open` command](/web3/payments/reference#open) sets the deadlines automatically. With the default [channel settings](/web3/payments/reference#deadlines), the recipient has about three hours from the request to start collection safely. Agree to finish well before then.
 
 ## 2. Open a virtual channel \[#open-a-virtual-channel]
 
 <Callout type="caution">
-  The interactive `open` command prints a private key that authorizes payments up to the [limit](#agree-on-a-limit-and-a-deadline). Keep the terminal private and [disable file logging](/web3/payments/run-node#start-the-node). The HTTP endpoint signs the full amount immediately.
+  The interactive `open` command prints a private key that authorizes payments up to the [limit](#agree-on-a-limit-and-a-deadline). Keep the terminal private and [disable file logging](/web3/payments/run-node#start-the-node). The [HTTP endpoint](/web3/payments/http-api#open-a-virtual-channel) signs the full amount immediately.
 </Callout>
 
 In the sender's terminal, enter one line per prompt. Replace `<RECIPIENT_KEY>` with the [recipient's payment key](/web3/payments/send#pay-a-direct-peer). The last three answers specify Gram, the 1 Gram limit, and zero fees for a direct payment.
@@ -38,7 +38,7 @@ TON
 
 Save the `private_key` from `virtual channel opening requested` securely. This key is specific to the virtual channel. It stays with the sender.
 
-On each node, run `show` with its [local channel address](/web3/payments/fund#check-the-two-contract-addresses).
+On each node, run [`show`](/web3/payments/reference#show) with its [local channel address](/web3/payments/fund#check-the-two-contract-addresses).
 
 ```text noCopy
 show
@@ -60,7 +60,7 @@ Check `till_safe_deadline` on the recipient's node. With the default deadlines, 
   The recipient can collect any signed total they receive. To avoid overpaying, check the currency and the total owed so far.
 </Callout>
 
-After the first download, run `sign` in the sender's terminal. Replace `<PRIVATE_KEY>` with the [private key for this virtual channel](#open-a-virtual-channel) and sign a total of 0.1 Gram.
+After the first download, run [`sign`](/web3/payments/reference#sign) in the sender's terminal. Replace `<PRIVATE_KEY>` with the [private key for this virtual channel](#open-a-virtual-channel) and sign a total of 0.1 Gram.
 
 ```text noCopy
 sign
@@ -77,9 +77,9 @@ Send only the [`signed_state`](#sign-the-new-total) value to the recipient after
 
 Before providing another download, the recipient's service verifies each update on the node. The private key stays on that node.
 
-1. Decode the configured `PaymentNodePrivateKey` from base64. Check that the seed is 32 bytes before passing it to `ed25519.NewKeyFromSeed`.
+1. Decode the configured [`PaymentNodePrivateKey`](/web3/payments/reference#payment-node-private-key) from base64. Check that the seed is 32 bytes before passing it to `ed25519.NewKeyFromSeed`.
 1. Decode `signed_state` from base64. Pass the bytes and the node's private payment key to [`ParseVirtualChannelState`](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/pkg/payments/conditionals/channel.go#L532-L567). Reject the update if either step fails.
-1. Compare the returned public key in standard base64 with the incoming channel's `key`. Check that `Amount` in the returned state equals the total due in nanograms, `100000000` for the first download. Save the verified update before continuing.
+1. Compare the returned public key in standard base64 with the incoming channel's `key`. Check that `Amount` in the returned state equals the total due in [nanograms](/web3/payments/reference#supported-currencies-and-precision), `100000000` for the first download. Save the verified update before continuing.
 
 After the second download, the sender signs and sends a total of `0.2` Gram. After the third, the sender signs and sends `0.3` Gram. Each new total must be at least as large as the previous one and at most the agreed limit.
 
@@ -89,7 +89,7 @@ After the second download, the sender signs and sends a total of `0.2` Gram. Aft
   Collecting an earlier [update](#share-the-signed-update-privately) can forfeit the difference. Waiting past the safe deadline can leave too little time to claim funds if the peer stops responding.
 </Callout>
 
-In the recipient's terminal, run `close` with the latest verified `signed_state`.
+In the recipient's terminal, run [`close`](/web3/payments/reference#close) with the latest verified `signed_state`.
 
 ```text noCopy
 close
@@ -109,7 +109,7 @@ Both participants [check the payment](/web3/payments/send#verify-the-result-with
 After collection, the node releases the remaining capacity automatically. In this example, 0.7 Gram becomes available again.
 
 <Callout type="caution">
-  Removing a reservation gives up the right to collect it. Confirm that no payment is due first. The `ask-remove` command can stall with webhooks enabled in v1.3.2.
+  Removing a reservation gives up the right to collect it. Confirm that no payment is due first. The [`ask-remove` command](/web3/payments/reference#ask-remove) can stall with [webhooks](/web3/payments/http-api#webhooks) enabled in v1.3.2.
 </Callout>
 
 If the reservation went unused and no updates were signed, the participants have two options.
