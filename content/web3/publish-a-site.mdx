@@ -8,7 +8,9 @@ This tutorial shows how to publish an HTML page with [TON Storage](/web3/storage
 
 ## Prerequisites
 
-The example assumes a 64-bit Linux machine, and downloads necessary tools in the relevant steps. Additionally, the host must be reachable over UDP at a [public IPv4 address](/web3/storage/reference#client-and-server-modes), either directly or through a router that supports port forwarding.
+The example assumes a 64-bit x86 Linux machine, and the steps link to the tools as needed.
+
+The host must be reachable over UDP at a [public IPv4 address](/web3/storage/reference#client-and-server-modes), either directly or through a router that supports port forwarding.
 
 ## 1. Create the HTML page \[#create-the-html-page]
 
@@ -20,7 +22,7 @@ mkdir site && printf '%s\n' \
   > site/index.html
 ```
 
-If there's a complete `index.html` available, use it instead of the stub above.
+To publish an existing, self-contained HTML page, copy it to `site/index.html` in place of the stub. The sample URL and expected output below apply only to the stub.
 
 ## 2. Start the storage client \[#start-the-storage-client]
 
@@ -78,9 +80,27 @@ The `.bag` suffix tells TON Proxy to retrieve files from the bag. The path `/` s
 
 ## 4. Test the site \[#test-the-site]
 
-TON Proxy retrieves the page from storage peers and returns it to [`curl`](https://curl.se/) over HTTP. To test access from outside the local network, run both programs on a 64-bit Linux machine on another network.
+TON Proxy retrieves the page from storage peers and returns it to [`curl`](https://curl.se/) over HTTP. To test access from outside the local network, run both programs on a 64-bit x86 Linux machine on another network.
 
-[Start TON Proxy](/web3/proxy/run#start-the-local-proxy) on the test machine and leave it running.
+For a local test, run both programs on the machine sharing the page. If the storage client is the only source, the machine must be able to reach its own public address.
+
+### Start TON Proxy
+
+Like the storage client, TON Proxy needs outbound access to liteservers at startup and UDP access to storage peers.
+
+Download [`tonutils-proxy-cli-linux-amd64` v1.8.3](https://github.com/xssnick/Tonutils-Proxy/releases/tag/v1.8.3). Save it as `tonutils-proxy` in a new private directory for the proxy and its [keys](/web3/proxy/reference#configuration-file).
+
+From that directory, start the proxy with [`-no-http`](/web3/proxy/reference#no-http). This option blocks requests to ordinary websites but still allows HTTP requests to TON Sites.
+
+```bash
+umask 077
+chmod +x tonutils-proxy
+./tonutils-proxy -no-http
+```
+
+Look for `Starting proxy server` and leave the proxy running. By default, the proxy listens for HTTP requests on `127.0.0.1:8080`.
+
+### Request the page with `curl`
 
 Open another terminal on the machine running TON Proxy. Replace `<SITE_URL>` with the full URL and send the request through the local proxy.
 
@@ -96,8 +116,54 @@ The response should match the contents of `index.html`:
 
 A matching response confirms that the page is available from the test network. Anyone who publishes the same file with the same command gets the same bag ID, so another peer may have supplied the page.
 
+### Troubleshoot a failed request
+
+Check the error message from `curl` on the test machine:
+
+- If `curl` cannot connect to `127.0.0.1:8080`, [check the proxy log](/web3/proxy/run#troubleshoot-a-request).
+- If the request times out, the proxy may still be [looking for peers](/web3/storage/overview#peer-discovery) that share the bag. Retry the request. If it times out again, check the [advertised address](#check-the-advertised-address) and [UDP port forwarding](#start-the-storage-client).
+
+If a local request still times out, repeat the test from another network. Some routers cannot route requests from the local network back through their public address.
+
 ## 5. Share the link \[#share-the-link]
 
-Send visitors the full `.bag` URL that worked with `curl` and the [instructions for opening the site](/web3/proxy/run). Tell them to expect a page that says "Hello from TON Storage".
+Send visitors the full `.bag` URL that worked with `curl` and the [instructions for opening the site](#how-visitors-open-the-site). Include the expected page text, such as "Hello from TON Storage" for the sample page.
 
-To stop the test proxy, press <kbd>Ctrl</kbd> + <kbd>C</kbd> in its terminal and wait for `Shutdown complete`. Leave the storage client running to keep sharing the page.
+## After the test
+
+Visitors use their own proxies. To stop the test proxy, press <kbd>Ctrl</kbd> + <kbd>C</kbd> in the proxy terminal and wait for `Shutdown complete`. Stopping the proxy leaves the storage client running.
+
+### Keep the site online
+
+Leave the storage client running and keep the original files unchanged at the same paths. A [storage provider](/web3/storage/rent) can keep a copy online for a fee. Before taking the machine offline, confirm that another peer or the provider serves the entire bag.
+
+To [publish an update](/web3/sites/update#replace-a-static-site), edit a separate copy of the page and create a new bag. The new bag ID gives the page a different `.bag` URL. A domain owner can [point a `.ton` domain to the new bag](/web3/sites/domain) to keep the same name across updates.
+
+### Stop the example
+
+If the page was only for testing, press <kbd>Ctrl</kbd> + <kbd>C</kbd> at the storage client's prompt and wait for `Stopped`. If this was the only client sharing the bag, the page becomes unavailable. Other [peers](/web3/storage/overview#file-availability) may continue sharing their copies.
+
+## How visitors open the site
+
+To open a `.bag` link, the browser needs to send its HTTP request through TON Proxy. The proxy retrieves the page from the publisher or other [TON Storage peers](/web3/storage/overview#peer-discovery) and returns it to the browser.
+
+```mermaid
+graph TD
+  subgraph Visitor
+    browser[Browser] -->|HTTP request| proxy[TON Proxy]
+    proxy -->|HTTP response| browser
+  end
+  storage[Publisher or another peer] -->|File data| proxy
+```
+
+[Start TON Proxy](/web3/proxy/run#start-the-local-proxy) on the machine running the browser. This example uses Firefox because it lets visitors set a proxy for Firefox alone:
+
+1. In [Firefox's connection settings](/web3/proxy/run#configure-the-browsers-http-proxy), select <kbd>Manual proxy configuration</kbd>.
+1. Set the HTTP proxy to `127.0.0.1` and the port to `8080`. Leave <kbd>Also use this proxy for HTTPS</kbd> unchecked and save the settings.
+1. Open the full URL from the publisher, including `http://`. Check that the page matches the publisher's description. The sample page displays "Hello from TON Storage".
+
+<Callout type="caution">
+  Firefox sends other HTTP requests through the same proxy, which blocks ordinary sites with `-no-http`. Backup the current proxy settings before changing them for this example.
+</Callout>
+
+After visiting the site, [restore the previous settings and stop the proxy](/web3/proxy/run#restore-the-browser-settings-and-stop-the-proxy).
