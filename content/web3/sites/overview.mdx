@@ -2,120 +2,66 @@
 title: "TON Sites"
 sidebarTitle: "Overview"
 pageKind: "overview"
-description: "Web services accessible through TON Network via ADNL and RLDP"
+description: "Web hosting on TON through TON Storage or a web server behind a reverse proxy"
 ---
 
-TON Sites are web services that support an HTTP interface. They use RLDP datagrams over the ADNL protocol to transfer HTTP queries and responses, residing entirely within the TON Network. A TON Site is identified by its ADNL address rather than an IP address, so no IP address appears in the URL or at the HTTP layer.
+A _TON Site_ is a website on the [TON network](/web3/overview). Visitors open the site in an ordinary web browser by sending HTTP requests through [TON Proxy](/web3/proxy/overview).
 
-## How TON Sites work
+A site's direct address identifies either a collection of files in [TON Storage](/web3/storage/overview) or a [reverse proxy](/web3/proxy/overview#reverse-proxy) that forwards requests to a web server. If the host's IP address changes, the publisher can keep the same URL.
 
-When a user visits a TON Site:
+## Hosting options \[#host-a-ton-site]
 
-1. The TON Proxy client accepts an HTTP request from an ordinary web browser.
-1. The proxy resolves the target address, either through TON DNS (for human-readable `.ton` domains) or directly from a known ADNL address.
-1. The HTTP request is encapsulated in RLDP datagrams and sent through the ADNL network to the TON Site's abstract address.
-1. The TON Site processes the request and returns an HTTP response.
+### Static files in TON Storage
 
-## ADNL address as identity
+A publisher can host a documentation site by [sharing a directory](/web3/storage/create) of HTML files, images, and stylesheets through TON Storage. The site needs no web server.
 
-Every TON Site is identified by a 256-bit ADNL abstract address derived from its public key. Because the ADNL address is independent of the server's IP address, a site is not tied to any particular server location.
+A [storage client](/web3/storage/overview#storage-clients) shares the files with other clients, called _peers_. If the publisher goes offline, visitors can still retrieve a file while peers [share all its pieces](/web3/storage/overview#file-availability).
 
-## Host a TON Site
+### Web server behind a reverse proxy \[#use-tonutils-reverse-proxy]
 
-A TON Site requires a reverse proxy that accepts inbound ADNL connections and forwards them to a local web server. Two implementations are available.
+A discussion forum needs to look up posts and accept replies. A web server runs the application and generates pages as visitors request them.
 
-### Use `rldp-http-proxy`
+The publisher can run [`tonutils-reverse-proxy`](/web3/sites/web-server) to receive requests over the TON network while the web server listens on a local port. Both the server and the reverse proxy must stay online.
 
-`rldp-http-proxy` is the reverse proxy from the official TON monorepo. Key generation is manual.
+## Site addresses \[#domain-name-resolution]
 
-**Step 1.** Generate a persistent ADNL address:
+Each hosting option has a direct address that visitors can open through [TON Proxy](/web3/proxy/run). A domain name is optional.
 
-```bash
-mkdir keyring
-utils/generate-random-id -m adnlid
-```
+### Bag IDs
 
-The command prints two values to stdout: the hex address and its user-friendly form:
+TON Storage packages the site's files into a [bag](/web3/storage/overview#bags). The bag ID identifies that version of the site. Its 64 hexadecimal digits form the first part of the hostname in `http://<bag-id>.bag/`.
 
-```text
-45061C1D4EC44A937D0318589E13C73D151D1CEF5D3C0E53AFBCF56A6C2FE2BD vcqmha5j3ceve35ammfrhqty46rkhi455otydstv66pk2tmf7rl25f3
-```
+[Publishing an update](/web3/sites/update#replace-a-static-site) creates a new bag with a different ID. The old URL still points to the previous version.
 
-It also writes the private key to a file named after the hex address. Move it into the keyring directory:
+### ADNL address \[#adnl-address-as-identity]
 
-```bash
-mv 45061C1D* keyring/
-```
+For a site on a web server, the [ADNL address](/foundations/network/adnl#adnl-address) identifies the site's reverse proxy. On first run, `tonutils-reverse-proxy` generates a [key pair](/web3/sites/web-server#save-the-sites-address-and-key). The public key determines the [256-bit address](/web3/sites/reference#site-identity-and-discovery).
 
-**Step 2.** Start the reverse proxy, using the user-friendly ADNL address from step 1:
+In the direct URL `http://<address>.adnl/`, `<address>` is the [user-friendly form](/web3/sites/reference#hexadecimal-and-user-friendly-addresses) of the ADNL address.
 
-```bash
-rldp-http-proxy -a <ip>:3333 -L '*' -C global.config.json -A <adnl-address> -d -l tonsite.log
-```
-
-| Flag                                  | Description                                                                    |
-| ------------------------------------- | ------------------------------------------------------------------------------ |
-| `-a <ip>:<port>`                      | Public IP and UDP port for inbound ADNL connections (published to the TON DHT) |
-| `-A <adnl-address>`                   | ADNL address generated in step 1                                               |
-| `-L <hostname>[:<ports>]`             | Forward requests for `<hostname>` to `127.0.0.1` (default ports: 80, 443)      |
-| `-R <hostname>[:<ports>]@<ip>:<port>` | Forward requests for `<hostname>` to a remote HTTP server at `<ip>:<port>`     |
-| `-C <file>`                           | Path to the TON global network configuration file                              |
-| `-D <path>`                           | Database root path                                                             |
-| `-d`                                  | Daemonize the process                                                          |
-| `-l <file>`                           | Log file path                                                                  |
-
-### Use `tonutils-reverse-proxy`
-
-`tonutils-reverse-proxy` is a Go implementation that handles key generation and domain linking automatically.
-
-**Install on Linux:**
-
-```bash
-wget https://github.com/tonutils/reverse-proxy/releases/latest/download/tonutils-reverse-proxy-linux-amd64
-chmod +x tonutils-reverse-proxy-linux-amd64
-```
-
-To build from source:
-
-```bash
-git clone https://github.com/tonutils/reverse-proxy
-cd reverse-proxy && make build
-```
-
-Run with the target `.ton` domain:
-
-```bash
-./tonutils-reverse-proxy --domain <domain>.ton
-```
-
-On first run, the proxy generates a persistent [ADNL key pair](#adnl-address-as-identity). It prints the server's address in hexadecimal as `hex_address`.
-
-The web server must listen on `http://127.0.0.1:80`. The proxy adds two headers to each forwarded request:
-
-- `X-Adnl-Ip`: the IP address of the connecting client as seen by the ADNL network.
-- `X-Adnl-Id`: the ADNL node ID of the connecting client.
-
-### Domain assignment
-
-With `--domain`, the proxy checks the [`site` record](/web3/dns/reference#record-categories). If the record is missing or points elsewhere, the proxy displays a QR code by default. The code asks the owner's wallet to send 0.02 Gram to the [domain contract](/web3/dns/expired#find-the-domain-contract).
-
-<Callout type="caution">
-  A successful update redirects visitors to this server. Before signing, check the [network](/start-here#mainnet-and-testnet), the domain contract address, and the server's ADNL address. If the wallet cannot display the new address, cancel and [set the record manually](/web3/dns/manage#point-the-domain-to-a-website) with `hex_address`.
-</Callout>
-
-## Domain name resolution
+[Updating the application](/web3/sites/update#update-a-site-on-a-web-server) leaves the ADNL address unchanged. To keep the address when [moving the proxy to another host](/web3/sites/update#move-the-reverse-proxy-to-another-host), the publisher needs the same private key.
 
 ### TON DNS
 
-A [`dns_adnl_address` record](/web3/dns/reference#network-addresses) in TON DNS maps a `.ton` domain name to the ADNL address of the TON Site. The proxy client resolves this record and connects to the server.
+The owner of `example.ton` can [connect the domain](/web3/sites/domain) to either kind of site. The [`site` record](/web3/dns/reference#dns-record-types) in TON DNS holds the bag ID or ADNL address. Visitors can keep using `http://example.ton/` when the owner updates the record.
 
-### Direct access via ADNL address
+## How TON Sites work
 
-TON Sites can also be accessed directly by their ADNL address, without DNS resolution.
+A visitor opens `http://example.ton/topics` to read a discussion forum. The visitor's [local proxy](/web3/proxy/run) connects to the site for the first time.
 
-## Related components
+1. The browser sends the HTTP request to the local proxy.
+1. The local proxy looks up `example.ton` in [TON DNS](/web3/dns/overview#resolver-contracts). The `site` record gives it the [ADNL address](#adnl-address-as-identity) of the forum's reverse proxy.
+1. The local proxy uses that address to look up the reverse proxy's public key, IP address, and UDP port in the [distributed hash table (DHT)](/foundations/network/dht).
+1. The local proxy sends the request to the reverse proxy over [RLDP2](/web3/proxy/reference#http-over-rldp2), which delivers data reliably over [ADNL](/foundations/network/adnl).
+1. The reverse proxy forwards the request for `/topics` to the web server, including [headers that identify the connecting peer](/web3/sites/reference#request-and-response-headers). The server generates a list of topics and returns it to the reverse proxy.
+1. The reverse proxy sends the response back to the local proxy over RLDP2.
+1. The local proxy returns the HTTP response to the browser. The browser displays the list of topics.
 
-- **ADNL**: the abstract datagram network layer providing transport for TON Sites.
-- **RLDP**: the reliable large datagram protocol over ADNL for HTTP transfer.
-- [TON Proxy](/web3/proxy/overview): bridges HTTP requests from a conventional browser to the ADNL network.
-- [TON DNS](/web3/dns/overview): maps `.ton` domains to ADNL addresses.
+If the `site` record holds a [bag ID](#bag-ids), the local proxy [retrieves the requested file](/web3/proxy/overview#static-files-in-ton-storage) from storage peers instead. No request goes to a web server.
+
+## See also
+
+- [Publish a static site on TON](/web3/publish-a-site)
+- [TON Proxy](/web3/proxy/overview)
+- [TON Storage](/web3/storage/overview)
+- [TON DNS](/web3/dns/overview)
