@@ -4,7 +4,7 @@ sidebarTitle: "Run a provider"
 pageKind: "how-to"
 ---
 
-A [storage provider](/web3/storage/overview#storage-providers) keeps copies of other people's files. The provider service uses a separate [storage client](/web3/storage/reference#client) to manage the files and submits proofs to a smart contract to collect payments.
+A [storage provider](/web3/storage/overview#storage-providers) keeps copies of other people's files. The provider service uses a separate [storage client](/web3/storage/reference#client) to manage the files and submits [proofs](/web3/storage/reference#proof-validation) to a smart contract to collect payments.
 
 ## Prerequisites
 
@@ -19,7 +19,7 @@ The examples use [test coins](/onboarding/wallet-apps/get-coins) and [curl](http
 ## 1. Prepare a dedicated storage directory \[#prepare-a-dedicated-storage-directory]
 
 <Callout type="caution">
-  The provider can delete files during cleanup. Use a separate client and a new directory for the provider's [bags](/web3/storage/overview#bags). Keep backups and private keys elsewhere.
+  The provider can [delete files during cleanup](/web3/storage/reference#stopped-contracts-and-file-removal). Use a separate client and a new directory for the provider's [bags](/web3/storage/overview#bags). Keep backups and private keys elsewhere.
 </Callout>
 
 In the first terminal, prepare the binaries and the default storage directory.
@@ -54,7 +54,7 @@ curl -fsS --user provider http://127.0.0.1:9955/api/v1/list
 ## 3. Configure the provider \[#configure-the-provider]
 
 <Callout type="caution">
-  First startup generates private keys in `provider.json`. Losing these keys can lock the operator out of the provider wallet. Keep the file private and outside the storage directory.
+  First startup generates [private keys](/web3/storage/reference#provider-and-network-keys) in `provider.json`. Losing these keys can lock the operator out of the [provider wallet](/web3/storage/reference#provider-wallet). Keep the file private and outside the storage directory.
 </Callout>
 
 Run this command in the second terminal to create the file.
@@ -68,17 +68,17 @@ The service exits if it cannot detect the public address. If it starts, press <k
 
 ### Set the network address
 
-Set `ExternalIP` to the public IPv4 address without a port. Check that the `ListenAddr` port matches the incoming UDP port for the provider, `18555` by default.
+Set [`ExternalIP`](/web3/storage/reference#provider-external-ip) to the public IPv4 address without a port. Check that the [`ListenAddr`](/web3/storage/reference#provider-listen-addr) port matches the incoming UDP port for the provider, `18555` by default.
 
 ### Connect the storage client
 
-In the single `Storages` entry, set `BaseURL` to `http://127.0.0.1:9955`, `Login` to `provider`, and `Password` to the [API password](#start-the-storage-client-and-http-api). Leave `BagsDirForStorage` set to `./provider` if the client started in the working directory.
+In the single [`Storages`](/web3/storage/reference#storages) entry, set [`BaseURL`](/web3/storage/reference#base-url) to `http://127.0.0.1:9955`, [`Login`](/web3/storage/reference#login) to `provider`, and [`Password`](/web3/storage/reference#password) to the [API password](#start-the-storage-client-and-http-api). Leave [`BagsDirForStorage`](/web3/storage/reference#bags-dir-for-storage) set to `./provider` if the client started in the working directory.
 
 ### Set capacity and prices
 
-Set `SpaceToProvideMegabytes` in the `Storages` entry for the total capacity. Set `MaxBagSizeBytes` for the largest bag. Leave room on disk for the database and [piece cache](/web3/storage/reference#transfers-and-resource-limits).
+Set [`SpaceToProvideMegabytes`](/web3/storage/reference#space-to-provide-megabytes) in the `Storages` entry for the total capacity. Set [`MaxBagSizeBytes`](/web3/storage/reference#max-bag-size-bytes) for the largest bag. Leave room on disk for the database and [piece cache](/web3/storage/reference#transfers-and-resource-limits).
 
-Set `MinRatePerMBDay` in Gram per MiB per day. Set `MinSpan` and `MaxSpan` to the shortest and longest proof intervals in seconds. To accept client quotes, allow at least 900 seconds for `MaxSpan`.
+Set [`MinRatePerMBDay`](/web3/storage/reference#min-rate-per-mb-day) in Gram per MiB per day. Set [`MinSpan`](/web3/storage/reference#min-span) and [`MaxSpan`](/web3/storage/reference#max-span) to the shortest and longest [proof intervals](/web3/storage/reference#rate-and-proof-interval) in seconds. To accept client quotes, allow at least 900 seconds for `MaxSpan`.
 
 ## 4. Start the service and back up the keys \[#start-the-service-and-back-up-the-keys]
 
@@ -100,7 +100,7 @@ Give the renter the 64 hexadecimal digits of `provider_key`, the network, the mi
 
 ## Monitor contracts and proofs
 
-The renter's [status request](/web3/storage/rent#ask-the-provider-to-start-the-download) can start the download. Follow the contract address in the provider log.
+The renter's [status request](/web3/storage/rent#ask-the-provider-to-start-the-download) can start the download. Follow the [contract address](/web3/storage/reference#contract-address-and-initial-data) in the provider log.
 
 ### Check downloads and available space
 
@@ -114,11 +114,11 @@ Compare the free space on disk with the configured limits.
 
 ### Check proof payments
 
-After "proof transaction sent to storage contract", look up `tx_hash` in an [explorer](/onboarding/explorers). Check the reward transfer to the provider wallet and the last accepted proof time in the fourth field of the provider entry returned by [`get_providers()`](/web3/storage/rent#monitor-the-balance-and-payments).
+After "proof transaction sent to storage contract", look up `tx_hash` in an [explorer](/onboarding/explorers). Check the [reward transfer](/web3/storage/reference#outgoing-messages) to the provider wallet and the [last accepted proof time](/web3/storage/reference#get_provider_info) in the fourth field of the provider entry returned by [`get_providers()`](/web3/storage/rent#monitor-the-balance-and-payments).
 
 ### Handle low balances and stalled downloads
 
-If the wallet balance falls too low, [fund the wallet](#fund-the-provider-wallet). If the contract balance runs low, ask the renter to [add funds](/web3/storage/rent#add-funds). For a stalled download, check the storage client's [peers](/web3/storage/overview#peer-discovery) and ask the publisher to keep sharing the files.
+If the wallet balance falls too low, [fund the wallet](#fund-the-provider-wallet). If the [contract balance](/web3/storage/reference#balance-warnings) runs low, ask the renter to [add funds](/web3/storage/rent#add-funds). For a stalled download, check the storage client's [peers](/web3/storage/overview#peer-discovery) and ask the publisher to keep sharing the files.
 
 ## Transfer provider funds
 
@@ -126,9 +126,9 @@ If the wallet balance falls too low, [fund the wallet](#fund-the-provider-wallet
   The provider wallet sends the transfer immediately. Check the network, recipient, and amount before pressing <kbd>Enter</kbd>. Leave enough for proofs and [fees](/foundations/fees).
 </Callout>
 
-To transfer earnings, stop the provider with <kbd>Ctrl</kbd> + <kbd>C</kbd> and restart it with `-enable-input` appended to the [startup command](#configure-the-provider).
+To transfer earnings, stop the provider with <kbd>Ctrl</kbd> + <kbd>C</kbd> and restart it with [`-enable-input`](/web3/storage/reference#enable-input) appended to the [startup command](#configure-the-provider).
 
-At the provider prompt, run `withdraw` with the amount in Gram and the recipient's [user-friendly address](/foundations/addresses/formats#user-friendly-format).
+At the provider prompt, run [`withdraw`](/web3/storage/reference#withdraw) with the amount in Gram and the recipient's [user-friendly address](/foundations/addresses/formats#user-friendly-format).
 
 ```text noCopy
 withdraw <AMOUNT> <ADDRESS>
@@ -140,4 +140,4 @@ Check the receiving transaction before retrying a transfer that timed out.
 
 Keep independent copies of any files to retain outside the [managed directory](#prepare-a-dedicated-storage-directory). For a bag the client already had, check `path` in [`GET /details`](/web3/storage/http-api#get-bag-details).
 
-Cleanup requests deletion only if the path matches the provider directory followed by the lowercase bag ID. It skips files that another active or newly added contract still needs.
+[Cleanup](/web3/storage/reference#stopped-contracts-and-file-removal) requests deletion only if the path matches the provider directory followed by the lowercase bag ID. It skips files that another active or newly added contract still needs.

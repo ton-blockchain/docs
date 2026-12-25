@@ -8,7 +8,7 @@ This page lists the HTTP operations in [`tonutils-storage`](https://github.com/x
 
 ## Listener and authentication
 
-The client starts without an HTTP listener. With [`-api 127.0.0.1:9955`](/web3/storage/reference#api-and-diagnostics), the base URL is `http://127.0.0.1:9955/api/v1`.
+The client starts without an HTTP listener. With [`-api 127.0.0.1:9955`](/web3/storage/reference#api), the base URL is `http://127.0.0.1:9955/api/v1`.
 
 <Callout type="caution">
   Anyone with API access can publish or delete local files and sign provider associations with the client's key. Bind the listener to a trusted host's loopback interface and keep credentials out of shared command histories.
@@ -155,11 +155,11 @@ The default check invalidates damaged pieces. Active downloads resume automatica
   Setting `with_files` to `true` can delete the original files used to create a bag. Back up any files to keep before requesting deletion.
 </Callout>
 
-| Request   | `POST /remove`                                                                                                                                                                                 |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| JSON body | `bag_id` (required)                                                                                                                                                                            |
-| JSON body | `with_files` (optional boolean) defaults to `false`, which keeps the files. [`-no-remove`](/web3/storage/reference#transfers-and-resource-limits) protects them even when the value is `true`. |
-| `200`     | `{"ok":true}` confirms removal of the local entry and cached pieces.                                                                                                                           |
+| Request   | `POST /remove`                                                                                                                                                             |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| JSON body | `bag_id` (required)                                                                                                                                                        |
+| JSON body | `with_files` (optional boolean) defaults to `false`, which keeps the files. [`-no-remove`](/web3/storage/reference#no-remove) protects them even when the value is `true`. |
+| `200`     | `{"ok":true}` confirms removal of the local entry and cached pieces.                                                                                                       |
 
 ## Service operations
 
