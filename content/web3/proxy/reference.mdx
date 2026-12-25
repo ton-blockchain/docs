@@ -4,7 +4,7 @@ sidebarTitle: "Reference"
 pageKind: "reference"
 ---
 
-This page describes the command-line options, `config.json`, and relay pool file for [`tonutils-proxy`](https://github.com/xssnick/Tonutils-Proxy/tree/v1.8.3) (v1.8.3).
+This page describes the command-line options, configuration files, and HTTP behavior of [`tonutils-proxy`](https://github.com/xssnick/Tonutils-Proxy/tree/v1.8.3) (v1.8.3).
 
 ## Command-line options
 
@@ -341,3 +341,62 @@ For Gram, `ChannelsConfig.SupportedCoins.Ton.BalanceControl` sets these threshol
 >
   The withdrawal threshold. The default of `"0"` disables automatic withdrawals.
 </Param>
+
+## Request routing
+
+### Host matching
+
+For methods other than `CONNECT`, the forward proxy checks the end of the HTTP `Host` value. It recognizes the following case-sensitive suffixes.
+
+- `.ton` and `.t.me` select [TON DNS](/web3/dns/overview).
+- `.bag` selects a TON Storage bag.
+- `.adnl` selects a server by its [ADNL address](/foundations/network/adnl#adnl-address).
+
+The hosts `example.TON`, `example.ton:80`, and `example.ton.` all miss the suffix check. With [`-no-http`](#no-http), the client rejects these requests.
+
+### Domain name lookup
+
+Three workers query TON DNS with timeouts of 2, 4, and 6 seconds per attempt. The first result ends the lookup, including a report that the record is missing. Other errors trigger retries until cancellation or a result.
+
+The proxy reads the domain's [`site` record](/web3/dns/overview#wallet-and-website-integration). A [bag ID](/web3/storage/reference#bag-id) selects the storage reader. For an ADNL address, the proxy looks up the server's public key and endpoints in the [distributed hash table (DHT)](/foundations/network/dht).
+
+A `wallet` or `storage` record alone cannot route a website request.
+
+### Direct addresses
+
+Both forms bypass the domain lookup.
+
+- `<id>.bag` takes the bag ID as 64 hexadecimal digits.
+- `<address>.adnl` takes the [55-character address](https://github.com/xssnick/Tonutils-Proxy/blob/v1.8.3/proxy/transport/types.go#L64-L87) with a checksum. The server's hexadecimal ID does not work here.
+
+### Ordinary HTTP requests and `CONNECT`
+
+For other hosts, the proxy uses Go's default [HTTP client](https://pkg.go.dev/net/http#DefaultClient) unless `-no-http` is set. If the URL omits the scheme, the proxy checks `X-Forwarded-Proto` and falls back to `http`.
+
+The proxy answers [`CONNECT`](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.3.6) with `200` but opens no tunnel. Browsers cannot use this listener as an HTTPS proxy.
+
+## Files in TON Storage
+
+The built-in [TON Storage reader](https://github.com/xssnick/Tonutils-Proxy/blob/v1.8.3/go.mod) (v1.3.1) downloads files directly from [peers](/web3/storage/overview#file-availability). A file is available only if the reader can get every [piece](/web3/storage/overview#pieces-and-verification) it needs.
+
+### Paths and content types
+
+The reader removes the leading slash and looks up the rest of the path in the [bag](/web3/storage/overview#bags). Only an empty path selects `index.html`. For example, `/docs/` and `/docs/index.html` are different paths.
+
+The query string and request body do not affect the lookup. The file extension determines `Content-Type`, with `application/octet-stream` as the fallback.
+
+### Byte ranges
+
+A full response has status `200` and `Accept-Ranges: bytes`. The range parser accepts a single inclusive range such as `bytes=0-9` or an open end such as `bytes=10-`. A partial response has status `206` and a `Content-Range` header.
+
+In [HTTP](https://www.rfc-editor.org/rfc/rfc9110.html#section-14.1.2), `bytes=-4` requests the last four bytes. This client interprets it as bytes 0 through 4 and returns those five bytes if the file is long enough.
+
+## Connection reuse and timeouts
+
+The client caches each destination by host. It checks the destination again when more than 90 seconds have passed since the last successful lookup or request. Continued traffic can keep an earlier [TON DNS record](/web3/dns/overview#what-ton-dns-resolves) in use.
+
+The client can reinitialize a server connection on the first request more than 30 seconds after setup. This timer restarts on reinitialization, even with steady traffic.
+
+A cleanup task checks roughly every three seconds for bags unused for more than five minutes and stops their downloads.
+
+Different hostnames can resolve to the same ADNL address. The client keeps a separate connection for each name, but the underlying library can [reuse a single peer](https://github.com/xssnick/tonutils-go/blob/v1.15.5/adnl/gateway.go#L418-L434). After a request to the second name, requests to the first can time out even when the server receives them. Before retrying a request that changes data, check whether it took effect.
