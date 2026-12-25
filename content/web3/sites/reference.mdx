@@ -236,3 +236,76 @@ The proxy [publishes a signed address list](https://github.com/tonutils/reverse-
 The first publication attempt starts after one second. Each attempt allows 100 seconds for the update and lookup, including up to 80 seconds to store the record. The next attempt starts one minute after success or five seconds after failure.
 
 A successful lookup confirms that the address is discoverable. Only a [request from another network](/web3/sites/web-server#test-the-site-from-another-network) checks the full path to the web server.
+
+## Domain setup
+
+With [`-domain`](#domain), domain setup runs before the proxy starts serving requests.
+
+### Record lookup
+
+The proxy reads the [root resolver](/web3/dns/reference#root-resolver) and resolves the domain through [TON DNS](/web3/dns/overview#resolver-contracts). If the [`site` record](/web3/dns/reference#dns-record-types) matches the [ADNL address](#site-identity-and-discovery), startup continues without a transaction.
+
+A missing record, a different address, or a [bag ID](/web3/storage/overview#bags) triggers an [update request](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/cmd/proxy/main.go#L498-L537). An initial error reading the root, name, or [domain contract](/web3/dns/reference#domain-index-and-address) can leave the record unchanged even if the proxy starts.
+
+### Wallet request and confirmation
+
+<Callout type="caution">
+  Signing a [domain update](/web3/sites/domain#use-the-reverse-proxys-qr-code) can redirect visitors and spend funds. Check the network, contract, and new address first. If the wallet hides the new value, cancel and use the manual settings.
+</Callout>
+
+The QR code and [`-tx-url`](#tx-url) encode the same `ton://transfer/` request to the [domain contract](/web3/dns/expired#find-the-domain-contract). The `amount` is `20000000` nanograms, or 0.02 Gram. The `bin` parameter contains the serialized [record change](/web3/dns/reference#record-and-content-changes) for `site`.
+
+The confirmation loop waits two seconds before each lookup. Each lookup has a 10-second timeout. There is no overall timeout.
+
+## HTTP routing
+
+The proxy forwards [HTTP requests over RLDP2](/web3/proxy/reference#http-over-rldp2) to one web server.
+
+### Server URL and Host header
+
+The target URL in [`proxy_pass`](#proxy-pass) sets the scheme, destination, and base path. For example, with `http://127.0.0.1:8081/forum/`, a request for `/topics?page=2` reaches `/forum/topics?page=2`.
+
+The server receives the requested site's `Host`. A nonempty `Host` header takes precedence over the hostname in the incoming URL. A request to a direct `.adnl` address and one to a `.ton` domain can therefore reach different virtual hosts on the same server.
+
+### Request and response headers
+
+The proxy [replaces two request headers](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/rldphttp/server.go#L722-L731) with information about the connecting [ADNL peer](/foundations/network/adnl#peer-identity).
+
+- `X-Adnl-Ip` contains the peer's IP address.
+- `X-Adnl-Id` contains its user-friendly ADNL address.
+
+Neither header authenticates a person or a wallet. The peer can be a visitor's [forward proxy](/web3/proxy/run).
+
+The proxy sets `Ton-Reverse-Proxy` on responses. For each [`Set-Cookie` header](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/cmd/proxy/main.go#L309-L316), it logs the cookie name, server URL, and status code.
+
+### Redirects and HTTPS
+
+The proxy preserves redirects, including the `Location` header. An absolute URL pointing to a private server can send the browser to the wrong host. Relative redirects keep the site's hostname.
+
+HTTPS in `proxy_pass` protects the connection from the reverse proxy to the web server. The browser still uses HTTP with the [local proxy](/web3/proxy/run).
+
+## Request limits and errors
+
+### Concurrent requests
+
+The request limit applies across all RLDP2 connections. At capacity, a new request fails with `ErrTooManyConcurrentRequests`. The caller cannot rely on receiving an HTTP `429` response.
+
+[Requests for later body parts](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/rldphttp/server.go#L638-L665) reuse the original slot. An unknown request ID or a second simultaneous request for the same stream fails.
+
+### Header validation
+
+A malformed URL or invalid request headers result in HTTP `400`. The server accepts up to 256 headers.
+
+- Names must be nonempty and contain no spaces, tabs, line breaks, or colons.
+- Values cannot contain carriage returns or line feeds.
+- `Host` can appear at most once.
+- `Content-Length` must be a nonnegative decimal integer. Repeated values must agree.
+- `Transfer-Encoding` and `Content-Length` cannot appear together.
+
+### Body transfers and timeouts
+
+The proxy requests a body for `CONNECT` or when `Content-Length` or `Transfer-Encoding` is present. It allows 30 seconds for retrieval.
+
+The initial response has a 15-second send timeout. [Body parts](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/rldphttp/client.go#L82-L122) use consecutive sequence numbers starting at zero. Requested sizes must be positive and each part is limited to 1 [MiB](/web3/storage/reference#piece-size).
+
+An idle response stream expires after 30 seconds. Each continuation refreshes that deadline. The cleanup loop checks every five seconds. These timers do not limit how long the web server can take to generate the page.
