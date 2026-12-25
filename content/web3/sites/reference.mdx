@@ -81,3 +81,77 @@ The proxy generates keys and writes the file with `version` set to `1`. The file
 >
   Identifies the configuration format. The proxy sets it to `1` in new files.
 </Param>
+
+### Site key and network settings
+
+<Callout type="caution">
+  Anyone with the site's private key can use its address. Keep `config.json` private and back it up securely.
+</Callout>
+
+<Param
+  name="private_key"
+  type="string"
+>
+  The site's 32-byte [Ed25519](/foundations/network/adnl#adnl-address) seed in base64.
+</Param>
+
+<Param
+  name="external_ip"
+  type="string"
+>
+  The public IP address advertised to other peers for direct connections.
+</Param>
+
+<Param
+  name="listen_ip"
+  type="string"
+  default="0.0.0.0"
+>
+  The local address for direct connections. The default, `0.0.0.0`, accepts traffic on all IPv4 interfaces.
+</Param>
+
+<Param
+  name="port"
+  type="integer"
+>
+  The UDP port for incoming traffic. The generated value is `9000` plus the CRC16-XMODEM checksum of the public IP string modulo `5000`.
+</Param>
+
+<Callout type="caution">
+  If the download fails, the proxy falls back to mainnet, even for a testnet URL. On `Failed to download TON config, using static cache`, stop if another [network](/start-here#mainnet-and-testnet) was intended. Do not sign a domain update.
+</Callout>
+
+<Param
+  name="network_config_url"
+  type="string"
+  default="https://ton-blockchain.github.io/global.config.json"
+>
+  Defaults to the [mainnet configuration](https://ton-blockchain.github.io/global.config.json). The proxy uses it to connect to [liteservers](/nodes/overview#full-node-modes) and discover peers.
+</Param>
+
+### Web server and tunnel settings
+
+<Param
+  name="proxy_pass"
+  type="string"
+  default="http://127.0.0.1:80/"
+>
+  Specifies the web server's base URL. The default is `http://127.0.0.1:80/`. The proxy uses the same server for every requested hostname.
+</Param>
+
+The following fields apply when [`-enable-tunnel`](#enable-tunnel) is set.
+
+<Param
+  name="tunnel_config"
+  type="object"
+>
+  Contains the settings for [`adnl-tunnel` v0.2.1](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/go.mod). Its `NodesPoolConfigPath` must point to a readable [relay pool](/web3/proxy/reference#relay-pool-file). The defaults select one relay and disable payments.
+</Param>
+
+<Param
+  name="custom_tunnel_network_config_url"
+  type="string"
+  default=""
+>
+  Defaults to an empty string, so the tunnel uses the site's network configuration. If set, a failed download stops startup.
+</Param>
