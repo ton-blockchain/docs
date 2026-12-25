@@ -57,3 +57,77 @@ The [Linux binaries](https://github.com/xssnick/ton-payment-network/releases/tag
 >
   Overrides the starting point for the block scanner with a positive 32-bit unsigned [masterchain](/foundations/glossary#masterchain) block sequence number. The default is `0`, which preserves the saved starting point.
 </Param>
+
+#### Logging
+
+<Callout type="caution">
+  The terminal and log files can contain private keys for virtual channels. Restrict access to both. The `-log-disable-file` flag leaves console output enabled.
+</Callout>
+
+<Param
+  name="-v"
+  type="integer"
+  default={2}
+>
+  Sets the logging level. Defaults to `2`. Higher levels include more detail.
+</Param>
+
+| Level         | Output                                                                         |
+| ------------- | ------------------------------------------------------------------------------ |
+| Below `0`     | Fatal errors                                                                   |
+| `0`           | Errors                                                                         |
+| `1`           | Warnings                                                                       |
+| `2`           | Informational messages, including command prompts                              |
+| `3`           | Debug messages                                                                 |
+| `4`           | Scanner debug messages                                                         |
+| `5` and above | [DHT](/foundations/network/dht) and [RLDP](/foundations/network/rldp) messages |
+
+The node writes a file as well as printing to the terminal.
+
+<Param
+  name="-log-filename"
+  type="string"
+  default="payment-network.log"
+>
+  Sets the path to the current log file. Defaults to `payment-network.log`.
+</Param>
+
+<Param
+  name="-log-max-size"
+  type="integer"
+  default={1024}
+>
+  Limits the size of the log file before rotation. Defaults to `1024` MB.
+</Param>
+
+<Param
+  name="-log-max-backups"
+  type="integer"
+  default={16}
+>
+  Limits the number of old log files. Defaults to `16`.
+</Param>
+
+<Param
+  name="-log-max-age"
+  type="integer"
+  default={365}
+>
+  Sets the retention period for old log files in days. Defaults to `365`.
+</Param>
+
+<Param
+  name="-log-compress"
+  type="boolean"
+  default={false}
+>
+  Compresses rotated files. Defaults to `false`.
+</Param>
+
+<Param
+  name="-log-disable-file"
+  type="boolean"
+  default={false}
+>
+  Disables file logging. Defaults to `false`.
+</Param>
