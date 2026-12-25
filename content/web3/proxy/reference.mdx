@@ -39,10 +39,11 @@ This page describes the command-line options, `config.json`, and relay pool file
 <Param
   name="-global-config"
   type="string"
+  default=""
 >
   Specifies a local [network configuration](/start-here#mainnet-and-testnet) file. If the client cannot read or parse the specified file, startup fails.
 
-  By default, the client downloads the [mainnet configuration](https://ton-blockchain.github.io/global.config.json). If the download fails, the client uses a built-in copy.
+  The default is an empty string. In that case, the client downloads the [mainnet configuration](https://ton-blockchain.github.io/global.config.json). If the download fails, the client uses a built-in copy.
 </Param>
 
 Before starting the listener, the client connects to [liteservers](/nodes/overview#full-node-modes) and retrieves the [TON DNS root](/web3/dns/reference#root-resolver). This startup check also runs for clients that use only direct `.adnl` and `.bag` addresses.
@@ -83,8 +84,9 @@ At each startup, the client generates three additional ADNL keys.
 <Param
   name="CustomTunnelNetworkConfigPath"
   type="string"
+  default=""
 >
-  Specifies the network configuration file for [TON Tunnel](/web3/proxy/tunnel). An empty path selects the proxy's network. If the path is set, the client reads the file even when the tunnel is disabled.
+  Specifies the network configuration file for [TON Tunnel](/web3/proxy/tunnel). The default is an empty path, which selects the proxy's network. If the path is set, the client reads the file even when the tunnel is disabled.
 </Param>
 
 <Param
