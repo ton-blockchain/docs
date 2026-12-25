@@ -62,7 +62,7 @@ This page describes the command-line options, configuration, and HTTP behavior o
 
 ## Configuration file
 
-The proxy reads `config.json` from its working directory. Separate sites need separate directories to avoid sharing the same identity.
+The proxy reads `config.json` from its working directory. Separate sites need separate directories to avoid sharing the same [identity](#site-identity-and-discovery).
 
 ### First startup and upgrades
 
@@ -155,3 +155,84 @@ The following fields apply when [`-enable-tunnel`](#enable-tunnel) is set.
 >
   Defaults to an empty string, so the tunnel uses the site's network configuration. If set, a failed download stops startup.
 </Param>
+
+## Environment variables
+
+Nonempty environment variables override the corresponding [configuration fields](#configuration-file) after file creation or upgrade. These values apply to the current process. The proxy does not save them to `config.json`.
+
+<Callout type="caution">
+  A malformed base64 seed or a port outside the unsigned 16-bit range stops startup. The decoded seed must be exactly 32 bytes. When `PRIVATE_KEY` is set, a backup of `config.json` alone cannot restore the active identity. Back up the active seed securely and keep the same overrides across restarts.
+</Callout>
+
+<Param
+  name="PROXY_PASS"
+  id="env-proxy-pass"
+  type="string"
+>
+  Web server URL for [`proxy_pass`](#proxy-pass).
+</Param>
+
+<Param
+  name="EXTERNAL_IP"
+  id="env-external-ip"
+  type="string"
+>
+  Public IP address for [`external_ip`](#external-ip).
+</Param>
+
+<Param
+  name="LISTEN_IP"
+  id="env-listen-ip"
+  type="string"
+>
+  Local IP address for [`listen_ip`](#listen-ip).
+</Param>
+
+<Param
+  name="LISTEN_PORT"
+  type="string"
+>
+  Decimal UDP port for [`port`](#port).
+</Param>
+
+<Param
+  name="NETWORK_CONFIG_URL"
+  id="env-network-config-url"
+  type="string"
+>
+  TON configuration URL for [`network_config_url`](#network-config-url).
+</Param>
+
+<Param
+  name="PRIVATE_KEY"
+  id="env-private-key"
+  type="string"
+>
+  Base64-encoded site seed for [`private_key`](#private-key).
+</Param>
+
+## Site identity and discovery
+
+The [ADNL address](/foundations/network/adnl#adnl-address) identifies the site's reverse proxy. The proxy derives it from the public key for the active [site seed](#private-key).
+
+### Hexadecimal and user-friendly addresses
+
+The startup log prints the address in two forms.
+
+#### `hex_address`
+
+Represents the 32-byte ID as 64 hexadecimal digits. The [TON DNS website](/web3/dns/manage#point-the-domain-to-a-website) accepts this form.
+
+#### `ADNL_address`
+
+Encodes the 32-byte ID as 55 lowercase characters. The direct URL is `http://<ADNL_address>.adnl/`.
+
+The [encoder](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/rldphttp/address.go#L14-L44) prefixes the ID with byte `0x2d`. It appends a two-byte CRC16-XMODEM checksum of the prefix and ID in big-endian order. It then encodes the result in base32, drops the leading `F`, and converts the rest to lowercase.
+
+### Address publication and refresh
+
+The proxy [publishes a signed address list](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/rldphttp/server.go#L515-L543) in TON's [distributed hash table (DHT)](/foundations/network/dht). Each entry lasts 15 minutes. In tunnel mode, the proxy advertises the exit relay's address.
+
+The first publication attempt starts after one second. Each attempt allows 100 seconds for the update and lookup, including up to 80 seconds to store the record. The next attempt starts one minute after success or five seconds after failure.
+
+A successful lookup confirms that the address is discoverable. Only a [request from another network](/web3/sites/web-server#test-the-site-from-another-network) checks the full path to the web server.
