@@ -10,7 +10,7 @@ TON Tunnel routes the local proxy's [ADNL traffic](/foundations/network/adnl) th
 
 First [open a TON Site with `tonutils-proxy` v1.8.3](/web3/proxy/run). Keep the working directory and the URL that returned the expected page. Stop the proxy with <kbd>Ctrl</kbd> + <kbd>C</kbd> and wait for `Shutdown complete`.
 
-Obtain a relay pool file from a trusted operator. A free route requires no wallet balance.
+Obtain a [relay pool file](/web3/proxy/reference#relay-pool-file) from a trusted operator. A free route requires no wallet balance.
 
 ## 1. Choose a relay pool \[#choose-a-relay-pool]
 
@@ -30,8 +30,8 @@ For a paid route, confirm that the operator supports `adnl-tunnel` v0.1.8 and [T
 
 Check the terms of every paid entry before enabling payments.
 
-- Verify the asset and the positive packet prices for forwarding and for the exit.
-- Check the payment nodes in `Chain`, their fees, and the maximum amount each allows the route to reserve.
+- Verify the [asset and the positive packet prices](/web3/proxy/reference#relay-payment-terms) for forwarding and for the exit.
+- Check the payment nodes in [`Chain`](/web3/proxy/reference#chain), their fees, and the maximum amount each allows the route to reserve.
 - Allow for [blockchain fees](/foundations/fees) when opening and funding channels.
 
 On a paid route, the proxy prepays for traffic. It aims to keep 30,000 packets paid for and can buy more credit when 15,000 or fewer remain or when [payments are unconfirmed](https://github.com/ton-blockchain/adnl-tunnel/blob/v0.1.8/tunnel/regularOutTunnel.go#L303-L338).
@@ -59,10 +59,10 @@ Leave the top-level [`CustomTunnelNetworkConfigPath`](/web3/proxy/reference#cust
 ### Enable payments for a paid route
 
 <Callout type="caution">
-  With payments enabled, the client can [open channels](https://github.com/ton-blockchain/adnl-tunnel/blob/v0.1.8/tunnel/setup.go#L487-L574) and spend funds without a confirmation prompt. The default settings can refill each channel toward 3 Gram when its balance falls below 1 Gram. Deposits can repeat. Limit the funds in the tunnel wallet.
+  With payments enabled, the client can [open channels](https://github.com/ton-blockchain/adnl-tunnel/blob/v0.1.8/tunnel/setup.go#L487-L574) and spend funds without a confirmation prompt. The [default settings](/web3/proxy/reference#automatic-deposits) can refill each channel toward 3 Gram when its balance falls below 1 Gram. Deposits can repeat. Limit the funds in the tunnel wallet.
 </Callout>
 
-Only for a [compatible paid route](#check-payment-compatibility-and-costs), review `TunnelConfig.Payments.ChannelsConfig` and set `TunnelConfig.PaymentsEnabled` to `true`. The client uses its own wallet and keeps channel state in `./payments-db/` by default.
+Only for a [compatible paid route](#check-payment-compatibility-and-costs), review [`TunnelConfig.Payments.ChannelsConfig`](/web3/proxy/reference#channels-config) and set `TunnelConfig.PaymentsEnabled` to `true`. The client uses its own wallet and keeps channel state in `./payments-db/` by default.
 
 ## 3. Verify the route and open a site \[#verify-the-route-and-open-a-site]
 

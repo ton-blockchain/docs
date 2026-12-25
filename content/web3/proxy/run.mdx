@@ -53,7 +53,7 @@ curl -i --noproxy "" --proxy http://127.0.0.1:8080 --max-time 60 'http://<BAG_ID
 
 ### Reach a server by ADNL address
 
-For a web server, replace `<ADDRESS>` with the 55-character ADNL address from the publisher.
+For a web server, replace `<ADDRESS>` with the [55-character ADNL address](/web3/proxy/reference#direct-addresses) from the publisher.
 
 ```bash
 curl -i --noproxy "" --proxy http://127.0.0.1:8080 --max-time 60 'http://<ADDRESS>.adnl/'
@@ -66,7 +66,7 @@ curl -i --noproxy "" --proxy http://127.0.0.1:8080 --max-time 60 'http://<ADDRES
 </Callout>
 
 1. Open the [connection settings in Firefox](https://support.mozilla.org/en-US/kb/connection-settings-firefox) and select <kbd>Manual proxy configuration</kbd>.
-1. Set the HTTP proxy to `127.0.0.1` and its port to `8080`. Leave <kbd>Also use this proxy for HTTPS</kbd> unchecked. The proxy cannot open an HTTPS tunnel.
+1. Set the HTTP proxy to `127.0.0.1` and its port to `8080`. Leave <kbd>Also use this proxy for HTTPS</kbd> unchecked. The proxy [cannot open an HTTPS tunnel](/web3/proxy/reference#ordinary-http-requests-and-connect).
 1. Save the settings and open the same `http://` URL that worked with [`curl`](#test-the-connection-with-curl). Check that the page matches the publisher's description.
 
 ## Troubleshoot a request
@@ -81,13 +81,13 @@ If only Firefox fails, check the [HTTP proxy settings](#configure-the-browsers-h
 
 ### Check the URL and the domain record
 
-For `400`, check the host suffix. Use lowercase and omit the port and trailing dot on the destination.
+For [`400`](/web3/proxy/reference#400-bad-request), check the [host suffix](/web3/proxy/reference#host-matching). Use lowercase and omit the port and trailing dot on the destination.
 
-For `502` or a timeout, [check the domain's `site` record](/web3/dns/manage#verify-the-result-in-an-application). If the publisher changed the record, restart the proxy to clear the cached destination.
+For [`502`](/web3/proxy/reference#502-bad-gateway) or a timeout, [check the domain's `site` record](/web3/dns/manage#verify-the-result-in-an-application). If the publisher changed the record, restart the proxy to clear the [cached destination](/web3/proxy/reference#connection-reuse-and-timeouts).
 
 ### Check the file path or server response
 
-For `404` from TON Storage, check the exact file path. Only `/` expands to `/index.html`. For a stalled download, ask the publisher to check [file availability](/web3/storage/create#keep-the-bag-available).
+For [`404`](/web3/proxy/reference#404-not-found) from [TON Storage](/web3/proxy/reference#paths-and-content-types), check the exact file path. Only `/` expands to `/index.html`. For a stalled download, ask the publisher to check [file availability](/web3/storage/create#keep-the-bag-available).
 
 If two hostnames point to the same [ADNL address](/foundations/network/adnl#adnl-address), switching between them can cause a timeout. Restart the proxy and test one address with `GET`.
 
