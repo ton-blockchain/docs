@@ -605,3 +605,46 @@ The client [verifies the piece](#proofs-and-piece-hashes) against the root hash 
 >
   Enables the interactive prompt for wallet transfers. Defaults to `false`.
 </Param>
+
+### Provider configuration
+
+#### Provider and network keys
+
+<Callout type="caution">
+  Anyone with `ProviderKey` controls the provider's wallet. Keep the file private and back it up securely before funding the wallet. Only the public `provider_key` from the startup log belongs in a rental request.
+</Callout>
+
+The configuration file stores two base64-encoded [Ed25519](https://www.rfc-editor.org/rfc/rfc8032) private keys.
+
+<Param
+  name="ADNLKey"
+  type="string"
+>
+  Identifies the service on the ADNL network.
+</Param>
+
+<Param
+  name="ProviderKey"
+  type="string"
+>
+  Signs storage proofs and controls a [V3R2 wallet](/contracts/standard/wallets/history#wallet-v3).
+</Param>
+
+#### Network addresses
+
+<Param
+  name="ListenAddr"
+  id="provider-listen-addr"
+  type="string"
+  default="0.0.0.0:18555"
+>
+  The UDP listener defaults to `0.0.0.0:18555`.
+</Param>
+
+<Param
+  name="ExternalIP"
+  id="provider-external-ip"
+  type="string"
+>
+  The provider advertises this public address with the UDP port in `ListenAddr`. An empty or invalid address prevents startup.
+</Param>
