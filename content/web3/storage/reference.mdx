@@ -777,11 +777,11 @@ The [storage client](/web3/storage/http-api#sign-a-provider-association) signs t
 
 #### Admission checks
 
-The service checks the v1 code, the [provider entry](#provider-dictionary), and local limits. Admission requires at least 0.08 Gram in available funds and a [full interval reward](#payment-calculation) of at least 0.05 Gram. Restarting a stopped contract also requires enough funds to cover that reward.
+The service checks the v1 code, the [provider entry](#provider-dictionary), and local limits. Admission requires at least 0.08 Gram in [available funds](#get_available_balance) and a [full interval reward](#payment-calculation) of at least 0.05 Gram. Restarting a stopped contract also requires enough funds to cover that reward.
 
 #### Downloads and proof submission
 
-After reading the bag metadata, the service checks the contract address and requests all files. Once the download finishes and the interval has elapsed, the worker sends a proof with 0.05 Gram. It waits more than 120 seconds between attempts.
+After reading the bag metadata, the service checks the contract address and requests all files. Once the download finishes and the interval has elapsed, the worker sends a [proof](#proof-validation) with 0.05 Gram. It waits more than 120 seconds between attempts.
 
 #### Balance warnings
 
@@ -882,3 +882,83 @@ The `proof_storage` message (`0x48f548ce`) contains these fields after the query
 #### Owner withdrawals
 
 Only the owner can send `withdraw_owner` (`0x61fff683`). The body ends after the query ID. The contract returns the [available balance](#reserves-and-fees) and keeps the provider list.
+
+### Proof validation
+
+#### Piece selection
+
+The contract selects a random byte position in the bag. To obtain the [piece index](https://github.com/xssnick/tonutils-contracts/blob/1fa35d6f761ee99477524c71331047baff2825ae/contracts/storage/storage-contract.fc#L25-L44), it divides that position by the piece size and rounds down.
+
+#### Signature and proof fields
+
+The [signature](https://github.com/xssnick/tonutils-contracts/blob/1fa35d6f761ee99477524c71331047baff2825ae/contracts/storage/storage-contract.fc#L68-L95) covers the hash of the message slice containing the nonce and proof reference. The Merkle proof must match the stored root and reveal a 256-bit leaf at the [selected index](#proofs-and-piece-hashes).
+
+#### Timing and replay checks
+
+The public key must belong to a listed provider and the nonce must match its current entry. A successful proof updates the timestamp and replaces both the position and the nonce.
+
+New or changed entries start with a timestamp of zero. The first reward therefore usually covers the full maximum interval. Later rewards depend on the time since the last accepted proof.
+
+### Outgoing messages
+
+Both responses use [send mode 128](/foundations/messages/modes) to transfer the balance left after the reserve.
+
+- `reward_withdrawal` (`0xa91baf56`) goes to the sender of the proof message and copies the request's 64-bit query ID.
+- `storage_contract_terminated` (`0xb6236d63`) goes to the [owner after a withdrawal](#owner-withdrawals). It contains a 64-bit logical time followed by the 256-bit bag ID. The account remains open.
+
+### Get methods
+
+The get methods return values in the order shown.
+
+#### `get_storage_info`
+
+`get_storage_info()` returns these values for the bag.
+
+1. Bag ID.
+1. Total size in bytes, including the header.
+1. Piece size in bytes.
+1. Owner address.
+1. Merkle root hash.
+
+#### `get_provider_info`
+
+`get_provider_info(key)` looks up the 256-bit public key in the provider dictionary and returns these values.
+
+1. Current nonce.
+1. Last accepted proof time in Unix seconds.
+1. Next byte position.
+1. Maximum interval in seconds.
+1. Rate in [nanograms](/foundations/glossary#gram) per MiB per day.
+1. Contract balance minus the reserve, which can be negative.
+
+#### `get_available_balance`
+
+`get_available_balance()` returns the balance minus the reserve, with a minimum of zero.
+
+#### `get_providers`
+
+`get_providers()` returns a tuple of provider entries and the available balance. Each entry lists these values in order.
+
+1. Provider public key.
+1. Rate in nanograms per MiB per day.
+1. Maximum interval in seconds.
+1. Last accepted proof time in Unix seconds.
+1. Next byte position.
+1. Current nonce.
+
+### Exit codes
+
+The contract uses these codes. Invalid input can also trigger a standard [TVM exit code](/tvm/exit-codes).
+
+| Code  | Cause                                                                                                            |
+| ----- | ---------------------------------------------------------------------------------------------------------------- |
+| `13`  | The [proof](#signature-and-proof-fields) is an [ordinary cell](/foundations/serialization/cells#kinds-of-cells). |
+| `14`  | The special cell's tag differs from `3`.                                                                         |
+| `15`  | The proof's root differs from the stored hash.                                                                   |
+| `16`  | The selected leaf does not contain exactly 256 bits.                                                             |
+| `111` | Sender outside workchain 0.                                                                                      |
+| `401` | An unauthorized [owner operation](#incoming-messages) or a failed provider key, signature, or nonce check.       |
+| `404` | Unknown provider key in [`get_provider_info`](#get_provider_info).                                               |
+| `406` | At least 512 entries in a [provider list update](#provider-list-updates).                                        |
+| `407` | Zero proof interval.                                                                                             |
+| `408` | Zero rate.                                                                                                       |
