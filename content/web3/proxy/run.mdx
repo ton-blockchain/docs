@@ -15,7 +15,7 @@ Get a link and the expected page contents from the publisher. The proxy needs ou
 ## Start the local proxy
 
 <Callout type="caution">
-  The proxy writes private keys to `config.json` in its working directory. Start in a new private directory to avoid sharing the keys or loading another application's settings.
+  The proxy writes private keys to [`config.json`](/web3/proxy/reference#configuration-file) in its working directory. Start in a new private directory to avoid sharing the keys or loading another application's settings.
 </Callout>
 
 Download and check the Linux binary. The last command starts the proxy only if the checksum matches.
@@ -29,7 +29,7 @@ mkdir ton-proxy && cd ton-proxy &&
   ./tonutils-proxy -no-http
 ```
 
-Check for `tonutils-proxy: OK` and then `Starting proxy server`. Leave the proxy running. It tries to listen on `127.0.0.1:8080` with `-no-http` to block ordinary web traffic. Keep this listener local because it accepts requests without authentication.
+Check for `tonutils-proxy: OK` and then `Starting proxy server`. Leave the proxy running. It tries to listen on `127.0.0.1:8080` with [`-no-http`](/web3/proxy/reference#no-http) to block ordinary web traffic. Keep this listener local because it accepts requests without authentication.
 
 ## Test the connection with `curl`
 
@@ -73,7 +73,7 @@ curl -i --noproxy "" --proxy http://127.0.0.1:8080 --max-time 60 'http://<ADDRES
 
 ### Check the local connection
 
-If `curl` cannot connect to `127.0.0.1:8080`, check the proxy log for a startup error. If the port is in use, restart the proxy with `-addr 127.0.0.1:8081` and change the port in both `curl` and Firefox.
+If `curl` cannot connect to `127.0.0.1:8080`, check the proxy log for a startup error. If the port is in use, restart the proxy with [`-addr 127.0.0.1:8081`](/web3/proxy/reference#addr) and change the port in both `curl` and Firefox.
 
 To restart, press <kbd>Ctrl</kbd> + <kbd>C</kbd> and wait for `Shutdown complete`. Run `./tonutils-proxy -no-http` in the existing `ton-proxy` directory with any additional options from the previous run.
 

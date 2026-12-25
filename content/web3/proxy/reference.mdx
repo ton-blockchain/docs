@@ -1,0 +1,95 @@
+---
+title: "TON Proxy client reference"
+sidebarTitle: "Reference"
+pageKind: "reference"
+---
+
+This page describes the command-line options and configuration file for [`tonutils-proxy`](https://github.com/xssnick/Tonutils-Proxy/tree/v1.8.3) (v1.8.3).
+
+## Command-line options
+
+<Callout type="caution">
+  The HTTP listener accepts requests without authentication. Keep it on `127.0.0.1` to prevent other computers from sending requests through the proxy.
+</Callout>
+
+<Param
+  name="-addr"
+  type="string"
+  default="127.0.0.1:8080"
+>
+  Sets the HTTP listener address and port. Defaults to `127.0.0.1:8080`.
+</Param>
+
+<Param
+  name="-verbosity"
+  type="integer"
+  default={2}
+>
+  Sets the log level. The default is `2`. Values below `3` enable informational logs. Values of `3` or higher also enable debug logs, including requested URLs.
+</Param>
+
+<Param
+  name="-no-http"
+  type="boolean"
+  default={false}
+>
+  Blocks forwarding to ordinary HTTP destinations. Defaults to `false`. Browsers still use HTTP to request TON Sites through the proxy.
+</Param>
+
+<Param
+  name="-global-config"
+  type="string"
+>
+  Specifies a local [network configuration](/start-here#mainnet-and-testnet) file. If the client cannot read or parse the specified file, startup fails.
+
+  By default, the client downloads the [mainnet configuration](https://ton-blockchain.github.io/global.config.json). If the download fails, the client uses a built-in copy.
+</Param>
+
+Before starting the listener, the client connects to [liteservers](/nodes/overview#full-node-modes) and retrieves the [TON DNS root](/web3/dns/reference#root-resolver). This startup check also runs for clients that use only direct `.adnl` and `.bag` addresses.
+
+## Configuration file
+
+The client reads `config.json` from its working directory and creates it on first startup.
+
+<Callout type="caution">
+  The file contains private keys even when payments are disabled. Keep it private and back it up securely before upgrading. If `Version` is missing or `0`, the client replaces the tunnel settings, including the private key for the payment wallet.
+</Callout>
+
+### Network and identity
+
+<Param
+  name="Version"
+  type="integer"
+  default={1}
+>
+  Identifies the configuration format. The client sets `Version` to `1` in new files.
+</Param>
+
+<Param
+  name="ADNLKey"
+  type="string"
+>
+  The client's [ADNL](/foundations/network/adnl) private key as a base64-encoded 32-byte Ed25519 seed. The client generates a new key if the field is missing or `null`.
+</Param>
+
+At each startup, the client generates three additional ADNL keys.
+
+- The [distributed hash table (DHT)](/foundations/network/dht) client uses one key for peer discovery.
+- The [TON Storage](/web3/storage/overview) client uses another to retrieve files.
+- The HTTP transport uses the third to send requests to web servers over [RLDP2](/foundations/network/rldp).
+
+### Tunnel settings
+
+<Param
+  name="CustomTunnelNetworkConfigPath"
+  type="string"
+>
+  Specifies the network configuration file for [TON Tunnel](/web3/proxy/tunnel). An empty path selects the proxy's network. If the path is set, the client reads the file even when the tunnel is disabled.
+</Param>
+
+<Param
+  name="TunnelConfig"
+  type="object"
+>
+  Contains the relay pool path, route length, and payment settings. The client enables the tunnel when `NodesPoolConfigPath` is nonempty.
+</Param>
