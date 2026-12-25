@@ -131,3 +131,41 @@ The node writes a file as well as printing to the terminal.
 >
   Disables file logging. Defaults to `false`.
 </Param>
+
+#### HTTP access and notifications
+
+<Callout type="caution">
+  The HTTP API can move funds. Restrict it to a trusted host and set both credentials. Command-line arguments can be visible to other users of that host.
+</Callout>
+
+<Param
+  name="-api"
+  type="string"
+  default=""
+>
+  Sets the HTTP listen address, for example `127.0.0.1:8096`. The default is an empty string, which disables the API.
+</Param>
+
+<Param
+  name="-api-login"
+  type="string"
+  default=""
+>
+  Sets the username for HTTP Basic authentication. Defaults to an empty string.
+</Param>
+
+<Param
+  name="-api-password"
+  type="string"
+  default=""
+>
+  Sets the password. Defaults to an empty string. With the API enabled, supplying only one credential stops startup. Omitting both leaves the API open to anyone who can reach it.
+</Param>
+
+<Param
+  name="-webhook"
+  type="string"
+  default=""
+>
+  Sets the URL for payment notifications. Requires `-api`. The default is an empty string, which disables notifications.
+</Param>
