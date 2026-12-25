@@ -4,7 +4,7 @@ sidebarTitle: "HTTP API"
 pageKind: "reference"
 ---
 
-This page describes the channel queries of the [TON payment node](https://github.com/xssnick/ton-payment-network/tree/v1.3.2/tonpayments/api) (v1.3.2).
+This page describes the channel endpoints of the [TON payment node](https://github.com/xssnick/ton-payment-network/tree/v1.3.2/tonpayments/api) (v1.3.2).
 
 ## Access and authentication
 
@@ -179,3 +179,68 @@ A nonempty `resolve` is a [signed state](/web3/payments/reference#virtual-channe
 | `200`   | Two arrays of [virtual channel objects](#get-a-virtual-channel). `their` lists incoming reservations and `our` lists outgoing reservations. |
 
 The list reflects current reservations in the signed channel state. A key lookup can retain a record after the reservation disappears from the list.
+
+## Virtual channel operations
+
+<Callout type="caution">
+  Both `/conditional/transfer` and `/conditional/open` sign the full amount immediately. Check the recipient, [currency and units](#amounts-and-deadlines), and total cost before sending either request. A second request creates another payment.
+</Callout>
+
+### Payment routes
+
+Both operations take `currency`, `ttl_seconds`, and a nonempty `nodes_chain` array. It lists [relays](/web3/payments/reference#relay-limits-and-fees) in route order, then the recipient.
+
+| Route entry | JSON field                                                                                                                         |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Node        | `key` (string) is this node's [payment public key](#addresses-and-keys).                                                           |
+| Fee         | `fee` (decimal string) includes this node's fee and all later fees. The recipient's entry uses `"0"`.                              |
+| Deadline    | `deadline_gap_seconds` (integer) is the number of seconds added to this deadline to get the next one. The final gap has no effect. |
+
+The first deadline is the request time plus `ttl_seconds`. Each relay needs an earlier deadline on its outgoing side, so its gap must be negative. With the default timers, allow at least 50,460 seconds per gap and that much time left at the recipient, plus time for delivery and collection.
+
+For example, the following route pays one relay 0.01 Gram. With `ttl_seconds` set to `120000`, the recipient's deadline falls 69,540 seconds after the request. The two placeholders represent the relay's and recipient's public keys.
+
+```json
+[
+  { "key": "RELAY_KEY", "fee": "0.01", "deadline_gap_seconds": -50460 },
+  { "key": "RECIPIENT_KEY", "fee": "0", "deadline_gap_seconds": 0 }
+]
+```
+
+### Send a payment
+
+| Request   | `POST /conditional/transfer`                                                                                      |
+| --------- | ----------------------------------------------------------------------------------------------------------------- |
+| JSON body | `amount` excludes relay fees. The [route](#payment-routes) requires `currency`, `ttl_seconds`, and `nodes_chain`. |
+| `200`     | The response contains `status` set to `pending` and `deadline` for the last entry.                                |
+
+The response omits the virtual channel key. A pending result alone cannot confirm receipt.
+
+### Open a virtual channel
+
+<Callout type="caution">
+  This request signs the full capacity and returns a private key seed. Keep the seed private and exclude the response from logs.
+</Callout>
+
+| Request   | `POST /conditional/open`                                                                                                             |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| JSON body | The recipient can collect the entire `capacity`. The [route](#payment-routes) requires `currency`, `ttl_seconds`, and `nodes_chain`. |
+| `200`     | The response adds `public_key` and `private_key_seed` to [`status` and `deadline`](#send-a-payment).                                 |
+
+For incremental payments, the [interactive `open` command](/web3/payments/reference#open) reserves capacity without signing the full amount.
+
+### Save a signed payment state
+
+| Request   | `POST /conditional/state`                                                                                                                                                                     |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| JSON body | `key` identifies the [virtual channel](#virtual-channel-status). `state` is a base64 bag of cells containing the [signed cumulative amount](/web3/payments/reference#virtual-channel-states). |
+| `200`     | `{"success":true}` means the node saved the state or already had a newer one. Collection requires a separate request.                                                                         |
+
+The [interactive `sign` command](/web3/payments/reference#sign) returns an encrypted envelope. The recipient must [decode it](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/cmd/node/main.go#L573-L587) before using the enclosed state with this endpoint.
+
+### Collect a payment
+
+| Request   | `POST /conditional/close`                                                                                                                          |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| JSON body | [`key` and `state`](#save-a-signed-payment-state)                                                                                                  |
+| `200`     | `{"success":true}` means the node requested collection of the latest known amount on the incoming side. The underlying payment channel stays open. |
