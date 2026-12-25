@@ -411,7 +411,7 @@ These are balance checks. Actual [fees](/foundations/fees) depend on execution. 
   type="string"
   default="0.05"
 >
-  Sets the fee when a balance update requires a paid proposal. Defaults to `"0.05"` Gram. It does not apply to every withdrawal.
+  Sets the fee when a [balance update](#balance-updates-and-withdrawals) requires a paid proposal. Defaults to `"0.05"` Gram. It does not apply to every withdrawal.
 </Param>
 
 #### Automatic deposits and withdrawals
@@ -720,13 +720,13 @@ Requests a transfer from the local contract to a wallet.
 
 #### `destroy`
 
-Requests cooperative closure and schedules forced closure after five minutes if the channel stays active.
+Requests [cooperative closure](#cooperative-closure) and schedules forced closure after five minutes if the channel stays active.
 
 **Prompts** Local contract address.
 
 #### `kill`
 
-Requests forced closure. An existing fallback keeps its original time.
+Requests [forced closure](#forced-closure-and-challenges). An existing fallback keeps its original time.
 
 **Prompts** Local contract address.
 
@@ -824,3 +824,94 @@ A [payment state](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/pkg
 The condition checks the signature, amount limits, and deadline. It adds the signed amount minus any prepayment, plus the fee, to the action's input.
 
 For example, signed totals of 0.1 and 0.3 Gram authorize a total of 0.3 Gram. The second payment adds 0.2 Gram.
+
+### Messages
+
+The first 32 bits of a [message body](https://github.com/xssnick/payment-channel-contract/blob/9704af6a04b4dfedebb56f4261a07bd5578b667d/contracts/universal/messages.tolk#L7-L145) identify the operation. The tables give this value as the opcode. A separate 32-bit tag at the start of the signed body identifies what the participants signed.
+
+For participants A and B, a joint request contains references to their 512-bit signatures in that order. A single signer supplies a 512-bit signature inline. The signed body follows the signatures and starts with its tag and the 128-bit [channel ID](#stored-data).
+
+The contracts accept [internal messages](/foundations/messages/internal) from other contracts and [external messages](/foundations/messages/external-in) from outside the blockchain. A contract can forward a change to its peer in a separate transaction.
+
+#### Initialization and deposits
+
+| Operation  | Opcode       | Signed tag   | Signers |
+| ---------- | ------------ | ------------ | ------- |
+| Initialize | `0xa19eda8c` | `0x6a78d1a8` | Both    |
+
+The node sends the initialization request in an internal message. The signed body carries a 64-bit sequence number at least as high as `commitedSeqno`. The first contract derives the peer's address and forwards the request with three times the [replication amount](#channel-parameters).
+
+The node makes a separate deposit into the local contract. A native Gram deposit increases the account balance through the value attached to an internal message.
+
+#### Balance updates and withdrawals
+
+| Operation              | Opcode       | Signed tag   | Signers     |
+| ---------------------- | ------------ | ------------ | ----------- |
+| Cooperative commit     | `0xe02310f7` | `0x9bc30c12` | Both        |
+| Withdraw while open    | `0xa887b8fb` | `0x22d61a69` | Both        |
+| Withdraw after closure | `0x31a4168c` | `0x22d61a69` | Local owner |
+
+A _commit_ applies a [signed balance change](#balances-and-signed-states) to the contracts. It carries a higher 64-bit sequence number, a `fromA` flag identifying the first contract, and an optional [action](#actions-and-payment-conditions). The action contains the optional inputs for A and B followed by its code.
+
+A [withdrawal request](https://github.com/xssnick/payment-channel-contract/blob/9704af6a04b4dfedebb56f4261a07bd5578b667d/contracts/universal/payment-channel-contract.tolk#L421-L439) identifies the local side and includes these fields in order.
+
+- `validUntil` is a 32-bit Unix timestamp in the future.
+- `seqno` must match the 32-bit `walletSeqno` counter.
+- `outActions` optionally references a list of up to 255 [send actions](https://github.com/xssnick/payment-channel-contract/blob/9704af6a04b4dfedebb56f4261a07bd5578b667d/contracts/universal/c5-register-validation.tolk#L28-L59). Internal messages in this list cannot target the peer contract.
+
+<Callout type="caution">
+  The contract advances `walletSeqno` before sending. The required [`+2` flag](/foundations/messages/modes) allows some sends to fail without aborting the transaction. [Verify delivery](/onboarding/explorers#check-a-transfer) before requesting another withdrawal.
+</Callout>
+
+#### Cooperative closure
+
+| Operation      | Opcode       | Signed tag   | Signers |
+| -------------- | ------------ | ------------ | ------- |
+| Close together | `0x66b93f47` | `0x51a6fa08` | Both    |
+
+The body contains a higher 64-bit sequence number and the `fromA` flag. The first contract forwards the request to its peer. Both contracts clear the initialized flag, leaving funds in the contracts until withdrawal.
+
+#### Forced closure and challenges
+
+| Operation          | Opcode       | Signed tag   | Signer      |
+| ------------------ | ------------ | ------------ | ----------- |
+| Start or challenge | `0xbd1cdbdb` | `0x9a50b6bc` | Local owner |
+
+An owner can start closure with an external message containing an optional state signed by both participants. The contract records the start time and sends the state to its peer.
+
+When the peer started closure with an outdated state, the other owner can submit a newer state to their own contract. A successful challenge replaces the state under review and keeps the original start time.
+
+#### Settlement and finalization
+
+| Operation           | Opcode       | Signed tag   | Signer      |
+| ------------------- | ------------ | ------------ | ----------- |
+| Settle conditions   | `0x255e10b6` | `0xeb0fdaf9` | Local owner |
+| Finalize settlement | `0xb916bc7c` | `0x1c1b99b8` | Local owner |
+| Forward an action   | `0x32b90c8a` | `0x3e6c2d61` | Local owner |
+| Execute an action   | `0x3fb3e346` | `0x2fa8f89c` | Peer        |
+| Finish closure      | `0x25432a91` | None         | None        |
+
+Settlement applies the results of outstanding payment conditions to the peer's action inputs. The signed settlement request carries the following fields.
+
+- The expected sender address, empty for an external message.
+- The current `walletSeqno`.
+- A [dictionary of resolutions](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/pkg/payments/types.go#L263-L275) keyed by 256-bit condition IDs.
+- [Merkle proofs](/foundations/serialization/merkle) for the condition and action input dictionaries.
+
+Finalization carries `walletSeqno` and the resulting action input hash. The peer's contract stores that hash for execution.
+
+The forwarding request contains `walletSeqno` and a reference to the execution message. The latter carries the action code and a proof of the receiving side's inputs. A second proof supplies the other side's inputs when needed.
+
+Once the final deadline has passed, an internal or external message containing only the finish opcode can complete closure.
+
+#### Messages between contracts
+
+The [replication logic](https://github.com/xssnick/payment-channel-contract/blob/9704af6a04b4dfedebb56f4261a07bd5578b667d/contracts/universal/payment-channel-contract.tolk#L377-L399) sends a change to the peer contract unless the peer sent it. Initialization, cooperative commitments, cooperative closure, and final closure reuse the original opcode.
+
+| Opcode       | Purpose                                                                                        |
+| ------------ | ---------------------------------------------------------------------------------------------- |
+| `0x1764fcb2` | Copies the original start time and optional signed state during forced closure or a challenge. |
+| `0x3fa349d0` | Copies the finalized 256-bit action input hash.                                                |
+| `0xd53276db` | Returns excess funds after processing an internal message.                                     |
+
+The separate event `0x038d9e86` reports the updated condition and action input hashes after settlement. It goes to observers as an external message.
