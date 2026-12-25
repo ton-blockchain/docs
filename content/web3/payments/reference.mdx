@@ -4,7 +4,7 @@ sidebarTitle: "Reference"
 pageKind: "reference"
 ---
 
-This page describes command-line options and configuration settings for the TON payment node.
+This page describes [payment node settings](#node) and [interactive commands](#interactive-commands).
 
 ## Node
 
@@ -585,3 +585,77 @@ The timers in `ChannelConfig` use seconds. The nodes must agree on the three clo
 Together the defaults require 50,460 seconds per virtual channel along a route. Each relay needs that much time between its outgoing deadline and the later incoming deadline.
 
 The interactive commands allow another three hours for the recipient to collect. The `till_safe_deadline` countdown in `show` omits the extra 60 seconds. The HTTP field `safe_deadline_at` includes them.
+
+## Interactive commands
+
+The command reader accepts a command followed by one answer per line. Each entry lists the prompts in order.
+
+Addresses use [user-friendly format](/foundations/addresses/formats). Public keys and seeds use standard base64. Amounts use decimal display units for the [currency symbol](#supported-currencies-and-precision).
+
+<Callout type="caution">
+  Commands can spend real funds on mainnet without another prompt. Check the network, destination, and amount before the last answer. A timeout can leave the task running. Check for pending work before retrying.
+</Callout>
+
+### Wallet and channel balances
+
+#### `wallet-ton-balance`
+
+Shows the node's wallet balance in Gram.
+
+No prompts.
+
+#### `wallet-ton-transfer`
+
+Sends Gram from the wallet after a three-second delay.
+
+**Prompts** Destination, amount, single-word comment.
+
+#### `list`
+
+Lists active payment channels.
+
+No prompts.
+
+`address` is the local contract and `their_address` is the peer's contract. The local address is the input to channel commands.
+
+#### `list_all`
+
+Lists active, inactive, and closing channels.
+
+No prompts.
+
+#### `show`
+
+Shows both sides, the latest signed state number, balances, and pending operations.
+
+**Prompts** Local contract address.
+
+`Balances to THEM` shows what this node can send. `Balances from THEM` shows the reverse direction. The available balance, `avail`, includes signed changes and excludes holds and reserved outgoing payments.
+
+#### `debug-tasks`
+
+Lists planned tasks and the last error.
+
+**Prompts** Task ID prefix.
+
+#### `debug-tasks-all`
+
+Lists planned, completed, and expired tasks.
+
+**Prompts** Task ID prefix.
+
+### Opening and funding channels
+
+#### `init`
+
+Negotiates a new channel with the peer.
+
+**Prompts** Peer payment public key.
+
+`init` can return a local address before either side has deposited funds. In `show`, `On-chain: our=true their=true` indicates that both contracts are active on the blockchain.
+
+#### `topup`
+
+Queues a [deposit](#activation-and-wallet-reserves) from the node's wallet.
+
+**Prompts** Local contract address, currency, amount.
