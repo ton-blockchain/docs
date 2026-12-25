@@ -317,3 +317,99 @@ Peers look up the payment public key in the distributed hash table. The result i
 >
   Controls a separate web transport. It defaults to an empty string, which disables it.
 </Param>
+
+### Channel settings
+
+<Param
+  name="ChannelConfig"
+  type="object"
+>
+  Contains the settings for opening and managing payment channels. The defaults below apply to Gram.
+</Param>
+
+#### Supported currencies and precision
+
+<Param
+  name="SupportedCoins"
+  type="object"
+>
+  Groups currencies by how the contracts hold them.
+</Param>
+
+<Param
+  name="Ton"
+  type="object"
+>
+  Configures Gram. The node sets `Decimals` to `9` when loading the file.
+</Param>
+
+<Callout type="caution">
+  Two tokens can share a symbol. Before enabling a jetton, verify the [master address and precision](/onboarding/explorers#jettons) on the intended network. A different precision changes the amount sent.
+</Callout>
+
+<Param
+  name="Jettons"
+  type="object"
+>
+  Uses [jetton master addresses](/contracts/standard/tokens/jettons/overview) as keys. The example `USDT` entry has six decimals and is disabled by default.
+</Param>
+
+<Param
+  name="ExtraCurrencies"
+  type="object"
+>
+  Uses nonzero unsigned 32-bit currency IDs as keys. Defaults to an empty object.
+</Param>
+
+The following fields belong to each currency in `SupportedCoins`.
+
+<Param
+  name="Enabled"
+  type="boolean"
+  default={true}
+>
+  Enables the currency for payments. Defaults to `true` for Gram.
+</Param>
+
+<Param
+  name="Symbol"
+  type="string"
+  default="TON"
+>
+  Identifies the currency in commands and HTTP requests. Defaults to `TON` for Gram. Each enabled currency needs a unique uppercase symbol. The node converts user input to uppercase before lookup.
+</Param>
+
+<Param
+  name="Decimals"
+  type="integer"
+  default={9}
+>
+  Sets the number of decimal places. Defaults to `9` for Gram. The node truncates extra digits in a decimal amount.
+</Param>
+
+#### Activation and wallet reserves
+
+`ReplicationMessageAttachAmount` applies to the entire channel. The withdrawal proposal fee belongs to the currency settings.
+
+<Param
+  name="ReplicationMessageAttachAmount"
+  type="string"
+  default="0.1"
+>
+  Sets the amount attached to messages that copy a change to the peer's contract. Both nodes must agree on it. Defaults to `"0.1"` Gram.
+</Param>
+
+The deposit worker checks the node's wallet for funds beyond the deposit amount.
+
+- It leaves 0.15 Gram in reserve and allows 0.09 Gram for the operation.
+- If the local contract needs activation, the check adds four times `ReplicationMessageAttachAmount` plus 0.05 Gram. The default adds 0.45 Gram.
+
+These are balance checks. Actual [fees](/foundations/fees) depend on execution. The native deposit message carries the deposit plus 0.001 Gram.
+
+<Param
+  name="FeePerWithdrawPropose"
+  type="string"
+  default="0.05"
+>
+  Sets the fee when a balance update requires a paid proposal. Defaults to `"0.05"` Gram. It does not apply to every withdrawal.
+</Param>
