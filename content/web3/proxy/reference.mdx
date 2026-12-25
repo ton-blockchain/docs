@@ -173,3 +173,79 @@ Each entry in `NodesPool` is an object with the following fields.
 >
   Specifies the relay's packet prices, payment asset, and payment route. If this field is absent or `null`, the client treats the relay as free.
 </Param>
+
+### Relay payment terms
+
+Each [`Payment`](#payment) object specifies the asset, the price per packet, and the nodes that receive payments. The asset must be enabled in the client's payment settings. The default is Gram. A relay can specify a jetton or an extra currency, but [cannot combine them](https://github.com/xssnick/ton-payment-network/blob/v1.2.3/tonpayments/api.go#L44-L68).
+
+<Param
+  name="JettonMaster"
+  type="string"
+>
+  The [jetton master](/contracts/standard/tokens/jettons/overview) address in [user-friendly format](/foundations/addresses/formats).
+</Param>
+
+<Param
+  name="ExtraCurrencyID"
+  type="integer"
+  default={0}
+>
+  A nonzero unsigned 32-bit integer selects an extra currency. The default is `0`, which leaves this option disabled.
+</Param>
+
+Packet prices are integers in the smallest unit of the asset. For Gram, the unit is the [nanogram](/foundations/glossary#gram).
+
+<Param
+  name="PricePerPacketRouteNano"
+  type="integer"
+>
+  Price for forwarding one packet as an intermediate relay.
+</Param>
+
+<Param
+  name="PricePerPacketOutNano"
+  type="integer"
+>
+  Price per packet at the exit. The exit counts the [larger of the incoming and outgoing packet counts](https://github.com/ton-blockchain/adnl-tunnel/blob/v0.1.8/tunnel/regularOutTunnel.go#L689-L743).
+</Param>
+
+<Param
+  name="Chain"
+  type="array"
+>
+  Lists payment nodes in route order. The array must contain at least one node. The client needs a payment channel with the first node, and the last node receives the payment.
+</Param>
+
+### Payment route fees
+
+The payment nodes can differ from the relays that forward packets. The client reserves funds along the [payment route](#chain) in a _virtual channel_. The client can pay for more packets through the same virtual channel until it expires or runs out of capacity.
+
+Each entry in `Chain` describes one payment node. Capacity limits and minimum fees are decimal strings in units of the selected asset. For example, `"0.1"` means 0.1 Gram for a route that uses Gram.
+
+<Param
+  name="NodeKey"
+  type="string"
+>
+  The payment node's base64-encoded 32-byte Ed25519 public key.
+</Param>
+
+<Param
+  name="MaxCapacityPerVirtualChannel"
+  type="string"
+>
+  Limits the capacity reserved at this node, including fees for the remaining nodes.
+</Param>
+
+<Param
+  name="MinFeePerVirtualChannel"
+  type="string"
+>
+  Sets the minimum fee this node charges for a virtual channel.
+</Param>
+
+<Param
+  name="PercentFeePerVirtualChannel"
+  type="number"
+>
+  Sets the fee as a percentage of the capacity at this node. The client [calculates fees](https://github.com/ton-blockchain/adnl-tunnel/blob/v0.1.8/tunnel/regularOutTunnel.go#L357-L410) from the last node back to the first. It rounds the percentage fee down to the smallest unit, then uses the higher of that fee and the minimum.
+</Param>
