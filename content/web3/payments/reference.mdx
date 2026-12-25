@@ -659,3 +659,73 @@ Negotiates a new channel with the peer.
 Queues a [deposit](#activation-and-wallet-reserves) from the node's wallet.
 
 **Prompts** Local contract address, currency, amount.
+
+### Sending and collecting payments
+
+A route is a comma-separated list of payment public keys, without spaces. The recipient comes last. For a direct payment, the list contains only the recipient's key and the [relay fee](#relay-limits-and-fees) is `0`.
+
+<Callout type="caution">
+  `open` prints the private key for the virtual channel. Keep it out of [logs](#logging) and share only signed updates with the recipient. The HTTP open request authorizes the full amount immediately.
+</Callout>
+
+#### `send`
+
+Signs the entire amount for collection.
+
+**Prompts** Route, currency, amount, fee per relay.
+
+For a route with several relays, `total_amount` [counts some fees more than once](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/cmd/node/main.go#L882-L920). The sender needs the payment amount plus the agreed fee for each relay, counted once.
+
+#### `open`
+
+Reserves capacity and prints `private_key`.
+
+**Prompts** Route, currency, capacity, fee per relay.
+
+#### `sign`
+
+Returns the encrypted `signed_state` for the recipient.
+
+**Prompts** Virtual channel private key, currency, cumulative amount.
+
+#### `close`
+
+Requests collection of the signed total at the recipient.
+
+**Prompts** `signed_state`.
+
+#### `ask-remove`
+
+Requests release of an unused reservation from the receiving side.
+
+**Prompts** Virtual channel public key.
+
+With webhooks enabled, `ask-remove` can stall. For an unused reservation, the recipient can collect a signed total of `0` instead. Relays still collect their fees.
+
+#### `virtual-commit-all`
+
+Tries to commit outgoing virtual channel updates and waits up to 30 seconds. Check the log for individual failures.
+
+No prompts.
+
+### Withdrawals and closure
+
+Closing a virtual channel collects a payment. Closing the funded channel stops further payments. Withdrawal is a separate operation.
+
+#### `withdraw`
+
+Requests a transfer from the local contract to a wallet.
+
+**Prompts** Local contract address, destination, currency, amount.
+
+#### `destroy`
+
+Requests cooperative closure and schedules forced closure after five minutes if the channel stays active.
+
+**Prompts** Local contract address.
+
+#### `kill`
+
+Requests forced closure. An existing fallback keeps its original time.
+
+**Prompts** Local contract address.
