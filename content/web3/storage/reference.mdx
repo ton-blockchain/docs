@@ -697,3 +697,56 @@ The configuration file stores two base64-encoded [Ed25519](https://www.rfc-edito
 >
   The client resolves this directory relative to its working directory. The default is `./provider`. An [existing bag](/web3/storage/http-api#start-or-resume-a-download) keeps its original path.
 </Param>
+
+#### Capacity and price limits
+
+The following limits apply to the provider.
+
+<Param
+  name="MaxBagSizeBytes"
+  type="integer"
+  default={4294967296}
+>
+  Maximum size of a single bag in bytes. Defaults to `4294967296` (4 GiB).
+</Param>
+
+<Param
+  name="MinRatePerMBDay"
+  type="string"
+  default="0.0001"
+>
+  The minimum rate in Gram per MiB per day. The default is the string `"0.0001"`.
+</Param>
+
+<Param
+  name="MinSpan"
+  type="integer"
+  default={600}
+>
+  Minimum proof interval in seconds. Defaults to `600`.
+</Param>
+
+<Param
+  name="MaxSpan"
+  type="integer"
+  default={172800}
+>
+  Maximum proof interval in seconds. Defaults to `172800`. The v1.5.5 client [always proposes at least 900 seconds](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/provider/provider.go#L393-L411), even if `MaxSpan` is lower.
+</Param>
+
+<Param
+  name="MaxMinutesNoDownloadProgress"
+  type="integer"
+  default={30}
+>
+  Minutes without progress before the service stops the download. Defaults to `30`.
+</Param>
+
+#### Wallet scan position
+
+<Param
+  name="StartupWalletScanLastLT"
+  type="integer"
+>
+  Stores the [logical time](/foundations/traces#logical-time) reached by the last successful startup scan of the provider wallet. If no archive liteserver is available, the service skips the scan.
+</Param>
