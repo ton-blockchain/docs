@@ -1,0 +1,99 @@
+---
+title: "Publish a static site on TON"
+sidebarTitle: "Publish a site"
+pageKind: "tutorial"
+---
+
+This tutorial shows how to publish an HTML page with [TON Storage](/web3/storage/overview), test it through [TON Proxy](/web3/proxy/overview), and share a link to the page. The example requires **no** domain registration, wallet, or payments.
+
+## Prerequisites
+
+The example assumes a 64-bit Linux machine, and downloads necessary tools in the relevant steps. Additionally, the host must be reachable over UDP at a [public IPv4 address](/web3/storage/reference#client-and-server-modes), either directly or through a router that supports port forwarding.
+
+## 1. Create the HTML page \[#create-the-html-page]
+
+Open a terminal in a new private directory. Create one file in a subdirectory called `site`.
+
+```bash
+mkdir site && printf '%s\n' \
+  '<!doctype html><title>Hello</title><h1>Hello from TON Storage</h1>' \
+  > site/index.html
+```
+
+If there's a complete `index.html` available, use it instead of the stub above.
+
+## 2. Start the storage client \[#start-the-storage-client]
+
+A [storage client](/web3/storage/overview#storage-clients) shares files directly with other storage clients, called _peers_. This lets the machine serve the page without a web server.
+
+Allow incoming UDP traffic on port `17555` so peers can reach the client. If the public IPv4 address belongs to a router, forward UDP port `17555` to the machine running the client.
+
+At startup, the client automatically connects to [liteservers](/nodes/overview#full-node-modes), which supply data from the TON blockchain. If the firewall restricts outgoing traffic, allow connections to liteservers.
+
+Download [`tonutils-storage-linux-amd64` v1.5.5](https://github.com/xssnick/tonutils-storage/releases/tag/v1.5.5). Save it as `tonutils-storage` next to the `site` directory.
+
+<Callout type="caution">
+  The client writes private keys to [`storage-db/config.json`](/web3/storage/reference#startup-and-data-directory). Keep `storage-db` outside `site` to avoid publishing the keys.
+</Callout>
+
+From the directory that contains `site`, start the client with [`-db`](/web3/storage/reference#client-db) set to `./storage-db`.
+
+```bash
+umask 077
+chmod +x tonutils-storage
+./tonutils-storage -db ./storage-db
+```
+
+In server mode, the client advertises its IP address and UDP port so peers can connect to it. Look for `Storage started, server mode: true`. Check that [`ExternalIP`](/web3/storage/reference#client-external-ip) in `storage-db/config.json` matches the public IPv4 address.
+
+If server mode is off or the address is wrong, press <kbd>Ctrl</kbd> + <kbd>C</kbd>. Set `ExternalIP` to the public address without a port, save the file, and restart the client with the same command.
+
+## 3. Share the directory as a bag \[#share-the-directory-as-a-bag]
+
+TON Storage packages a file or directory into a [bag](/web3/storage/overview#bags). Each bag has an identifier called a _bag ID_. Peers use this ID to find clients that share the bag.
+
+<Callout type="caution">
+  Anyone with the [bag ID](/web3/storage/reference#bag-id) can download the files and keep a copy. Check that `site` contains only `index.html`.
+</Callout>
+
+At the storage client's `Command` prompt, enter [`create`](/web3/storage/reference#create) followed by the directory name and a short description.
+
+```ton-storage noCopy
+create site hello
+```
+
+The status `Seeding` means the client is ready to share the bag. The peer count can be zero until someone requests the page. Leave the client running.
+
+Copy the 64 hexadecimal digits after `Bag created and ready:`. Replace `<BAG_ID>` in `http://<BAG_ID>.bag/` with those digits. With the exact file and command above, the site has the following URL.
+
+```text
+http://392a9b67341a60e9532a610649a21db1dffa2b2f670c5de648f02453ccc5244a.bag/
+```
+
+The `.bag` suffix tells TON Proxy to retrieve files from the bag. The path `/` selects [`index.html`](/web3/proxy/reference#paths-and-content-types).
+
+## 4. Test the site \[#test-the-site]
+
+TON Proxy retrieves the page from storage peers and returns it to [`curl`](https://curl.se/) over HTTP. To test access from outside the local network, run both programs on a 64-bit Linux machine on another network.
+
+[Start TON Proxy](/web3/proxy/run#start-the-local-proxy) on the test machine and leave it running.
+
+Open another terminal on the machine running TON Proxy. Replace `<SITE_URL>` with the full URL and send the request through the local proxy.
+
+```bash
+curl -fsS --noproxy "" --proxy http://127.0.0.1:8080 --max-time 60 '<SITE_URL>'
+```
+
+The response should match the contents of `index.html`:
+
+```html noCopy
+<!doctype html><title>Hello</title><h1>Hello from TON Storage</h1>
+```
+
+A matching response confirms that the page is available from the test network. Anyone who publishes the same file with the same command gets the same bag ID, so another peer may have supplied the page.
+
+## 5. Share the link \[#share-the-link]
+
+Send visitors the full `.bag` URL that worked with `curl` and the [instructions for opening the site](/web3/proxy/run). Tell them to expect a page that says "Hello from TON Storage".
+
+To stop the test proxy, press <kbd>Ctrl</kbd> + <kbd>C</kbd> in its terminal and wait for `Shutdown complete`. Leave the storage client running to keep sharing the page.
