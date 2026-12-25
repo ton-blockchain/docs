@@ -648,3 +648,52 @@ The configuration file stores two base64-encoded [Ed25519](https://www.rfc-edito
 >
   The provider advertises this public address with the UDP port in `ListenAddr`. An empty or invalid address prevents startup.
 </Param>
+
+#### Storage client and file paths
+
+<Param
+  name="Storages"
+  type="array"
+>
+  The provider requires exactly one entry. Each entry contains the following four fields.
+</Param>
+
+<Param
+  name="BaseURL"
+  type="string"
+  default="http://127.0.0.1:9955"
+>
+  The storage client API URL. The default is `http://127.0.0.1:9955`.
+</Param>
+
+<Param
+  name="Login"
+  type="string"
+>
+  Username for HTTP authentication with the storage client. An empty username disables authentication for these requests.
+</Param>
+
+<Param
+  name="Password"
+  type="string"
+>
+  Password for the storage client. The provider sends it only when `Login` is set.
+</Param>
+
+<Param
+  name="SpaceToProvideMegabytes"
+  type="integer"
+  default={32768}
+>
+  Limits the total storage space in the `Storages` entry to `32768` MiB (32 GiB) by default.
+</Param>
+
+#### Managed directory
+
+<Param
+  name="BagsDirForStorage"
+  type="string"
+  default="./provider"
+>
+  The client resolves this directory relative to its working directory. The default is `./provider`. An [existing bag](/web3/storage/http-api#start-or-resume-a-download) keeps its original path.
+</Param>
