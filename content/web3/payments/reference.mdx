@@ -413,3 +413,87 @@ These are balance checks. Actual [fees](/foundations/fees) depend on execution. 
 >
   Sets the fee when a balance update requires a paid proposal. Defaults to `"0.05"` Gram. It does not apply to every withdrawal.
 </Param>
+
+#### Automatic deposits and withdrawals
+
+<Callout type="caution">
+  `BalanceControl` can spend wallet funds without confirmation on mainnet. For manual funding, set it to `null` before opening a channel. The node can still deposit funds to honor existing commitments.
+</Callout>
+
+<Param
+  name="BalanceControl"
+  type="object"
+>
+  Sets automatic transfers for one currency. On an active channel, the balance controller adds holds and reserved payments back to the available balance before comparing it with the thresholds in this object.
+</Param>
+
+<Param
+  name="DepositWhenAmountLessThan"
+  type="string"
+  default="2"
+>
+  A balance below this amount triggers a deposit. Defaults to `"2"` Gram.
+</Param>
+
+<Param
+  name="DepositUpToAmount"
+  type="string"
+  default="3"
+>
+  Deposits and withdrawals move the balance toward this amount. Defaults to `"3"` Gram.
+</Param>
+
+<Param
+  name="WithdrawWhenAmountReached"
+  type="string"
+  default="5"
+>
+  A balance above this amount triggers a withdrawal to the node's wallet. Defaults to `"5"` Gram.
+</Param>
+
+At exactly 2 or 5 Gram, these limits trigger no transfer. An existing commitment to reserve funds for the peer can raise the thresholds.
+
+#### Capacity rental
+
+When the peer's side lacks capacity, the node can pay the peer to reserve more funds. It requests the shortfall for 30 days, subject to the following settings.
+
+<Param
+  name="MinCapacityRequest"
+  type="string"
+  default="1"
+>
+  Sets the minimum capacity request for the currency. Defaults to `"1"` Gram.
+</Param>
+
+<Param
+  name="VirtualTunnelConfig"
+  type="object"
+>
+  Contains the following capacity limits and fees, as well as the relay settings for the currency.
+</Param>
+
+<Param
+  name="MaxCapacityToRentPerTx"
+  type="string"
+  default="5"
+>
+  Limits each increase. Defaults to `"5"` Gram. The recipient also applies this limit to payments signed in full when opened.
+</Param>
+
+<Param
+  name="CapacityDepositFee"
+  type="string"
+  default="0.05"
+>
+  Sets the fixed fee per increase. Defaults to `"0.05"` Gram.
+</Param>
+
+<Param
+  name="CapacityFeePercentPer30Days"
+  type="number"
+  default={0.1}
+>
+  Defaults to 0.1% per 30 days, prorated for the new amount and any extension of unused capacity. The node [rounds up](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/tonpayments/db/types.go#L381-L456) the combined variable fee to the next whole nanogram.
+</Param>
+
+A request for more than 366 days fails.
