@@ -1,0 +1,94 @@
+---
+title: "TON Payment Network HTTP API"
+sidebarTitle: "HTTP API"
+pageKind: "reference"
+---
+
+This page describes the channel queries of the [TON payment node](https://github.com/xssnick/ton-payment-network/tree/v1.3.2/tonpayments/api) (v1.3.2).
+
+## Access and authentication
+
+The channel routes share the prefix `/api/v1/channel`. For example, with [`-api 127.0.0.1:8096`](/web3/payments/reference#api), the base URL is `http://127.0.0.1:8096/api/v1/channel`.
+
+<Callout type="caution">
+  Anyone with API access can request payments. The node serves plain HTTP and allows unauthenticated requests by default. Bind it to a trusted local interface and set both `-api-login` and `-api-password`. Keep credentials out of logs.
+</Callout>
+
+With [HTTP Basic authentication](https://www.rfc-editor.org/rfc/rfc7617#section-2) enabled, the following curl request prompts for the password of the configured user `payments`. It lists active channels.
+
+```bash
+curl -q --noproxy '*' --user payments \
+  'http://127.0.0.1:8096/api/v1/channel/onchain/list?status=active'
+```
+
+An empty array (`[]`) means there are no matching channels. A connection error can mean the server failed to bind. Check the log for `failed to start api server` even if it also says `api initialized`.
+
+## Request and response formats
+
+Paths below are relative to the [base URL](#access-and-authentication). GET requests use query parameters. POST requests take a JSON object in the request body.
+
+A successful request returns HTTP 200 and JSON. Fields are required unless marked optional. A queued operation can still fail.
+
+### Addresses and keys
+
+- `address` identifies the local [channel contract](/web3/payments/reference#channel-contracts). Use the exact [user-friendly address](/foundations/addresses/formats) returned by the node.
+- `to` is a destination wallet address in user-friendly format. Its [bounce flag](/foundations/addresses/formats#flag-definitions) affects delivery.
+- A public key is a 32-byte value in standard base64. A payment node and a [virtual channel](/web3/payments/reference#virtual-channel-states) have separate keys.
+
+Percent-encode query values. In particular, `+` in a base64 key becomes `%2B`.
+
+### Amounts and deadlines
+
+`currency` selects a [configured symbol](/web3/payments/reference#supported-currencies-and-precision). For `TON`, 1 Gram is 1,000,000,000 nanograms.
+
+- `amount_nano` is a positive integer string in the currency's smallest units. For 1 Gram the value is `"1000000000"`.
+- `amount`, `capacity`, and `fee` use decimal strings in display units. For 1 Gram the value is `"1"`.
+- `ttl_seconds` and `deadline_gap_seconds` are integer numbers of seconds. Response timestamps use [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339#section-5.6).
+
+<Callout type="caution">
+  Check units and precision before submitting a request. Extra decimal places are truncated. The coin encoding allows up to 120 bits, including any amounts added during processing. Passing the HTTP handler's wider input check does not guarantee that the value fits.
+</Callout>
+
+### Errors
+
+A handler error returns an object with an `error` string.
+
+| HTTP status | Meaning                                                                 |
+| ----------- | ----------------------------------------------------------------------- |
+| `400`       | Wrong method, invalid fields, or malformed JSON                         |
+| `401`       | Missing or incorrect credentials                                        |
+| `403`       | The node rejected a request to create a virtual channel.                |
+| `500`       | A service operation failed, including some lookups of unknown channels. |
+
+After a timeout, check the operation's status before retrying. Repeating a payment can send funds twice.
+
+## Channel balances and status
+
+Channel queries return the node's local view. A payment channel can be active on the node before either contract is active on the blockchain.
+
+### Get a channel
+
+| Request | `GET /onchain`                                                             |
+| ------- | -------------------------------------------------------------------------- |
+| Query   | `address` (required) is the [local contract address](#addresses-and-keys). |
+| `200`   | One channel object with the following fields                               |
+
+| Field                      | Meaning                                                                                        |
+| -------------------------- | ---------------------------------------------------------------------------------------------- |
+| `id`                       | Channel ID in base64                                                                           |
+| `address`, `their_address` | Local and peer contract addresses                                                              |
+| `status`                   | `active`, `closing`, or `inactive`                                                             |
+| `accepting_actions`        | Whether the node accepts new actions on this channel                                           |
+| `we_left`                  | Whether this node is [participant A](/web3/payments/reference#contract-versions-and-addresses) |
+| `our`, `their`             | Local and peer details                                                                         |
+| `init_at`, `created_at`    | Initialization and creation timestamps                                                         |
+
+Each side has the following fields.
+
+- `key` identifies the [payment node](/web3/payments/run-node#check-the-wallet-and-payment-key).
+- `balances` maps each currency symbol to the available balance in [display units](#amounts-and-deadlines).
+- `processed_lt` is the [logical time](/foundations/traces#logical-time) of the latest processed transaction.
+- `committed_seqno` is the latest [state sequence number](/web3/payments/reference#balances-and-signed-states) committed to the contract.
+- `wallet_seqno` is the contract's counter for [signed wallet requests](/web3/payments/reference#balance-updates-and-withdrawals).
+
+`processed_lt` and `committed_seqno` are unsigned 64-bit JSON numbers. A client that parses them as floating-point values can lose precision. Use a parser that preserves large integers.
