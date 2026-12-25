@@ -400,3 +400,63 @@ The client can reinitialize a server connection on the first request more than 3
 A cleanup task checks roughly every three seconds for bags unused for more than five minutes and stops their downloads.
 
 Different hostnames can resolve to the same ADNL address. The client keeps a separate connection for each name, but the underlying library can [reuse a single peer](https://github.com/xssnick/tonutils-go/blob/v1.15.5/adnl/gateway.go#L418-L434). After a request to the second name, requests to the first can time out even when the server receives them. Before retrying a request that changes data, check whether it took effect.
+
+## HTTP headers
+
+The proxy removes the following headers from both requests and responses.
+
+- Connection settings include `Connection`, `Keep-Alive`, and `Upgrade`.
+- Proxy authentication uses `Proxy-Authenticate` and `Proxy-Authorization`.
+- Transfer settings include `TE`, `Trailers`, and `Transfer-Encoding`.
+
+### Request headers
+
+The proxy appends the connecting client's IP address to `X-Forwarded-For` when it can parse the address. It sets `X-Tonutils-Proxy` to `CLI` followed by the build identifier. A [TON Tunnel](#tunnel-settings) leaves these fields intact.
+
+### Response headers
+
+The forward proxy passes the remaining response headers to the browser. The [reverse proxy](/web3/sites/web-server) for a web server adds `Ton-Reverse-Proxy` with its build information. Responses from [TON Storage](#files-in-ton-storage) come from the forward proxy itself.
+
+## HTTP over RLDP2
+
+For a [TON Site](/web3/sites/overview) served by a web server, the proxy sends [TL](https://core.telegram.org/mtproto/TL) messages over [RLDP2](/foundations/network/rldp#rldp-http). The proxies exchange the headers first. The receiver then requests the body in parts.
+
+### Requests and responses
+
+The [message types](https://github.com/xssnick/Tonutils-Proxy/blob/v1.8.3/proxy/transport/types.go#L13-L62) separate HTTP metadata from the bytes in the body.
+
+- `http.request` carries a random 256-bit request ID, the method and URL, the HTTP version, and a list of headers. The client sends `HTTP/1.1` and includes `Host`.
+- `http.header` contains a name and a value. The client includes `Content-Length` for a known positive request length.
+- `http.response` carries the HTTP version, status code and reason, headers, and a `no_payload` flag. The flag tells the receiver whether to request a body.
+
+The reverse proxy also answers [`http.proxy.getCapabilities`](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/rldphttp/server.go#L481-L490) with `http.proxy.capabilities` to report RLDP2 support. This client uses RLDP2 directly.
+
+For TON Sites, the client returns redirects to the browser. It skips the response body for all status codes from `300` through `399` and whenever `no_payload` is true.
+
+### Body transfers
+
+The receiver requests each part with `http.getNextPayloadPart`. The request identifies the original message by ID and gives a zero-based sequence number and a maximum size in bytes. The sender returns `http.payloadPart` with the bytes, any trailing headers, and a flag marking the last part.
+
+For a [request body](https://github.com/xssnick/Tonutils-Proxy/blob/v1.8.3/proxy/transport/client.go#L235-L259), the sequence number times the requested size must equal the next byte offset. For a [response body](https://github.com/xssnick/Tonutils-Proxy/blob/v1.8.3/proxy/transport/client.go#L607-L644), the client requests up to 13,107,200 bytes per part. The reverse proxy limits each part to 1 [MiB](/web3/storage/reference#piece-size).
+
+The RLDP2 answer limits are 263,168 bytes for the initial response and 263,168,000 bytes for a body part. These limits include the serialized message.
+
+## HTTP errors
+
+The proxy can return an HTTP error before a web server receives a request. A web server can return its own error codes. If a transfer fails after the headers arrive, the browser can receive an incomplete body with a successful status code.
+
+### 400 Bad Request
+
+An unsupported URL scheme or a [host](#host-matching) blocked by `-no-http`.
+
+### 404 Not Found
+
+The storage reader could not find the file path.
+
+### 416 Range Not Satisfiable
+
+An invalid [byte range](#byte-ranges), including multiple ranges, reversed endpoints, or an end past the last byte.
+
+### 502 Bad Gateway
+
+A lookup or transfer failure before the response headers arrived.
