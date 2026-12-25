@@ -47,7 +47,7 @@ The [Linux binaries](https://github.com/xssnick/ton-payment-network/releases/tag
 </Param>
 
 <Callout type="caution">
-  Starting too far ahead can skip a channel closure and leave too little time to respond. Keep `-force-block` at `0` to resume from the saved position.
+  Starting too far ahead can skip a [channel closure](#deadlines-and-state-transitions) and leave too little time to respond. Keep `-force-block` at `0` to resume from the saved position.
 </Callout>
 
 <Param
@@ -540,7 +540,7 @@ The relay truncates the percentage fee to whole nanograms and requires the large
 
 #### Deadlines
 
-The timers in `ChannelConfig` use seconds. The nodes must agree on the three closure periods.
+The timers in `ChannelConfig` use seconds. The nodes must agree on the three [closure periods](#deadlines-and-state-transitions).
 
 <Param
   name="BufferTimeToCommit"
@@ -785,7 +785,7 @@ The [state body](https://github.com/xssnick/payment-channel-contract/blob/9704af
 
 Both participants sign the same state body. The signed state contains a reference to each 512-bit signature, then the body itself.
 
-When a participant starts forced closure, the contract stores a [quarantine record](https://github.com/xssnick/payment-channel-contract/blob/9704af6a04b4dfedebb56f4261a07bd5578b667d/contracts/universal/storage.tolk#L21-L28).
+When a participant starts [forced closure](#deadlines-and-state-transitions), the contract stores a [quarantine record](https://github.com/xssnick/payment-channel-contract/blob/9704af6a04b4dfedebb56f4261a07bd5578b667d/contracts/universal/storage.tolk#L21-L28).
 
 - `seqno` identifies the state under review. `theirState` holds the peer's two hashes if a signed state was supplied.
 - `startedAt` is the original start time in Unix seconds. `committedByOwner` records whether the local owner submitted the state.
@@ -915,3 +915,80 @@ The [replication logic](https://github.com/xssnick/payment-channel-contract/blob
 | `0xd53276db` | Returns excess funds after processing an internal message.                                     |
 
 The separate event `0x038d9e86` reports the updated condition and action input hashes after settlement. It goes to observers as an external message.
+
+### `get_channel_state`
+
+The get method takes no arguments and returns a single integer. The value describes the channel at one contract address. [Call the method](/onboarding/explorers#call-a-get-method) at both addresses to check whether the peer processed an update.
+
+| Value | Meaning                                                                                |
+| ----- | -------------------------------------------------------------------------------------- |
+| `0`   | The channel has not been initialized or has closed. The contract can still hold funds. |
+| `1`   | Open                                                                                   |
+| `2`   | The contract is holding a state for review.                                            |
+| `3`   | Settling outstanding conditions                                                        |
+| `4`   | Executing balance changes                                                              |
+| `5`   | Waiting for finalization                                                               |
+
+The node also [calculates the state](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/pkg/payments/channel.go#L191-L211) from contract data and its local clock. The contract uses blockchain time. Near a deadline, the two readings can differ.
+
+### Deadlines and state transitions
+
+The [closure timers](#channel-parameters) start from `quarantine.startedAt`, the Unix timestamp of the original forced closure. The times below assume the default settings.
+
+<Callout type="caution">
+  The [get method](#get_channel_state) reports a new state at each boundary. An operation that must happen after a boundary still fails at that exact second. Allow time for both contracts to process the messages.
+</Callout>
+
+#### Challenge period
+
+During the first six hours, either side can inspect the state under review. If the peer started closure with an older state, both contracts must receive the challenge strictly before the six hours expire.
+
+A challenge needs a higher sequence number when a signed state is already present. The submitted state must also be at least as recent as the last commit.
+
+#### Settlement period
+
+With a signed state to settle, the contracts accept [condition settlement and finalization](#settlement-and-finalization) strictly after hour six and before hour nine. The period ends early for further condition updates on a side that has finalized its inputs.
+
+Without a peer state, the contract skips settlement and action execution. It can finish closure strictly after hour six.
+
+#### Action execution and finalization
+
+The contracts accept action execution strictly after hour nine. The forwarding contract's balance must exceed twice the replication amount, or 0.2 Gram with default settings.
+
+After hour eleven, anyone can finish closure. The contract does not wait for outstanding actions. A balance change left unexecuted at closure can be lost.
+
+The node schedules settlement and execution three seconds after their respective start times. It schedules finalization five seconds after hour eleven.
+
+### Failure conditions
+
+The [universal contracts](#contract-versions-and-addresses) use the following exit codes. The [TVM](/tvm/exit-codes) and individual actions or payment conditions can also return other codes.
+
+| Code  | Cause                                                                                    |
+| ----- | ---------------------------------------------------------------------------------------- |
+| `100` | The channel is already initialized.                                                      |
+| `101` | The signer, sender, or current channel state does not authorize the request.             |
+| `104` | The signed [tag](#messages) does not match the operation.                                |
+| `105` | The state is outdated or a settlement hash disagrees with the stored value.              |
+| `106` | A [challenge](#challenge-period) repeats the owner's submission or lacks a signed state. |
+| `107` | No state is under review.                                                                |
+| `108` | A cooperative update fails to advance the [committed sequence number](#stored-data).     |
+| `110` | The challenge period has not ended.                                                      |
+| `111` | A challenge or its copy arrived too late.                                                |
+| `112` | The settlement period has ended or the side has already finalized.                       |
+| `113` | The [finish request](#action-execution-and-finalization) arrived too early.              |
+| `114` | The request carries the wrong channel ID.                                                |
+| `115` | A proof has the wrong type or hash, or a requested condition is missing.                 |
+| `117` | The operation needs an initialized channel.                                              |
+| `118` | The contract lacks the balance needed to forward an action.                              |
+| `128` | Action execution started too early.                                                      |
+| `132` | A wallet request identifies the wrong side.                                              |
+| `133` | The wallet counter is incorrect.                                                         |
+| `135` | A wallet signature is invalid.                                                           |
+| `136` | The wallet request has expired.                                                          |
+| `137` | A send action lacks the required `+2` flag.                                              |
+| `140` | The proven action inputs have no usable entry for the requested action.                  |
+| `141` | No peer state is available for settlement.                                               |
+| `142` | No action input hash is available for execution.                                         |
+| `147` | The outgoing action list is malformed, exceeds the limit, or targets the peer contract.  |
+
+An accepted wallet request can advance the counter without delivering funds. Check the [transaction trace](/onboarding/explorers#read-a-trace) before sending another request.
