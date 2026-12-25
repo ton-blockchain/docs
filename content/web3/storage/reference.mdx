@@ -81,12 +81,65 @@ The client can connect to [peers](/web3/storage/overview#peer-discovery) in eith
 
 #### Transfers and resource limits
 
-- `-threads` sets the number of network listener threads. The default uses the CPU count up to 80.
-- `-fd-cache-limit` limits cached file descriptors to `800` by default.
-- `-force-piece-size` overrides the [automatic piece size](#piece-size) in bytes for new bags.
-- `-limit-download` and `-limit-upload` set limits in bytes per second. Zero means unlimited.
-- `-no-verify` skips automatic checks when a download starts or resumes. By default, a failed check can delete downloaded files. Keep backups outside the download directory.
-- `-no-remove` prevents deletion of bag files. Downloads can still overwrite their contents. Removing a bag clears its metadata and cached [pieces](/web3/storage/overview#pieces-and-verification).
+<Param
+  name="-threads"
+  type="integer"
+  default={0}
+>
+  Sets the number of network listener threads. The default is `0`, which uses the CPU count up to 80.
+</Param>
+
+<Param
+  name="-fd-cache-limit"
+  type="integer"
+  default={800}
+>
+  Limits the number of cached file descriptors. Defaults to `800`.
+</Param>
+
+<Param
+  name="-force-piece-size"
+  type="integer"
+  default={0}
+>
+  Sets the piece size in bytes for new bags. The default is `0` for [automatic sizing](#piece-size).
+</Param>
+
+<Param
+  name="-limit-download"
+  type="integer"
+  default={0}
+>
+  Limits downloads in bytes per second. The default is `0` for unlimited downloads.
+</Param>
+
+<Param
+  name="-limit-upload"
+  type="integer"
+  default={0}
+>
+  Limits uploads in bytes per second. The default is `0` for unlimited uploads.
+</Param>
+
+<Callout type="caution">
+  By default, a failed verification can delete downloaded files. Keep backups outside the download directory.
+</Callout>
+
+<Param
+  name="-no-verify"
+  type="boolean"
+  default={false}
+>
+  Skips automatic checks when a download starts or resumes. Defaults to `false`.
+</Param>
+
+<Param
+  name="-no-remove"
+  type="boolean"
+  default={false}
+>
+  Prevents deletion of bag files. Defaults to `false`. Downloads can still overwrite files. Removing a bag clears its metadata and cached [pieces](/web3/storage/overview#pieces-and-verification).
+</Param>
 
 #### API and diagnostics
 
@@ -273,7 +326,7 @@ Stops transfers and removes the bag's metadata and cached pieces.
 remove <BAG_ID> false
 ```
 
-The [`-no-remove` flag](#transfers-and-resource-limits) prevents file deletion even with `true`.
+The [`-no-remove` flag](#no-remove) prevents file deletion even with `true`.
 
 ### Storage rental
 
