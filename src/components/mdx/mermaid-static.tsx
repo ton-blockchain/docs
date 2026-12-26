@@ -1,5 +1,5 @@
-import { use, useEffect, useId, useState } from 'react';
-import { useTheme } from 'next-themes';
+import dynamic from 'next/dynamic';
+import { use, useId } from 'react';
 import { renderMermaidSVG } from 'beautiful-mermaid';
 import { type MermaidProps } from './mermaid';
 
@@ -10,7 +10,6 @@ export default function MermaidRenderer({ chart }: MermaidProps) {
       fg: 'var(--color-fd-foreground)',
       interactive: true,
       transparent: true,
-      // ...(chart.startsWith('graph') && {font: 'monospace'}),
     });
 
     return <div className="flex justify-center" dangerouslySetInnerHTML={{ __html: svg }} />;
@@ -19,62 +18,48 @@ export default function MermaidRenderer({ chart }: MermaidProps) {
   }
 }
 
-function MermaidFallback({ chart }: MermaidProps) {
-  const [mounted, setMounted] = useState(false);
+const MermaidFallback = dynamic<MermaidProps>(
+  async () => {
+    const [{ default: mermaid }, { htmlLabels }] = await Promise.all([
+      import('mermaid'),
+      import('@mermaid-js/plugin-html-labels'),
+    ]);
+    await mermaid.registerPlugins([htmlLabels]);
+    mermaid.initialize({
+      theme: 'neutral',
+      fontFamily: 'inherit',
+      themeVariables: { clusterBkg: 'transparent', fontSize: '13px' },
+      flowchart: {
+        diagramPadding: 2,
+        padding: 8,
+        minNodeWidth: 0,
+        wrappingWidth: 150,
+        nodeSpacing: 30,
+        rankSpacing: 30,
+        curve: 'basis',
+      },
+    });
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+    const charts = new Map<string, ReturnType<typeof mermaid.render>>();
 
-  if (!mounted) return;
-  return <MermaidContent chart={chart} />;
-}
-
-const cache = new Map<string, Promise<unknown>>();
-
-function cachePromise<T>(key: string, setPromise: () => Promise<T>): Promise<T> {
-  const cached = cache.get(key);
-  if (cached) return cached as Promise<T>;
-
-  const promise = setPromise();
-  cache.set(key, promise);
-  return promise;
-}
-
-function MermaidContent({ chart }: MermaidProps) {
-  const id = useId();
-  const { resolvedTheme } = useTheme();
-  const { default: mermaid } = use(cachePromise('mermaid', () => import('mermaid')));
-
-  // See: https://mermaid.js.org/config/theming.html#theme-variables
-  mermaid.initialize({
-    startOnLoad: false,
-    securityLevel: 'loose',
-    fontFamily: 'inherit',
-    themeCSS: 'margin: 1.5rem auto 0;',
-    theme: resolvedTheme === 'dark' ? 'dark' : 'neutral',
-    themeVariables: {
-      clusterBkg: 'transparent',
-    },
-    flowchart: {
-      diagramPadding: 2,
-      rankSpacing: 30,
-    },
-  });
-
-  const { svg, bindFunctions } = use(
-    cachePromise(`${chart}-${resolvedTheme}`, () => {
-      return mermaid.render(id, chart.replaceAll('\\n', '\n'));
-    }),
-  );
-
-  return (
-    <div
-      className="flex justify-center"
-      ref={(container) => {
-        if (container) bindFunctions?.(container);
-      }}
-      dangerouslySetInnerHTML={{ __html: svg }}
-    />
-  );
-}
+    return function MermaidContent({ chart }) {
+      const id = useId();
+      let promise = charts.get(chart);
+      if (!promise) {
+        promise = mermaid.render(id, chart);
+        charts.set(chart, promise);
+      }
+      const { svg, bindFunctions } = use(promise);
+      return (
+        <div
+          className="mt-6 flex justify-center"
+          ref={(el) => {
+            if (el) bindFunctions?.(el);
+          }}
+          dangerouslySetInnerHTML={{ __html: svg }}
+        />
+      );
+    };
+  },
+  { ssr: false },
+);
