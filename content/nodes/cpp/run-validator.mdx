@@ -16,7 +16,7 @@ This guide explains how to run a validator TON node with [MyTonCtrl](/nodes/cpp/
 ### 1.1 Maintain costs and expenses
 
 - 200 GRAM per month on the validator hot wallet for its operational transactions.
-- Validator deposit stake [1 400 000 GRAM \~ 4 000 000 GRAM](#step-4-set-optimal-stake-for-validator) to cover both validation rounds.
+- Validator deposit stake [1 400 000 GRAM ~ 4 000 000 GRAM](#step-4-set-optimal-stake-for-validator) to cover both validation rounds.
 - 100 TB/month traffic at a peak load.
 
 ### 1.2 Minimal hardware requirements
@@ -482,10 +482,14 @@ validator_wallet_001  empty   0        v1   -1   Uf_...-Qt
 ### 3.2 Back-up validator wallet secret key
 
 <Callout type="caution">
-  This private key is required to restore access to the funds stored in the validator wallet. It is not involved in managing rewards or staking.
+  Anyone with the validator wallet secret key can spend the wallet's funds. Only the [pool owner](#36-create-a-pool) can withdraw stake and rewards from the pool. Use a private terminal without session recording and keep the backup encrypted and offline.
 </Callout>
 
-Make a backup of the validator wallet secret key with the `ew` command:
+Before funding the validator wallet, export its address and secret key with [`ew`](/nodes/cpp/mytonctrl/wallet#ew).
+
+```mytonctrl
+ew validator_wallet_001
+```
 
 ```mytonctrl noCopy title="Validator wallet backup"
 MyTonCtrl> ew validator_wallet_001
@@ -497,8 +501,10 @@ Address: Ef_wQ...7no
 Secret key: XGd...ao=
 ```
 
+Save the full `Address` and `Secret key` values. If `ew` also prints `Post-quantum secret key`, save that value too.
+
 <Callout type="tip">
-  Import this secret key with [`iw`](/nodes/cpp/mytonctrl/wallet#iw) command.
+  To restore the wallet, pass the saved values to [`iw`](/nodes/cpp/mytonctrl/wallet#iw).
 </Callout>
 
 ### 3.3 Explore validator wallet
@@ -550,7 +556,7 @@ MyTonCtrl> aw validator_wallet_001
 ActivateWallet - OK
 ```
 
-That also reflects in the explorer — the status will be displayed as `Active`.
+The explorer now shows the wallet status as `Active`.
 
 <Image
   src="/images/nodes/run-validator/run-validator-14.png"
@@ -943,22 +949,24 @@ Follow the [`@tonstatus`](https://t.me/tonstatus) channel, turn on notifications
 
 ### 5.5 Organize validator backup
 
-Back up the following paths to an encrypted, off-site location:
+<Callout type="caution">
+  Validator backups contain private keys. Encrypt each backup and store it off-site so the validator can be restored if the node fails.
+</Callout>
+
+For the non-root operator in this guide, back up the following paths.
 
 - `/var/ton-work/db/config.json`
 - `/var/ton-work/db/keyring`
 - `/var/ton-work/keys`
-- `/usr/local/bin/mytoncore` (includes wallet files such as `validator_wallet_001.pk` and `validator_wallet_001.addr`)
+- `~/.local/share/mytoncore/`
 
-<Callout type="danger">
-  Store backups in an encrypted format in a secure location. Loss of these files means loss of access to the validator and staked funds.
-</Callout>
-
-Alternatively, use the built-in backup command `create_backup`:
+Alternatively, create an archive with [`create_backup`](/nodes/cpp/mytonctrl/backups#create_backup).
 
 ```mytonctrl noCopy
 MyTonCtrl> create_backup
 ```
+
+In the backup's `mytoncore/wallets/` directory, check for `validator_wallet_001.addr` and `validator_wallet_001.pk`. If the wallet has [post-quantum reserve keys](/nodes/cpp/mytonctrl/wallet#create_pq_keys), also check for `validator_wallet_001.pq`. The [initial wallet backup](#32-back-up-validator-wallet-secret-key) does not include keys created later.
 
 ### 5.6 Set up alerting
 

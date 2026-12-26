@@ -1,0 +1,99 @@
+---
+title: "How to use TON Tunnel with TON Proxy"
+sidebarTitle: "Use TON Tunnel"
+pageKind: "how-to"
+---
+
+[TON Tunnel](/web3/proxy/overview#ton-tunnel) routes the local proxy's [ADNL traffic](/foundations/network/adnl) through other computers called relays. Some relays forward packets for free, while others may charge per packet forwarded.
+
+## Prerequisites
+
+First [open a TON Site with `tonutils-proxy` v1.8.3](/web3/proxy/run). Keep the working directory and the URL that returned the expected page. Stop the proxy with <kbd>Ctrl</kbd> + <kbd>C</kbd> and wait for `Shutdown complete`.
+
+Obtain a [relay pool file](/web3/proxy/reference#relay-pool-file) from a trusted operator. A free route requires no wallet balance.
+
+## 1. Choose a relay pool \[#choose-a-relay-pool]
+
+The pool file lists relays in a JSON array named [`NodesPool`](/web3/proxy/reference#nodes-pool). Each entry contains the relay's public key and may include a [`Payment`](/web3/proxy/reference#payment) object with its rates.
+
+For a free route, count only entries where `Payment` is absent or `null`. With payments disabled, the client excludes the other entries.
+
+### Check the route length
+
+The [`TunnelSectionsNum`](/web3/proxy/reference#tunnel-sections-num) setting specifies how many relays to use on the way to the destination. The last relay is the exit. A value of `1` selects only the exit.
+
+Choose a positive number no larger than the number of eligible entries. The client selects relays at random. The return route can include different relays.
+
+### Check payment compatibility and costs
+
+For a paid route, confirm that the operator supports `adnl-tunnel` v0.1.8 and [TON Payment Network v1.2.3](https://github.com/ton-blockchain/adnl-tunnel/blob/v0.1.8/go.mod). A _payment channel_ lets two nodes exchange payments after reserving funds on the blockchain. This client cannot open a direct channel with a [v1.3.2 node](https://github.com/xssnick/ton-payment-network/tree/v1.3.2) because the versions support different channel contracts.
+
+Check the terms of every paid entry before enabling payments.
+
+- Verify the [asset and the positive packet prices](/web3/proxy/reference#relay-payment-terms) for forwarding and for the exit.
+- Check the payment nodes in [`Chain`](/web3/proxy/reference#chain), their fees, and the maximum amount each allows the route to reserve.
+- Allow for [blockchain fees](/foundations/fees) when opening and funding channels.
+
+On a paid route, the proxy prepays for traffic. It aims to keep 30,000 packets paid for and can buy more credit when 15,000 or fewer remain or when [payments are unconfirmed](https://github.com/ton-blockchain/adnl-tunnel/blob/v0.1.8/tunnel/regularOutTunnel.go#L303-L338).
+
+## 2. Configure the tunnel \[#configure-the-tunnel]
+
+### Back up the proxy configuration
+
+<Callout type="caution">
+  [`config.json`](/web3/proxy/reference#configuration-file) contains the private keys for the proxy and its payment wallet. Back it up securely before editing. Never replace it with a relay operator's configuration.
+</Callout>
+
+Save the [pool file](#choose-a-relay-pool) separately as `pool.json` in the proxy's working directory.
+
+### Set the pool and network
+
+In `config.json`, edit the existing [`TunnelConfig`](/web3/proxy/reference#tunnel-config) object. Leave all keys in place.
+
+1. Set [`NodesPoolConfigPath`](/web3/proxy/reference#nodes-pool-config-path) to `"pool.json"`. A nonempty path enables the tunnel.
+1. Set `TunnelSectionsNum` to the [route length](#check-the-route-length).
+1. Leave [`PaymentsEnabled`](/web3/proxy/reference#payments-enabled) set to `false` for a free route.
+
+Leave the top-level [`CustomTunnelNetworkConfigPath`](/web3/proxy/reference#custom-tunnel-network-config-path) empty to use the proxy's network. If the pool requires a separate network configuration, set this field to its local file path.
+
+### Enable payments for a paid route
+
+<Callout type="caution">
+  With payments enabled, the client can [open channels](https://github.com/ton-blockchain/adnl-tunnel/blob/v0.1.8/tunnel/setup.go#L487-L574) and spend funds without a confirmation prompt. The [default settings](/web3/proxy/reference#automatic-deposits) can refill each channel toward 3 Gram when its balance falls below 1 Gram. Deposits can repeat. Limit the funds in the tunnel wallet.
+</Callout>
+
+Only for a [compatible paid route](#check-payment-compatibility-and-costs), review [`TunnelConfig.Payments.ChannelsConfig`](/web3/proxy/reference#channels-config) and set `TunnelConfig.PaymentsEnabled` to `true`. The client uses its own wallet and keeps channel state in `./payments-db/` by default.
+
+## 3. Verify the route and open a site \[#verify-the-route-and-open-a-site]
+
+From the [working directory](#prerequisites), restart the proxy with the same network settings as before.
+
+```bash
+umask 077
+./tonutils-proxy -no-http
+```
+
+<Callout type="caution">
+  On a paid route, the client logs `wallet initialized with address:`. Check the [network](#set-the-pool-and-network) and [automatic payment settings](#enable-payments-for-a-paid-route) before funding the wallet. Send only the amount budgeted for the route and fees to the address in the local log.
+</Callout>
+
+Look for `tunnel updated` followed by `using tunnel` with the exit's IP address and port. Repeat the [`curl` request](/web3/proxy/run#test-the-connection-with-curl) and compare the page with the direct result.
+
+TON Tunnel affects the proxy's ADNL traffic. Other applications and ordinary HTTP requests do not use this route.
+
+## Troubleshoot a failed connection
+
+- If startup fails while reading the pool, check the [file path](#set-the-pool-and-network) and JSON syntax.
+- If the client reports too few nodes, count the [eligible relays](#choose-a-relay-pool) and check the route length.
+- If channel setup fails, check [payment compatibility](#check-payment-compatibility-and-costs) and the wallet balance. If a deposit is pending, wait for [confirmation](/onboarding/explorers#check-a-transfer) before restarting the proxy.
+- If the log reports `rerouting denied`, this client [keeps the stalled route](https://github.com/xssnick/Tonutils-Proxy/blob/v1.8.3/proxy/proxy.go#L183-L191). Stop the proxy and check relay availability before restarting.
+
+## Return to a direct connection
+
+<Callout type="caution">
+  A direct connection exposes the proxy's network address to peers. Disabling the tunnel does not close payment channels or withdraw funds. Keep the keys and channel database.
+</Callout>
+
+1. Press <kbd>Ctrl</kbd> + <kbd>C</kbd>. Wait for `Shutdown complete` so the client can finish processing payments.
+1. Set `TunnelConfig.NodesPoolConfigPath` and `CustomTunnelNetworkConfigPath` to `""` in `config.json`. The client reads a custom network file even when the tunnel is disabled.
+1. Set `TunnelConfig.PaymentsEnabled` to `false`, restart the proxy with [the same command](#verify-the-route-and-open-a-site), and repeat the request.

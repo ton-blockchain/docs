@@ -1,5 +1,6 @@
 ---
 title: "Start here"
+pageKind: "overview"
 icon: "SportShoe"
 description: "Condensed overview of documentation and TON blockchain"
 ---
@@ -10,6 +11,7 @@ The documentation is organized by layers of detail, with lower-level details app
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Onboarding             | Overview of the basic tools to onboard in TON: from AI and wallets to explorers and analytics.                                                                |
 | Nodes                  | Guides for running TON infrastructure: nodes, validators, staking setups, and related tooling.                                                                |
+| Web3 services          | Guides and references for TON DNS, TON Storage, TON Proxy, TON Sites, and TON Payment Network.                                                                |
 | Applications           | Tools and guides for building user-facing dApps: SDKs, TON Connect, and guides on monitoring and processing blockchain transactions in business applications. |
 | APIs                   | Options for reading TON data and interacting with it from the off-chain world.                                                                                |
 | Smart contracts        | Working with the most popular standardized contracts and guides on developing new smart contracts.                                                            |
@@ -19,8 +21,12 @@ The documentation is organized by layers of detail, with lower-level details app
 | Legacy languages       | Documentation for older TON languages kept for maintaining older contracts and understanding historical tooling.                                              |
 | Contributing           | Documentation on writing this documentation.                                                                                                                  |
 
-<Callout type="caution">
-  This is a condensed description of TON. The rest of the documentation may assume that all of this is already known to the reader.
+<Callout type="note">
+  The following is a condensed description of TON. The rest of the documentation may assume that all of this is already known to the reader.
+</Callout>
+
+<Callout type="tip">
+  For a hands-on guide to smart contract development, see the [quickstart page](https://ton-blockchain.github.io/acton/docs/quickstart) for [Acton](/contracts/acton), TON's all-in-one smart contract toolkit.
 </Callout>
 
 ## TON overview
@@ -31,7 +37,9 @@ The platform runs on a set of servers, called [nodes](/nodes/overview). Most imp
 
 ## Network communication
 
-The nodes that run the blockchain interact via the [ADNL](/foundations/whitepapers/ton#31--abstract-datagram-network-layer) protocol. User-facing applications usually use [servers](/api/overview) that proxy JSON HTTP requests into the ADNL network. The official version of such a proxy server is provided by the [liteserver](/nodes/overview#full-node-modes) software. There are public instances of liteserver, so developers are not required to host one on their own servers.
+Nodes use [ADNL addresses](/foundations/network/adnl#adnl-address) to identify each other and [QUIC](/foundations/network/quic) to exchange messages and download blocks.
+
+Applications can use a hosted [HTTP API](/api/overview) or query a public [liteserver](/nodes/overview#full-node-modes) over [ADNL TCP](/foundations/network/adnl-tcp).
 
 ## Gram and fees
 

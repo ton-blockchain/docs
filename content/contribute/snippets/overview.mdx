@@ -1,6 +1,7 @@
 ---
 title: "Using components and snippets"
 sidebarTitle: "Overview"
+pageKind: "overview"
 ---
 
 <Callout type="caution">
@@ -115,39 +116,19 @@ Keep formatting as simple as possible. Avoid components when a paragraph or seri
 <Card
   title="Tooltips"
   icon="message"
-  href="https://www.mintlify.com/docs/components/tooltips"
+  href="#tooltips"
   horizontal="true"
 >
-  Display additional information on hover without going too deep. Link to the glossary page, a detailed explanation page, or a reference page instead.
+  Show a definition or a short explanation without interrupting the reader.
 </Card>
 
 <Card
   title="Fields"
   icon="input-text"
-  href="https://www.mintlify.com/docs/components/fields"
+  href="#fields"
   horizontal="true"
 >
   Display parameter and property definitions, configuration options, or object fields.
-</Card>
-
-Use either of the following components only on pages that document HTTP APIs. Because they override the default auto-generated blocks, prefer regular code blocks whenever possible.
-
-<Card
-  title="Responses"
-  icon="arrow-left-arrow-right"
-  href="https://www.mintlify.com/docs/components/responses"
-  horizontal="true"
->
-  Show \<ResponseField> that describes API response structures and fields.
-</Card>
-
-<Card
-  title="Examples"
-  icon="file-code"
-  href="https://www.mintlify.com/docs/components/examples"
-  horizontal="true"
->
-  Show \<RequestExample> and \<ResponseExample> side by side.
 </Card>
 
 When explaining a complex topic or writing a tutorial, use concise diagrams to clarify behavior that text and code cannot.
@@ -179,6 +160,36 @@ These components are currently unused:
 ## Custom components
 
 TON documentation includes custom components built for various needs. See items on the left navigation panel within the "Components and snippets" group under the "Contribute" section, such as: [Aside](/contribute/snippets/aside), [Image](/contribute/snippets/image), etc.
+
+### Fields
+
+Use a standalone `<Param>` block for each parameter, setting, or object field. The field name links to the entry without adding it to the table of contents.
+
+```mdx
+<Param
+  name="min_finality"
+  type="string"
+  default="finalized"
+>
+  Minimum finality for notifications. Defaults to `"finalized"`.
+</Param>
+```
+
+The example generates the anchor `#min-finality` from the supplied parameter name. If a name occurs more than once on the page, give each entry a distinct `id`, such as `id="subscribe-min-finality"`.
+
+### Tooltips
+
+A Markdown link to a [glossary](/foundations/glossary) entry shows the term and its first paragraph in a tooltip. For example, a link to `/foundations/glossary#wallet` appears as [wallet](/foundations/glossary#wallet). Hover over the term or focus it with the keyboard. On a touchscreen, tap or hold the term. Only the link inside the tooltip opens the glossary.
+
+For a short explanation specific to the page that does not lead to the glossary, use `<Tooltip>` directly, and set the `tip` to the explanation. To add a link, supply both `cta` and `href`.
+
+```mdx
+On testnet, fees are paid in <Tooltip
+  tip="Test coins have no monetary value."
+  cta="Get test coins"
+  href="/onboarding/wallet-apps/get-coins"
+>test coins</Tooltip>.
+```
 
 ## Styling
 

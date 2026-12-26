@@ -1,0 +1,143 @@
+---
+title: "How to run a TON Storage provider"
+sidebarTitle: "Run a provider"
+pageKind: "how-to"
+---
+
+A [storage provider](/web3/storage/overview#storage-providers) keeps copies of other people's files. The provider service uses a separate [storage client](/web3/storage/reference#client) to manage the files and submits [proofs](/web3/storage/reference#proof-validation) to a smart contract to collect payments.
+
+## Prerequisites
+
+Use a Linux host with a public IPv4 address, incoming UDP on ports `17555` and `18555`, and outbound access to TON liteservers. If the host is behind a router, forward both UDP ports to the host. Open two Bash terminals in the same private directory and save these files there.
+
+- The [storage client v1.5.5](https://github.com/xssnick/tonutils-storage/releases/tag/v1.5.5) as `tonutils-storage`.
+- The [provider v0.4.5](https://github.com/xssnick/tonutils-storage-provider/releases/tag/v0.4.5) as `tonutils-storage-provider`.
+- The [testnet configuration](https://ton-blockchain.github.io/testnet-global.config.json) as `testnet.json`.
+
+The examples use [test coins](/onboarding/wallet-apps/get-coins) and [curl](https://curl.se/download.html).
+
+## 1. Prepare a dedicated storage directory \[#prepare-a-dedicated-storage-directory]
+
+<Callout type="caution">
+  The provider can [delete files during cleanup](/web3/storage/reference#stopped-contracts-and-file-removal). Use a separate client and a new directory for the provider's bags. Keep backups and private keys elsewhere.
+</Callout>
+
+In the first terminal, prepare the binaries and the default storage directory.
+
+```bash
+umask 077
+chmod +x tonutils-storage tonutils-storage-provider
+mkdir provider
+```
+
+## 2. Start the storage client and HTTP API \[#start-the-storage-client-and-http-api]
+
+<Callout type="caution">
+  The [HTTP API](/web3/storage/http-api#listener-and-authentication) can publish and delete local files. Keep it on loopback. The password appears in the process arguments, so restrict host access to trusted operators.
+</Callout>
+
+Start the client in the first terminal. Enter a unique, nonempty password when prompted and keep it for the provider settings.
+
+```bash
+read -rs -p 'API password: ' storage_password && test -n "$storage_password" &&
+  ./tonutils-storage -db ./storage-db -network-config testnet.json -api 127.0.0.1:9955 -api-login provider -api-password "$storage_password"
+```
+
+If the client cannot connect to a liteserver, check the [network configuration](#prerequisites) and outbound access.
+
+[Check the advertised address and server mode](/web3/storage/create#start-the-storage-client). In the second terminal, [check the API](/web3/storage/http-api#list-local-bags) with the same password. A fresh client returns `{"bags":null}`.
+
+```bash
+curl -fsS --user provider http://127.0.0.1:9955/api/v1/list
+```
+
+## 3. Configure the provider \[#configure-the-provider]
+
+<Callout type="caution">
+  First startup generates [private keys](/web3/storage/reference#provider-and-network-keys) in `provider.json`. Losing these keys can lock the operator out of the [provider wallet](/web3/storage/reference#provider-wallet). Keep the file private and outside the storage directory.
+</Callout>
+
+Run this command in the second terminal to create the file.
+
+```bash
+umask 077
+./tonutils-storage-provider -config provider.json -db ./provider-db -network-config testnet.json
+```
+
+The service exits if it cannot detect the public address. If it starts, press <kbd>Ctrl</kbd> + <kbd>C</kbd> to stop it before editing `provider.json`.
+
+### Set the network address
+
+Set [`ExternalIP`](/web3/storage/reference#provider-external-ip) to the public IPv4 address without a port. Check that the [`ListenAddr`](/web3/storage/reference#provider-listen-addr) port matches the incoming UDP port for the provider, `18555` by default.
+
+### Connect the storage client
+
+In the single [`Storages`](/web3/storage/reference#storages) entry, set [`BaseURL`](/web3/storage/reference#base-url) to `http://127.0.0.1:9955`, [`Login`](/web3/storage/reference#login) to `provider`, and [`Password`](/web3/storage/reference#password) to the [API password](#start-the-storage-client-and-http-api). Leave [`BagsDirForStorage`](/web3/storage/reference#bags-dir-for-storage) set to `./provider` if the client started in the working directory.
+
+### Set capacity and prices
+
+Set [`SpaceToProvideMegabytes`](/web3/storage/reference#space-to-provide-megabytes) in the `Storages` entry for the total capacity. Set [`MaxBagSizeBytes`](/web3/storage/reference#max-bag-size-bytes) for the largest bag. Leave room on disk for the database and [piece cache](/web3/storage/reference#transfers-and-resource-limits).
+
+Set [`MinRatePerMBDay`](/web3/storage/reference#min-rate-per-mb-day) in Gram per MiB per day. Set [`MinSpan`](/web3/storage/reference#min-span) and [`MaxSpan`](/web3/storage/reference#max-span) to the shortest and longest [proof intervals](/web3/storage/reference#rate-and-proof-interval) in seconds. To accept client quotes, allow at least 900 seconds for `MaxSpan`.
+
+## 4. Start the service and back up the keys \[#start-the-service-and-back-up-the-keys]
+
+Restart the provider with the [same command](#configure-the-provider). Find the `address` field in the "provider wallet initialized" log entry and the public `provider_key` in the "service started" entry.
+
+Make an encrypted backup of `provider.json` and `storage-db/config.json`. Verify that both files can be restored before funding the wallet.
+
+## 5. Fund the provider wallet \[#fund-the-provider-wallet]
+
+<Callout type="caution">
+  The [wallet address](#start-the-service-and-back-up-the-keys) alone does not establish the network. A [mainnet](/start-here#mainnet-and-testnet) transfer is irreversible. Select testnet in the sending wallet and compare the full destination address.
+</Callout>
+
+Send test coins to the [non-bounceable wallet address](/foundations/addresses/formats#wallet-address-handling) from the log and [check the transfer](/onboarding/explorers#check-a-transfer). Keep enough for proof transactions. The service warns below 0.5 Gram at startup.
+
+## Share the public provider key
+
+Give the renter the 64 hexadecimal digits of `provider_key`, the network, the minimum rate, and the proof interval limits. Keep the private keys in `provider.json` secret. The renter [requests a quote](/web3/storage/rent#request-a-quote) and funds the contract.
+
+## Monitor contracts and proofs
+
+The renter's [status request](/web3/storage/rent#ask-the-provider-to-start-the-download) can start the download. Follow the [contract address](/web3/storage/reference#contract-address-and-initial-data) in the provider log.
+
+### Check downloads and available space
+
+Watch for "bag is downloaded". At the storage client prompt, check downloads with [`list`](/web3/storage/reference#list).
+
+```ton-storage noCopy
+list
+```
+
+Compare the free space on disk with the configured limits.
+
+### Check proof payments
+
+After "proof transaction sent to storage contract", look up `tx_hash` in an [explorer](/onboarding/explorers). Check the [reward transfer](/web3/storage/reference#outgoing-messages) to the provider wallet and the [last accepted proof time](/web3/storage/reference#get_provider_info) in the fourth field of the provider entry returned by [`get_providers()`](/web3/storage/rent#monitor-the-balance-and-payments).
+
+### Handle low balances and stalled downloads
+
+If the wallet balance falls too low, [fund the wallet](#fund-the-provider-wallet). If the [contract balance](/web3/storage/reference#balance-warnings) runs low, ask the renter to [add funds](/web3/storage/rent#add-funds). For a stalled download, check the storage client's [peers](/web3/storage/reference#info) and ask the publisher to keep sharing the files.
+
+## Transfer provider funds
+
+<Callout type="caution">
+  The provider wallet sends the transfer immediately. Check the network, recipient, and amount before pressing <kbd>Enter</kbd>. Leave enough for proofs and [fees](/foundations/fees).
+</Callout>
+
+To transfer earnings, stop the provider with <kbd>Ctrl</kbd> + <kbd>C</kbd> and restart it with [`-enable-input`](/web3/storage/reference#enable-input) appended to the [startup command](#configure-the-provider).
+
+At the provider prompt, run [`withdraw`](/web3/storage/reference#withdraw) with the amount in Gram and the recipient's [user-friendly address](/foundations/addresses/formats#user-friendly-format).
+
+```text noCopy
+withdraw <AMOUNT> <ADDRESS>
+```
+
+Check the receiving transaction before retrying a transfer that timed out.
+
+## Protect stored files during cleanup
+
+Keep independent copies of any files to retain outside the [managed directory](#prepare-a-dedicated-storage-directory). For a bag the client already had, check `path` in [`GET /details`](/web3/storage/http-api#get-bag-details).
+
+[Cleanup](/web3/storage/reference#stopped-contracts-and-file-removal) requests deletion only if the path matches the provider directory followed by the lowercase bag ID. It skips files that another active or newly added contract still needs.

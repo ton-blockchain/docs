@@ -1,9 +1,12 @@
 {
-  "openapi": "3.1.1",
+  "openapi": "3.0.3",
   "info": {
     "description": "Emulate transactions and traces before sending messages to the TON blockchain.",
     "title": "TON Emulate API",
-    "contact": {},
+    "contact": {
+      "name": "TON Center support",
+      "url": "https://t.me/toncenter_help_bot"
+    },
     "version": "0.0.1"
   },
   "servers": [
@@ -191,14 +194,12 @@
             "description": "Classify the emulated trace into actions."
           },
           "mc_block_seqno": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": "integer",
             "example": null,
             "description": "Masterchain block sequence number used for emulation. If omitted or null, use the latest available state.",
             "minimum": 0,
-            "maximum": 4294967295
+            "maximum": 4294967295,
+            "nullable": true
           }
         },
         "required": [
@@ -232,19 +233,15 @@
                   "pattern": "^[0-9]+$"
                 },
                 "payload": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "description": "Message body serialized as a base64-encoded BoC. Optional."
+                  "type": "string",
+                  "description": "Message body serialized as a base64-encoded BoC. Optional.",
+                  "nullable": true
                 },
                 "stateInit": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
+                  "type": "string",
                   "example": null,
-                  "description": "Contract initial state serialized as a base64-encoded BoC. Optional."
+                  "description": "Contract initial state serialized as a base64-encoded BoC. Optional.",
+                  "nullable": true
                 }
               },
               "required": [
@@ -257,13 +254,11 @@
             "maxItems": 4
           },
           "valid_until": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": "integer",
             "example": null,
             "description": "Expiration time of the wallet request as a Unix timestamp, in seconds.",
-            "minimum": 0
+            "minimum": 0,
+            "nullable": true
           },
           "include_code_data": {
             "type": "boolean",
@@ -290,14 +285,12 @@
             "description": "Classify the emulated trace into actions."
           },
           "mc_block_seqno": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": "integer",
             "example": null,
             "description": "Masterchain block sequence number used for emulation. If omitted or null, use the latest available state.",
             "minimum": 0,
-            "maximum": 4294967295
+            "maximum": 4294967295,
+            "nullable": true
           }
         },
         "required": [
@@ -321,8 +314,12 @@
             "description": "Masterchain block sequence number used for emulation."
           },
           "trace": {
-            "$ref": "./v3.yaml#/components/schemas/TraceNode",
-            "description": "Tree of emulated transactions."
+            "description": "Tree of emulated transactions.",
+            "allOf": [
+              {
+                "$ref": "./v3.yaml#/components/schemas/TraceNode"
+              }
+            ]
           },
           "transactions": {
             "type": "object",

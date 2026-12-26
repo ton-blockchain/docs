@@ -5,6 +5,10 @@ sidebarTitle: "Authenticate users, `ton_proof`"
 
 `ton_proof` lets a backend verify that a user controls the wallet account they connected. The wallet signs an application-provided payload with the account's private key; the backend checks the signature and establishes an authenticated session.
 
+<Callout type="tip">
+  To associate a proof with a Telegram user, see [Bind a Telegram user to a wallet](#bind-a-telegram-user-to-a-wallet).
+</Callout>
+
 ## Verification flow
 
 <Image
@@ -591,6 +595,33 @@ Return `true` from `consume()` only when the statement returns one row. The prim
 - [Python example](https://github.com/XaBbl4/pytonconnect/blob/main/examples/check_proof.py)
 - [PHP example](https://github.com/vladimirfokingithub/Ton-Connect-Proof-Php-Check)
 - [C# demo app](https://github.com/WinoGarcia/TonProof.NET)
+
+## Bind a Telegram user to a wallet
+
+A verified Telegram identity and a wallet proof establish different facts. To associate them in a Mini App:
+
+1. Send the raw `Telegram.WebApp.initData` to the backend. Verify it for the intended bot using Telegram's [bot-token method](https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app) or [third-party signature method](https://core.telegram.org/bots/webapps#validating-data-for-third-party-use). Check `auth_date` for freshness and require the user fields needed by the application. Establish a backend session for the numeric `user.id`; a username or frontend `initDataUnsafe` is not proof of identity.
+1. Issue a short-lived, unique, single-use wallet challenge bound to that session, the expected network, and the intended operation.
+1. Before starting a new wallet connection, pass the challenge as `tonProof` through `setConnectRequestParameters`. Handle both a proof and a connect-item error.
+1. Send the proof and account information to the backend in the same authenticated session. Apply the [final checks](#final-checks), including the expected domain, wallet address, signing key, network, and challenge. Atomically consume the challenge before recording the Telegram user ID, wallet address, and network together.
+
+<Callout type="tip">
+  HTML widgets has a separate [signature verification flow](/applications/telegram/widgets#verify-a-widget-signature) that does not request `tonProof`.
+</Callout>
+
+### Initialization
+
+Initialization data is empty for keyboard-button and inline-mode launches. Choose a [launch mode](https://core.telegram.org/bots/webapps#implementing-mini-apps) that supplies the required `initData`, or authenticate separately through the bot.
+
+For a keyboard-button launch, `Telegram.WebApp.sendData` closes the Mini App and sends a service-message update. The bot can identify its sender from `message.from` in an authenticated update, but must validate and bind the supplied application data to the operation.
+
+### Restoring a connection
+
+Restoring a TON Connect connection does not issue a fresh proof. If a connected wallet has no proof, reconnect with a new challenge or use a fresh [`signData` challenge](/applications/ton-connect/how-to/sign-data) when supported. Reassess the association when the Telegram account, wallet address, or network changes.
+
+<Callout type="caution">
+  Unlike most standard wallet contracts, [WalletTg](/contracts/standard/wallets/telegram/overview) in [Telegram Money](/onboarding/wallet-apps/telegram) rotates its signing key without changing its address — use the [wallet-specific key rules](#obtain-the-public-key) for each verification.
+</Callout>
 
 ## See also
 

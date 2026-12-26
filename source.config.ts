@@ -18,6 +18,8 @@ import {
   transformerNotationWordHighlight,
   transformerRenderIndentGuides,
 } from '@shikijs/transformers';
+import type { Root } from 'mdast';
+import { toString } from 'mdast-util-to-string';
 import rehypeKatex from 'rehype-katex';
 import remarkMath from 'remark-math';
 import type { LanguageInput } from 'shiki';
@@ -29,6 +31,9 @@ import mytonctrlGrammar from './src/grammars/mytonctrl.tmLanguage.json';
 import tasmGrammar from './src/grammars/tasm.tmLanguage.json';
 import tlbGrammar from './src/grammars/tlb.tmLanguage.json';
 import tolkGrammar from './src/grammars/tolk.tmLanguage.json';
+import tonStorageGrammar from './src/grammars/ton-storage.tmLanguage.json';
+
+export type Glossary = Record<string, { term: string; definition: string }>;
 
 /** See: https://fumadocs.dev/docs/mdx/collections */
 export const docs = defineDocs({
@@ -37,6 +42,10 @@ export const docs = defineDocs({
     schema: pageSchema
       .extend({
         sidebarTitle: z.string().optional(),
+        pageKind: z
+          .enum(['overview', 'explanation', 'tutorial', 'how-to', 'reference', 'changelog'])
+          .optional()
+          .transform((kind) => kind ?? 'unknown'),
         /** An additional badge next to the page name in the sidebar tree */
         tag: z.string().optional(),
         /** Special pages that are included in the navigation,
@@ -56,6 +65,7 @@ export const docs = defineDocs({
       })),
     postprocess: {
       includeProcessedMarkdown: true,
+      valueToExport: ['glossary'],
     },
     async: true,
   },
@@ -120,6 +130,7 @@ export default defineConfig({
           tolkGrammar,
           tasmGrammar,
           mytonctrlGrammar,
+          tonStorageGrammar,
         ] as unknown as LanguageInput[]),
       ],
       langAlias: {
@@ -224,6 +235,69 @@ export default defineConfig({
       remarkMdxMermaid,
       remarkMdxFiles,
       remarkSteps,
+      function remarkParam() {
+        return (tree: Root, file) => {
+          const fields = new Set<string>();
+          const anchors = new Set<string>();
+          visitParents(tree, (node) => {
+            if (node.type === 'heading') {
+              const id = node.data?.hProperties?.id;
+              if (typeof id === 'string') anchors.add(id);
+            }
+            if (node.type !== 'mdxJsxFlowElement' && node.type !== 'mdxJsxTextElement') return;
+            const attr = (key: string) =>
+              node.attributes.find((a) => a.type === 'mdxJsxAttribute' && a.name === key);
+            const explicit = attr('id');
+            const id = explicit?.type === 'mdxJsxAttribute' ? explicit.value : undefined;
+            if (node.name !== 'Param') {
+              if (typeof id === 'string') anchors.add(id);
+              return;
+            }
+            if (node.type !== 'mdxJsxFlowElement')
+              file.fail('Use Param as a standalone block.', node);
+            const label = attr('name');
+            const name = label?.type === 'mdxJsxAttribute' ? label.value : undefined;
+            if (typeof name !== 'string' || !name.trim())
+              return file.fail('Param needs a name.', node);
+            const slug = explicit
+              ? id
+              : name
+                  .replace(/([A-Z]+)([A-Z][a-z])/g, '$1-$2')
+                  .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+                  .toLowerCase()
+                  .replace(/[^a-z0-9]+/g, '-')
+                  .replace(/^-|-$/g, '');
+            if (typeof slug !== 'string' || !slug || /[\s#]/.test(slug)) {
+              return file.fail('Give this Param a nonempty id without spaces or #.', node);
+            }
+            if (fields.has(slug)) file.fail(`Duplicate Param #${slug}. Set a distinct id.`, node);
+            fields.add(slug);
+            if (!explicit)
+              node.attributes.push({ type: 'mdxJsxAttribute', name: 'id', value: slug });
+          });
+          for (const id of fields) {
+            if (anchors.has(id))
+              file.fail(`Param #${id} conflicts with another anchor. Set a distinct id.`);
+          }
+        };
+      },
+      function remarkGlossary() {
+        return (tree: Root, file) => {
+          if (file.stem !== 'glossary') return;
+          const entries: Glossary = {};
+          let heading;
+          for (const node of tree.children) {
+            if (node.type === 'heading') heading = node.depth === 3 ? node : undefined;
+            if (!heading || node.type !== 'paragraph') continue;
+            const id = heading.data?.hProperties?.id;
+            if (typeof id === 'string') {
+              entries['#' + id] = { term: toString(heading), definition: toString(node) };
+            }
+            heading = undefined;
+          }
+          file.data.glossary = entries;
+        };
+      },
       function remarkRemoveMdxComments() {
         return (tree: any) => {
           function process(node: any) {

@@ -1,0 +1,964 @@
+---
+title: "TON Storage reference"
+sidebarTitle: "Reference"
+pageKind: "reference"
+---
+
+This page describes the [storage client](#client), [client commands](#client-commands), [bag format and verification](#bag-format-and-verification), [peer discovery and piece requests](#peer-discovery-and-piece-requests), [provider settings](#provider), and the [v1 storage contract](#contract-v1).
+
+## Client
+
+### Startup and data directory
+
+The [Linux release](https://github.com/xssnick/tonutils-storage/releases/tag/v1.5.5) of `tonutils-storage` (v1.5.5) includes binaries for x86 and ARM64 machines. The client needs a connection to a liteserver at startup, even to create a [bag](#bag-contents) from local files.
+
+<Param
+  name="-version"
+  id="client-version"
+  type="boolean"
+  default={false}
+>
+  Prints the build version and exits. Defaults to `false`.
+</Param>
+
+<Param
+  name="-db"
+  id="client-db"
+  type="string"
+  default="tonutils-storage-db"
+>
+  Selects the data directory. Defaults to `tonutils-storage-db`. On first start, the client creates `config.json` for settings and `db/` for bag state inside it. Active bags resume on restart.
+</Param>
+
+<Callout type="caution">
+  Keep the `-db` directory outside shared folders and run `umask 077` before starting the client for the first time on Linux. Back up `config.json` securely before upgrading. If `Version` is missing or `0`, startup [replaces the tunnel keys](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/config/config.go#L168-L177), including the private key for the payment wallet.
+</Callout>
+
+#### Interactive and daemon modes
+
+<Param
+  name="-daemon"
+  type="boolean"
+  default={false}
+>
+  Disables the interactive prompt. Defaults to `false`, so the client accepts [commands](#client-commands) at the `Command` prompt.
+</Param>
+
+[HTTP access](#api-and-diagnostics) requires a separate `-api` address in either mode.
+
+#### Client and server modes
+
+The client can connect to [peers](#peer-addresses) in either mode. With a valid `ExternalIP`, it also runs in server mode and advertises its address and UDP port. Direct connections from the Internet require a public address and a port open to incoming traffic.
+
+### Client options
+
+#### Network and discovery
+
+<Param
+  name="-network-config"
+  id="client-network-config"
+  type="string"
+  default=""
+>
+  Loads a local network configuration, for example for testnet. If the file cannot be loaded, startup fails. The default is an empty string, which selects [`NetworkConfigUrl`](#network-config-url).
+</Param>
+
+<Param
+  name="-dht-parallelism"
+  type="integer"
+  default={20}
+>
+  Sets the base number of workers for [distributed hash table (DHT)](/foundations/network/dht) requests. Defaults to `20`. The client scales workers for announcing bags separately.
+</Param>
+
+<Param
+  name="-enable-tunnel"
+  type="boolean"
+  default={false}
+>
+  Starts a configured [ADNL](/foundations/network/adnl) tunnel. Defaults to `false`.
+</Param>
+
+#### Transfers and resource limits
+
+<Param
+  name="-threads"
+  type="integer"
+  default={0}
+>
+  Sets the number of network listener threads. The default is `0`, which uses the CPU count up to 80.
+</Param>
+
+<Param
+  name="-fd-cache-limit"
+  type="integer"
+  default={800}
+>
+  Limits the number of cached file descriptors. Defaults to `800`.
+</Param>
+
+<Param
+  name="-force-piece-size"
+  type="integer"
+  default={0}
+>
+  Sets the piece size in bytes for new bags. The default is `0` for [automatic sizing](#piece-size).
+</Param>
+
+<Param
+  name="-limit-download"
+  type="integer"
+  default={0}
+>
+  Limits downloads in bytes per second. The default is `0` for unlimited downloads.
+</Param>
+
+<Param
+  name="-limit-upload"
+  type="integer"
+  default={0}
+>
+  Limits uploads in bytes per second. The default is `0` for unlimited uploads.
+</Param>
+
+<Callout type="caution">
+  By default, a failed verification can delete downloaded files. Keep backups outside the download directory.
+</Callout>
+
+<Param
+  name="-no-verify"
+  type="boolean"
+  default={false}
+>
+  Skips automatic checks when a download starts or resumes. Defaults to `false`.
+</Param>
+
+<Param
+  name="-no-remove"
+  type="boolean"
+  default={false}
+>
+  Prevents deletion of bag files. Defaults to `false`. Downloads can still overwrite files. Removing a bag clears its metadata and cached [pieces](#piece-boundaries).
+</Param>
+
+#### API and diagnostics
+
+<Callout type="caution">
+  The [HTTP API](/web3/storage/http-api#listener-and-authentication) can publish or delete local files. Keep both listeners on a trusted host's loopback interface. Credentials are visible in process arguments and do not protect the profiler.
+</Callout>
+
+<Param
+  name="-api"
+  type="string"
+  default=""
+>
+  Sets the HTTP listener address, for example `127.0.0.1:9955`. The default is an empty string, which disables the API.
+</Param>
+
+<Param
+  name="-api-login"
+  type="string"
+  default=""
+>
+  Sets the username for HTTP Basic authentication. Defaults to an empty string.
+</Param>
+
+<Param
+  name="-api-password"
+  type="string"
+  default=""
+>
+  Sets the password. Defaults to an empty string. With the API enabled, supplying only one credential stops startup. Omitting both disables authentication.
+</Param>
+
+<Param
+  name="-pprof-addr"
+  type="string"
+  default=""
+>
+  Starts a separate [Go profiler](https://pkg.go.dev/net/http/pprof) at the given address. The default is an empty string, which disables the profiler.
+</Param>
+
+<Param
+  name="-verbosity"
+  id="client-verbosity"
+  type="integer"
+  default={2}
+>
+  Defaults to `2` for informational logs. Level `3` enables debug messages. Levels `11` through `13` progressively add storage and network logs.
+</Param>
+
+### Client configuration
+
+<Param
+  name="Version"
+  type="integer"
+  default={1}
+>
+  Identifies the configuration format. The default is `1`. The client [checks the version](#startup-and-data-directory) even when the tunnel is disabled.
+</Param>
+
+#### Network address and identity
+
+<Param
+  name="Key"
+  type="string"
+>
+  The base64-encoded private key for the client's [ADNL identity](/foundations/network/adnl#adnl-address).
+</Param>
+
+<Param
+  name="ListenAddr"
+  id="client-listen-addr"
+  type="string"
+  default="0.0.0.0:17555"
+>
+  Sets the local UDP address and port. It defaults to `0.0.0.0:17555`.
+</Param>
+
+<Param
+  name="ExternalIP"
+  id="client-external-ip"
+  type="string"
+>
+  The public IP address without a port. The first-run TCP callback can detect it but does not check the advertised UDP port in `ListenAddr`. An empty address selects [client mode](#client-and-server-modes) for direct connections.
+</Param>
+
+<Param
+  name="NetworkConfigUrl"
+  type="string"
+  default="https://ton-blockchain.github.io/global.config.json"
+>
+  Defaults to [TON's global configuration](https://ton-blockchain.github.io/global.config.json). If the download fails, the client uses the built-in configuration for mainnet, even if the URL points to testnet. A [local file](#client-network-config) prevents this fallback.
+</Param>
+
+#### Download directory
+
+<Param
+  name="DownloadsPath"
+  type="string"
+  default="./downloads/"
+>
+  Defaults to `./downloads/` relative to the process's working directory. Each new download gets a subdirectory named after the bag ID. Changing this setting leaves existing paths intact.
+</Param>
+
+#### Tunnel settings
+
+<Param
+  name="TunnelConfig"
+  type="object"
+>
+  Contains private keys and settings for an ADNL tunnel. Enabling the tunnel requires a nonempty `NodesPoolConfigPath`.
+</Param>
+
+## Client commands
+
+Enter one command at a time at the client's `Command` prompt. The client splits arguments at spaces, even inside quotes.
+
+Replace the placeholders in angle brackets. Square brackets mark optional arguments. `<BAG_ID>` is the [bag ID](#bag-id) in 64 hexadecimal digits.
+
+### `help`
+
+Lists the available commands and their arguments.
+
+```ton-storage noCopy
+help
+```
+
+### Bag creation and downloads
+
+#### `create`
+
+Creates a bag from a local file or directory and starts sharing the original files.
+
+<Callout type="caution">
+  Hidden files and symbolic links can expose private data. Check the contents of `<PATH>` before sharing a directory.
+</Callout>
+
+```ton-storage noCopy
+create <PATH> <DESCRIPTION>
+```
+
+Neither `<PATH>` nor `<DESCRIPTION>` can contain spaces.
+
+The client prints the bag ID after `Bag created and ready:` and then lists the local bags.
+
+#### `download`
+
+Starts or resumes a full download with uploads enabled.
+
+```ton-storage noCopy
+download <BAG_ID>
+```
+
+The client saves a new bag under [`DownloadsPath`](#downloads-path) in a directory named after the bag ID. An existing bag keeps its local path.
+
+`Bag added` confirms that the client accepted the download. Check progress with [`info`](#info).
+
+### Bag and peer information
+
+#### `list`
+
+Lists local bags newest first, with their IDs, transfer rates, peer counts, and status.
+
+```ton-storage noCopy
+list
+```
+
+The `Active bags` table includes inactive bags. The client displays `???` for the size until it loads the bag metadata.
+
+#### `info`
+
+Shows the local path, file selection, download progress, and connected peers.
+
+```ton-storage noCopy
+info <BAG_ID>
+```
+
+`Pieces` counts pieces across the entire bag. `Completed` applies to the selected files. An empty selection can count as complete, so check the selected count in `Files`.
+
+### File verification and removal
+
+#### `verify`
+
+Checks local pieces and expected files without modifying them.
+
+```ton-storage noCopy
+verify <BAG_ID> [files]
+```
+
+Append `files` to list files that overlap corrupted pieces. The client lists missing files even without this argument.
+
+The client prints one character per piece.
+
+| Symbol | Meaning                                     |
+| ------ | ------------------------------------------- |
+| `.`    | The piece matches its expected hash.        |
+| `!`    | The piece does not match its expected hash. |
+| `?`    | The piece is missing locally.               |
+
+A partial download can have missing pieces even when every downloaded piece is valid.
+
+#### `verify_all`
+
+Checks all local bags and writes failed checks to a CSV report.
+
+```ton-storage noCopy
+verify_all [<WORKERS>]
+```
+
+`<WORKERS>` is a positive integer that defaults to `1`. The client uses at most one worker per bag.
+
+The client prints the path to `verify_all_report_YYYYMMDD_HHMMSS.csv` in the [data directory](#startup-and-data-directory). With no local bags, it skips the report.
+
+The `damaged_pieces` count includes missing pieces, even those outside the selection. For a breakdown, run [`verify`](#verify) on the bag.
+
+#### `remove`
+
+Stops transfers and removes the bag's metadata and cached pieces.
+
+<Callout type="caution">
+  Keep `false` to preserve the files. Replacing it with `true` can delete the original files used to create the bag.
+</Callout>
+
+```ton-storage noCopy
+remove <BAG_ID> false
+```
+
+The [`-no-remove` flag](#no-remove) prevents file deletion even with `true`.
+
+### Storage rental
+
+The storage rental commands use the following arguments in addition to the `<BAG_ID>` of a local bag:
+
+| Argument     | Meaning                                                                                        |
+| ------------ | ---------------------------------------------------------------------------------------------- |
+| `<OWNER>`    | Contract owner's [user-friendly address](/foundations/addresses/formats#user-friendly-format). |
+| `<PROVIDER>` | [Storage provider's](#provider-and-network-keys) public key in 64 hexadecimal digits.          |
+| `<AMOUNT>`   | Amount in Gram to attach to the wallet transfer.                                               |
+
+<Callout type="caution">
+  The `rent-` commands generate `ton://transfer/` links. The wallet sends the transfer after signing. Mainnet transfers are irreversible. Before signing, check the operation, amount, destination, and network.
+</Callout>
+
+#### `rent-storage`
+
+Requests a storage quote and prepares an update to the contract's provider list.
+
+```ton-storage noCopy
+rent-storage <BAG_ID> <OWNER> <PROVIDER> <AMOUNT>
+```
+
+**Prerequisites**
+
+If the client reports `Bag is not active for upload`, check `Header Loaded` and `Active` in [`info`](#info). The client needs the bag header and must have uploads enabled.
+
+**Confirmation**
+
+The client displays the daily price and proof interval, then asks `You agree?`. Enter `YES` to generate the transfer link. The client ignores case and declines the quote for any other answer.
+
+The update replaces the terms for this provider and keeps the others. It includes the entire provider list. Check for changes to the list before signing to avoid overwriting a newer update.
+
+#### `providers`
+
+Shows the contract address, balance, and provider status. The status request can start a provider's download.
+
+```ton-storage noCopy
+providers <BAG_ID> <OWNER>
+```
+
+`Just now` in `Last Proof At` can reflect the client's own check. To confirm that the contract recorded a new proof, compare successive results from `get_providers()`.
+
+#### `rent-topup`
+
+Prepares a transfer that adds `<AMOUNT>` to the contract balance.
+
+```ton-storage noCopy
+rent-topup <BAG_ID> <OWNER> <AMOUNT>
+```
+
+The client mistakenly prints the same withdrawal message as [`rent-withdraw`](#rent-withdraw). The top-up link contains only the `amount` query parameter.
+
+#### `rent-withdraw`
+
+Prepares a request to withdraw the entire available balance. The providers remain registered.
+
+```ton-storage noCopy
+rent-withdraw <BAG_ID> <OWNER> <AMOUNT>
+```
+
+`<AMOUNT>` specifies how much Gram to attach to the request. It does not limit the withdrawal. The link includes the withdrawal payload in `bin`.
+
+## Bag format and verification
+
+### Bag contents
+
+A bag consists of a header followed by the contents of the files in header order.
+
+#### File order and paths
+
+For a single file, the header stores the file name without the parent path. For a directory, it stores the directory name with a trailing `/` and each file's relative path. The client omits the directory name for a root directory or one whose name starts with a dot.
+
+Paths use `/` as the separator. The client rejects absolute paths, traversal components such as `..`, and duplicate paths after normalization. A file cannot also be a parent directory.
+
+#### Header fields
+
+The [header](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/storage.go#L259-L297) uses [TL](https://core.telegram.org/mtproto/TL) with a constructor ID and little-endian integers. Its fields appear in this order.
+
+1. The 32-bit `torrent_header` constructor ID `0x9128aab7`.
+1. The 32-bit file count, from 1 to 1,000,000.
+1. Two 64-bit byte counts for the concatenated file names and the data embedded in the header. The client writes zero for the second count.
+1. The 32-bit `fec_info_none` constructor ID `0xc82a1964`, indicating no error correction.
+1. The 32-bit directory name length in bytes, then the name bytes, up to 256.
+1. Two arrays of 64-bit end offsets. The first indexes file names and the second indexes file contents. Each has one entry per file.
+1. The concatenated file names, then any embedded data.
+
+#### File data
+
+Each end offset points one byte past the name or file, counting from the start of the corresponding sequence. For files of 3 and 5 bytes, the data offsets are `3` and `8`. The second file starts 3 bytes after the end of the header.
+
+### Piece boundaries
+
+The client splits the [header and file data](#bag-contents) into consecutive pieces. A boundary between files can fall inside a piece.
+
+#### Piece size
+
+The default size depends on the total file size before adding the header.
+
+- Up to 512 MiB, the piece size is 128 KiB.
+- Above 512 MiB through 2 GiB, the piece size is 256 KiB.
+- Above 2 GiB through 10 GiB, the piece size is 512 KiB.
+- Above 10 GiB, the piece size is 1 MiB.
+
+#### Piece count and offsets
+
+For a bag of `S` bytes including the header and a piece size of `P` bytes, the piece count is `ceil(S / P)`. Piece `i` starts at byte `i × P`, counting from zero. The last piece contains only the remaining bytes.
+
+### Merkle tree
+
+The [tree](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/merkle_tree.go#L14-L53) combines the hashes of all pieces into one root hash.
+
+#### Leaves and padding
+
+Each leaf is a [cell](/foundations/serialization/cells) containing the SHA-256 hash of one piece, in piece order. If the leaf count is not a power of two, the client appends leaves containing 256 zero bits until it reaches the next power of two.
+
+#### Root hash
+
+Each parent cell has no data bits and references two adjacent cells in order. The [representation hash](/foundations/serialization/cells#standard-cell-representation-and-its-hash) of the last remaining cell is the root hash. For a bag with one piece, the leaf itself is the root.
+
+### Bag ID
+
+#### The `TorrentInfo` cell
+
+The [`TorrentInfo` cell](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/client.go#L641-L648) encodes the following fields in order using TL-B.
+
+1. `PieceSize`, the piece size in bytes, as a 32-bit unsigned integer.
+1. `FileSize`, the size of the whole bag in bytes, as a 64-bit unsigned integer.
+1. `RootHash`, the 256-bit [Merkle root hash](#root-hash).
+1. `HeaderSize`, the [header](#header-fields) length in bytes, as a 64-bit unsigned integer.
+1. `HeaderHash`, the SHA-256 hash of the header bytes including the constructor ID.
+1. `Description`, the description text.
+
+A one-byte count gives the number of length-prefixed chunks, zero for an empty description. Each length takes one byte. The [first chunk](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/torrent.go#L935-L947) fits 41 bytes inline. Each subsequent chunk occupies a referenced cell and holds up to 125 bytes.
+
+#### Calculation
+
+The bag ID is the representation hash of the `TorrentInfo` cell, written as 64 hexadecimal digits. Changing the description changes the ID even if the piece hashes stay the same.
+
+### Metadata and size limits
+
+The client checks the [`TorrentInfo` cell](#the-torrentinfo-cell) against the requested [bag ID](#calculation) before accepting the metadata. The receiver enforces these limits.
+
+- The header must be nonempty and at most 20 MiB.
+- The piece size must be between 4 KiB and 8 MiB, inclusive.
+- The [piece count](#piece-count-and-offsets) cannot exceed 32,000,000.
+
+Local creation can succeed with a smaller piece size or a larger header. Other clients can reject the resulting bag.
+
+### Proofs and piece hashes
+
+The client downloads the pieces containing the header first. For each piece, it checks the expected length and validates the [Merkle proof](/foundations/serialization/merkle) against the root hash.
+
+The [path to the leaf](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/client.go#L1089-L1140) uses one bit of the piece index per tree level, most significant bit first. Zero selects the left reference and one selects the right. The leaf must contain the SHA-256 hash of the received bytes.
+
+## Peer discovery and piece requests
+
+### Bag overlay
+
+Peers sharing a bag form an _overlay_. To compute its short ID, the client sets the `name` field of `pub.overlay` to the 32 bytes of the bag ID. It then computes the SHA-256 hash of the [TL](https://core.telegram.org/mtproto/TL) serialization of `pub.overlay`, including the constructor ID.
+
+### Peer addresses
+
+The client makes two kinds of lookups in the [distributed hash table (DHT)](/foundations/network/dht).
+
+1. To find [overlay nodes](/foundations/network/dht#overlay-node-value-verification), the client uses the overlay's short ID, the key name `nodes`, and index `0`.
+1. To connect to a peer, the client looks up its network endpoints by [ADNL address](/foundations/network/adnl#adnl-address).
+
+Connected peers can introduce additional peers. They exchange updates about which pieces they have and use [RLDP2](/foundations/network/rldp) for the following [download requests](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/storage.go#L16-L20).
+
+### `storage.getTorrentInfo`
+
+Requests the bag metadata. The request has no arguments. The peer returns `storage.torrentInfo` with the [`TorrentInfo` cell](#the-torrentinfo-cell) serialized as a [bag of cells](/foundations/serialization/boc) in `data`.
+
+The client [checks the metadata](#metadata-and-size-limits) against the requested bag ID before using it.
+
+### `storage.getPiece`
+
+Requests one piece by its zero-based index, `piece_id`. The peer returns `storage.piece` with the piece bytes in `data` and the serialized Merkle proof in `proof`.
+
+The client [verifies the piece](#proofs-and-piece-hashes) against the root hash in `TorrentInfo`.
+
+## Provider
+
+### Provider options
+
+[`tonutils-storage-provider`](https://github.com/xssnick/tonutils-storage-provider/tree/v0.4.5) (v0.4.5) runs as a separate service alongside the storage client.
+
+<Param
+  name="-version"
+  id="provider-version"
+  type="boolean"
+  default={false}
+>
+  Prints the build version and exits. Defaults to `false`.
+</Param>
+
+<Param
+  name="-config"
+  type="string"
+  default="./config.json"
+>
+  Sets the path to the provider settings file. Defaults to `./config.json`.
+</Param>
+
+<Param
+  name="-db"
+  id="provider-db"
+  type="string"
+  default="./db"
+>
+  Sets the directory for contract state. Defaults to `./db`.
+</Param>
+
+<Param
+  name="-network-config"
+  id="provider-network-config"
+  type="string"
+  default=""
+>
+  Loads a local network configuration. The default is an empty string. In that case the provider fetches [TON's global configuration](https://ton.org/global.config.json) and falls back to a built-in copy on download failure.
+</Param>
+
+<Param
+  name="-verbosity"
+  id="provider-verbosity"
+  type="integer"
+  default={0}
+>
+  Defaults to `0`. Level `1` enables debug messages. Levels `2` and `3` add [DHT](/foundations/network/dht) and [ADNL](/foundations/network/adnl) logs, respectively.
+</Param>
+
+<Param
+  name="-enable-input"
+  type="boolean"
+  default={false}
+>
+  Enables the interactive prompt for [wallet transfers](#provider-wallet). Defaults to `false`.
+</Param>
+
+### Provider configuration
+
+#### Provider and network keys
+
+<Callout type="caution">
+  Anyone with `ProviderKey` controls the provider's wallet. Keep the file private and back it up securely before funding the wallet. Only the public `provider_key` from the startup log belongs in a rental request.
+</Callout>
+
+The configuration file stores two base64-encoded [Ed25519](https://www.rfc-editor.org/rfc/rfc8032) private keys.
+
+<Param
+  name="ADNLKey"
+  type="string"
+>
+  Identifies the service on the ADNL network.
+</Param>
+
+<Param
+  name="ProviderKey"
+  type="string"
+>
+  Signs [storage proofs](#storage-proofs) and controls a [V3R2 wallet](/contracts/standard/wallets/history#wallet-v3).
+</Param>
+
+#### Network addresses
+
+<Param
+  name="ListenAddr"
+  id="provider-listen-addr"
+  type="string"
+  default="0.0.0.0:18555"
+>
+  The UDP listener defaults to `0.0.0.0:18555`.
+</Param>
+
+<Param
+  name="ExternalIP"
+  id="provider-external-ip"
+  type="string"
+>
+  The provider advertises this public address with the UDP port in `ListenAddr`. An empty or invalid address prevents startup.
+</Param>
+
+#### Storage client and file paths
+
+<Param
+  name="Storages"
+  type="array"
+>
+  The provider requires exactly one entry. Each entry contains the following four fields.
+</Param>
+
+<Param
+  name="BaseURL"
+  type="string"
+  default="http://127.0.0.1:9955"
+>
+  The storage client API URL. The default is `http://127.0.0.1:9955`.
+</Param>
+
+<Param
+  name="Login"
+  type="string"
+>
+  Username for HTTP authentication with the storage client. An empty username disables authentication for these requests.
+</Param>
+
+<Param
+  name="Password"
+  type="string"
+>
+  Password for the storage client. The provider sends it only when `Login` is set.
+</Param>
+
+<Param
+  name="SpaceToProvideMegabytes"
+  type="integer"
+  default={32768}
+>
+  Limits the total storage space in the `Storages` entry to `32768` MiB (32 GiB) by default.
+</Param>
+
+#### Managed directory
+
+<Param
+  name="BagsDirForStorage"
+  type="string"
+  default="./provider"
+>
+  The client resolves this directory relative to its working directory. The default is `./provider`. An [existing bag](/web3/storage/http-api#start-or-resume-a-download) keeps its original path.
+</Param>
+
+#### Capacity and price limits
+
+The following limits apply to the provider.
+
+<Param
+  name="MaxBagSizeBytes"
+  type="integer"
+  default={4294967296}
+>
+  Maximum size of a single bag in bytes. Defaults to `4294967296` (4 GiB).
+</Param>
+
+<Param
+  name="MinRatePerMBDay"
+  type="string"
+  default="0.0001"
+>
+  The minimum [rate](#rate-and-proof-interval) in Gram per MiB per day. The default is the string `"0.0001"`.
+</Param>
+
+<Param
+  name="MinSpan"
+  type="integer"
+  default={600}
+>
+  Minimum proof interval in seconds. Defaults to `600`.
+</Param>
+
+<Param
+  name="MaxSpan"
+  type="integer"
+  default={172800}
+>
+  Maximum proof interval in seconds. Defaults to `172800`. The v1.5.5 client [always proposes at least 900 seconds](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/provider/provider.go#L393-L411), even if `MaxSpan` is lower.
+</Param>
+
+<Param
+  name="MaxMinutesNoDownloadProgress"
+  type="integer"
+  default={30}
+>
+  Minutes without progress before the service stops the download. Defaults to `30`.
+</Param>
+
+#### Wallet scan position
+
+<Param
+  name="StartupWalletScanLastLT"
+  type="integer"
+>
+  Stores the [logical time](/foundations/traces#logical-time) reached by the last successful startup scan of the provider wallet. If no archive liteserver is available, the service skips the scan.
+</Param>
+
+### Service discovery and requests
+
+The provider publishes a [signed record](/foundations/network/dht#signature-based-value-verification) under `storage-provider` at index `0`. It maps the provider's public key to the service's ADNL address. The service handles [requests](https://github.com/xssnick/tonutils-storage-provider/blob/v0.4.5/internal/server/adnl.go#L121-L201) over RLDP2.
+
+#### Rate requests
+
+A rate request includes the bag size in bytes. The response gives the [rate and interval limits](#capacity-and-price-limits) and a minimum reward of 0.05 Gram. Despite its name, `SpaceAvailableMB` gives the requested byte count if space is available or zero otherwise.
+
+#### Contract status requests
+
+A request includes the [contract address](#contract-address-and-initial-data) and a byte position. For a new contract, a request can start a download. The response reports one of these states.
+
+- `resolving` means no file data is available yet.
+- `downloading` reports a partial download.
+- `active` includes a proof for the piece containing the requested byte. It does not prove that the provider holds every piece.
+- `warning-balance` indicates insufficient funds in the contract.
+- `error` includes a reason for failure.
+
+#### Address verification
+
+The [storage client](/web3/storage/http-api#sign-a-provider-association) signs the provider's public key with its own ADNL key. The response lets a renter identify the peer that serves the files.
+
+### Contract states
+
+#### Admission checks
+
+The service checks the v1 code, the [provider entry](#provider-dictionary), and local limits. Admission requires at least 0.08 Gram in [available funds](#get_available_balance) and a [full interval reward](#payment-calculation) of at least 0.05 Gram. Restarting a stopped contract also requires enough funds to cover that reward.
+
+#### Downloads and proof submission
+
+After reading the bag metadata, the service checks the contract address and requests all files. Once the download finishes and the interval has elapsed, the worker sends a [proof](#proof-validation) with 0.05 Gram. It waits more than 120 seconds between attempts.
+
+#### Balance warnings
+
+When the balance falls below a full reward, the service checks again every 30 seconds. If the shortfall persists, it stops serving the bag one hour after the next proof was due. Before the first proof, that hour starts when the worker starts.
+
+#### Stopped contracts and file removal
+
+<Callout type="caution">
+  [Cleanup](https://github.com/xssnick/tonutils-storage-provider/blob/v0.4.5/internal/service/worker.go#L23-L66) can delete files in the [managed directory](#storage-client-and-file-paths) once no active or newly added contract needs the bag. The service retries some stopped contracts every 15 minutes, but files may already be gone. Keep independent copies outside that directory.
+</Callout>
+
+### Provider wallet
+
+The service warns on startup if the wallet holds less than 0.5 Gram. Sending a [proof](#downloads-and-proof-submission) requires at least 0.08 Gram in the wallet, separate from the [contract balance](#admission-checks).
+
+#### `withdraw`
+
+<Callout type="caution">
+  The `withdraw` command sends funds immediately. Mainnet transfers are irreversible. Check the destination and network first and leave enough for proofs and [fees](/foundations/fees).
+</Callout>
+
+With [`-enable-input`](#enable-input), `help` shows the syntax for sending funds from the provider wallet.
+
+```text noCopy
+withdraw <AMOUNT> <ADDRESS>
+```
+
+`<AMOUNT>` is in Gram and `<ADDRESS>` is the recipient's user-friendly address. A successful transfer prints the transaction hash in base64.
+
+## Contract (v1)
+
+### Contract address and initial data
+
+A contract pays storage providers for one bag. The client derives its [basechain address](/foundations/addresses/formats#raw-format) from the [`StateInit`](/foundations/messages/deploy) containing the v1 code and initial data.
+
+#### Bag and owner
+
+The [data cell](https://github.com/xssnick/tonutils-storage-provider/blob/v0.4.5/pkg/contract/v1.go#L17-L28) contains the following fields in order.
+
+1. The 256-bit [bag ID](#bag-id).
+1. An empty [dictionary](/foundations/tlb/complex-and-non-trivial-examples#hashmap) of providers.
+1. The owner's address.
+1. The total size in bytes including the header, as `uint64`.
+1. The piece size in bytes, as `uint32`.
+1. The 256-bit Merkle root hash.
+1. The tree depth, initially `0`, as `uint8`.
+
+#### Provider dictionary
+
+The provider list arrives in a separate message. Changing the list leaves the contract address unchanged.
+
+The contract indexes providers by 256-bit public key. Each [stored entry](https://github.com/xssnick/tonutils-contracts/blob/1fa35d6f761ee99477524c71331047baff2825ae/contracts/storage/storage-contract.fc#L203-L215) contains the following fields.
+
+1. The next byte position to prove, as `uint64`.
+1. The last accepted proof time in Unix seconds, as `uint32`.
+1. A `uint64` _nonce_, a value that changes after each accepted proof.
+1. A reference to the provider's terms, a maximum interval in seconds as `uint32` followed by the rate as [`Coins`](/foundations/tlb/simple-examples#varuinteger-n).
+
+### Contract balance and rewards
+
+#### Rate and proof interval
+
+Each provider's rate specifies the cost of storing 1 MiB for one day in nanograms. One Gram equals 1,000,000,000 nanograms. The proof interval limits how many seconds of storage each proof pays for.
+
+#### Payment calculation
+
+The [contract](https://github.com/xssnick/tonutils-contracts/blob/1fa35d6f761ee99477524c71331047baff2825ae/contracts/storage/storage-contract.fc#L97-L134) multiplies the [bag size](#bag-and-owner) in bytes by the rate and the number of seconds since the last proof, capped at the provider's interval. It divides the result by `86,400 × 1,048,576` and rounds down to whole nanograms.
+
+For example, at 1 Gram per MiB per day, a bag of 867,102 bytes earns 17,227,768 nanograms over 30 minutes if the interval and balance cover that payment.
+
+#### Reserves and fees
+
+The contract excludes the value attached to the proof message and reserves 0.005 Gram. The reward cannot exceed the remaining balance. The provider receives the reward and any unused part of the incoming payment after transaction fees.
+
+### Incoming messages
+
+The contract ignores [bounced messages](/foundations/messages/internal#bounces). Other senders must be in workchain 0. An empty body or a 32-bit zero adds funds.
+
+The following operations start with a 32-bit unsigned operation code and a 64-bit unsigned query ID.
+
+#### Provider list updates
+
+Only the owner can send `modify_providers` (`0x3dc680ae`). The payload is a dictionary keyed by provider public key. Each value contains the interval and rate inline.
+
+<Callout type="caution">
+  This message replaces the entire list. An omitted provider loses its entry, and changing its terms resets its proof history. Before signing, compare the proposed list with the current one and include every provider to keep.
+</Callout>
+
+#### Storage proofs
+
+The `proof_storage` message (`0x48f548ce`) contains these fields after the query ID.
+
+1. The provider's 256-bit public key.
+1. A 512-bit signature.
+1. The 64-bit nonce.
+1. A reference to a [Merkle proof](/foundations/serialization/merkle). The contract receives no file bytes.
+
+#### Owner withdrawals
+
+Only the owner can send `withdraw_owner` (`0x61fff683`). The body ends after the query ID. The contract returns the [available balance](#reserves-and-fees) and keeps the provider list.
+
+### Proof validation
+
+#### Piece selection
+
+The contract selects a random byte position in the bag. To obtain the [piece index](https://github.com/xssnick/tonutils-contracts/blob/1fa35d6f761ee99477524c71331047baff2825ae/contracts/storage/storage-contract.fc#L25-L44), it divides that position by the piece size and rounds down.
+
+#### Signature and proof fields
+
+The [signature](https://github.com/xssnick/tonutils-contracts/blob/1fa35d6f761ee99477524c71331047baff2825ae/contracts/storage/storage-contract.fc#L68-L95) covers the hash of the message slice containing the nonce and proof reference. The Merkle proof must match the stored root and reveal a 256-bit leaf at the [selected index](#proofs-and-piece-hashes).
+
+#### Timing and replay checks
+
+The public key must belong to a listed provider and the nonce must match its current entry. A successful proof updates the timestamp and replaces both the position and the nonce.
+
+New or changed entries start with a timestamp of zero. The first reward therefore usually covers the full maximum interval. Later rewards depend on the time since the last accepted proof.
+
+### Outgoing messages
+
+Both responses use [send mode 128](/foundations/messages/modes) to transfer the balance left after the reserve.
+
+- `reward_withdrawal` (`0xa91baf56`) goes to the sender of the proof message and copies the request's 64-bit query ID.
+- `storage_contract_terminated` (`0xb6236d63`) goes to the [owner after a withdrawal](#owner-withdrawals). It contains a 64-bit logical time followed by the 256-bit bag ID. The account remains open.
+
+### Get methods
+
+The get methods return values in the order shown.
+
+#### `get_storage_info`
+
+`get_storage_info()` returns these values for the bag.
+
+1. Bag ID.
+1. Total size in bytes, including the header.
+1. Piece size in bytes.
+1. Owner address.
+1. Merkle root hash.
+
+#### `get_provider_info`
+
+`get_provider_info(key)` looks up the 256-bit public key in the provider dictionary and returns these values.
+
+1. Current nonce.
+1. Last accepted proof time in Unix seconds.
+1. Next byte position.
+1. Maximum interval in seconds.
+1. Rate in [nanograms](/foundations/glossary#gram) per MiB per day.
+1. Contract balance minus the reserve, which can be negative.
+
+#### `get_available_balance`
+
+`get_available_balance()` returns the balance minus the reserve, with a minimum of zero.
+
+#### `get_providers`
+
+`get_providers()` returns a tuple of provider entries and the available balance. Each entry lists these values in order.
+
+1. Provider public key.
+1. Rate in nanograms per MiB per day.
+1. Maximum interval in seconds.
+1. Last accepted proof time in Unix seconds.
+1. Next byte position.
+1. Current nonce.
+
+### Exit codes
+
+The contract uses these codes. Invalid input can also trigger a standard [TVM exit code](/tvm/exit-codes).
+
+| Code  | Cause                                                                                                            |
+| ----- | ---------------------------------------------------------------------------------------------------------------- |
+| `13`  | The [proof](#signature-and-proof-fields) is an [ordinary cell](/foundations/serialization/cells#kinds-of-cells). |
+| `14`  | The special cell's tag differs from `3`.                                                                         |
+| `15`  | The proof's root differs from the stored hash.                                                                   |
+| `16`  | The selected leaf does not contain exactly 256 bits.                                                             |
+| `111` | Sender outside workchain 0.                                                                                      |
+| `401` | An unauthorized [owner operation](#incoming-messages) or a failed provider key, signature, or nonce check.       |
+| `404` | Unknown provider key in [`get_provider_info`](#get_provider_info).                                               |
+| `406` | At least 512 entries in a [provider list update](#provider-list-updates).                                        |
+| `407` | Zero proof interval.                                                                                             |
+| `408` | Zero rate.                                                                                                       |

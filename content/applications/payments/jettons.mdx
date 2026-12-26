@@ -21,15 +21,15 @@ Before implementing jetton payment processing, understand these core concepts:
 
 **Jetton architecture**: Each jetton type has one master contract that stores metadata and total supply. Each address holding the jetton has a separate jetton wallet contract at a deterministic address derived from the master contract and owner address.
 
-**Transfer flow**: Jetton transfers involve multiple messages. A user sends a `transfer` message to their jetton wallet, which sends an `internal_transfer` to the recipient's jetton wallet, which then sends a `transfer_notification` to the recipient's address if `forward_ton_amount > 0`.
+**Transfer flow**: Jetton transfers involve multiple messages. A user sends a `transfer` message to their jetton wallet, which sends an `internal_transfer` to the recipient's jetton wallet, which then sends a `transfer_notification` to the recipient's address only if `forward_ton_amount` is positive.
 
 <Callout type="caution">
-  Jetton transfers are considered successful only when the recipient receives `transfer_notification`. Services must set `forward_ton_amount` to at least 0.000000001 Gram (1 nanogram) when sending tokens to trigger notifications. Without this, transfers won't be compliant and may not be processed by exchanges and other services.
+  To be compliant with the jetton specification, services must set `forward_ton_amount` to at least 0.000000001 Gram (1 nanogram) when sending tokens to trigger notifications. However, a [jetton transfer][transfer] can succeed **without** a `transfer_notification`.
+
+  As such, a service that relies _only_ on the notifications can miss some deposits. Reconcile missed notifications against the recipient jetton wallet's transaction history.
 </Callout>
 
-**Security model**: Always validate that jetton wallets belong to the expected master contract. Anyone can deploy fake jetton wallet contracts with arbitrary balances.
-
-This article covers processing jetton deposits using transfer notifications. All approaches require maintaining an allowlist of trusted jetton master contracts.
+**Security model**: Always validate that jetton wallets belong to the expected master contract. Anyone can deploy fake jetton wallet contracts with arbitrary balances. Thus, one must maintain an allowlist of trusted jetton master contracts.
 
 For architectural patterns and deposit methods comparison, see [Gram processing](/applications/payments/gram).
 
@@ -41,6 +41,10 @@ For architectural patterns and deposit methods comparison, see [Gram processing]
 >
   Skipping any validation step or changing their order can lead to incorrect deposit processing and potential loss of funds.
 </Callout>
+
+For deposits with or without a [notification][transfer], subscribe to incoming `jetton_transfers` for the deposit owner and a trusted master. Verify the master, recipient jetton wallet, and amount received against the [recipient transaction](/api/webhooks/reference#request-body).
+
+For notification-based processing, monitor the owner's incoming messages as follows.
 
 ### Setup
 
@@ -65,7 +69,7 @@ When a transaction arrives at the deposit wallet:
    - Confirm the returned address matches the sender
 1. Verify there are no outgoing messages (`tx.out_msgs.length === 0`)
 1. Parse the message body:
-   - Check the opcode (first 32 bits of `tx.in_msg.body`) equals `0x7362d09c` (transfer\_notification)
+   - Check the opcode (first 32 bits of `tx.in_msg.body`) equals `0x7362d09c` (transfer_notification)
    - Extract `query_id`, `amount`, `sender`, and `forward_payload` [according to TL-B](/contracts/standard/tokens/jettons/api)
 1. Verify the amount matches the expected value
 
@@ -75,6 +79,10 @@ After validation, extract deposit information:
 
 - For [invoice-based deposits][inv-dep]: Parse the invoice ID from `forward_payload`, match it against the database, and credit the corresponding user account.
 - For [address-based deposits][add-dep]: Match the `deposit-wallet` address against the database and credit the user account.
+
+<Callout type="caution">
+  Record each validated transfer and its credit atomically. Use the recipient jetton wallet transaction hash to prevent duplicate credits across deliveries and [reconciliation](/applications/payments/overview#monitoring-payments).
+</Callout>
 
 <Callout type="note">
   Not production-ready code, use only for educational purposes:
@@ -149,3 +157,5 @@ Before enabling jetton processing in production:
 1. Test bounce detection and handling
 1. Test invoice ID collision and reuse scenarios
 1. Test full flow: deposit → credit → withdrawal → confirmation
+
+[transfer]: /contracts/standard/tokens/jettons/how-it-works#token-transfer

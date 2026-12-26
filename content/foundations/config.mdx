@@ -13,7 +13,7 @@ TON features a complex configuration comprising many technical parameters, some 
 
 The explorer shows the active [mainnet configuration](https://actonscan.com/config?network=mainnet) and [testnet configuration](https://actonscan.com/config?network=testnet). Filter by signed parameter index to inspect decoded fields and the raw cell hex bytes.
 
-Configuration values are [TL-B](/foundations/tlb/overview)-typed cells serialized into [Bags of Cells (BoC)](/foundations/serialization/boc). Non-negative parameters and their serialization are defined in [`block.tlb`](https://github.com/ton-blockchain/ton/blob/v2026.08/crypto/block/block.tlb).
+Configuration values are [TL-B](/foundations/tlb/overview)-typed cells serialized into [Bags of Cells (BoC)](/foundations/serialization/boc). Non-negative parameters and their serialization are defined in [`block.tlb`](https://github.com/ton-blockchain/ton/blob/v2026.10/crypto/block/block.tlb).
 
 ### Overview
 
@@ -39,7 +39,7 @@ It is important to note that all configuration parameters are readily accessible
 
 The values of configuration parameters are not arbitrary. Specifically, if the configuration parameter index `i` is non-negative, then its value must correspond to a valid value of the TL-B type `ConfigParam i`. Validators enforce this restriction and do not accept changes to configuration parameters with non-negative indices unless the values are valid for the corresponding TL-B type.
 
-The structure of these parameters is defined in [`crypto/block/block.tlb`](https://github.com/ton-blockchain/ton/blob/v2026.08/crypto/block/block.tlb#L623-L865), where `ConfigParam i` is specified for different values of `i`. For example:
+The structure of these parameters is defined in [`crypto/block/block.tlb`](https://github.com/ton-blockchain/ton/blob/v2026.10/crypto/block/block.tlb#L627-L866), where `ConfigParam i` is specified for different values of `i`. For example:
 
 ```tlb
 _ config_addr:bits256 = ConfigParam 0;
@@ -52,7 +52,7 @@ _ GlobalVersion = ConfigParam 8;  // all zero if absent
 
 The configuration parameter `#8` includes a `Cell` that has no references and contains exactly 104 data bits. The first eight bits are allocated for `11000100` (`0xc4`), followed by 32 bits that represent the enabled global TVM version. This is followed by a 64-bit integer with flags that correspond to the enabled capabilities.
 
-The [`block.tlb` definitions](https://github.com/ton-blockchain/ton/blob/v2026.08/crypto/block/block.tlb#L623-L865) provide the canonical TL-B schemas for all non-negative parameters.
+The [`block.tlb` definitions](https://github.com/ton-blockchain/ton/blob/v2026.10/crypto/block/block.tlb#L627-L866) provide the canonical TL-B schemas for all non-negative parameters.
 
 Unlike configuration parameters with non-negative indices, those with negative indices can hold arbitrary values. Validators do not enforce any restrictions on these values. As a result, they can be used to store essential information, such as the Unix time when specific smart contracts are set to begin operating. This information is not critical for block generation but is necessary for some fundamental smart contracts.
 
@@ -115,7 +115,7 @@ This parameter is the address of the transaction fee collector.
 This parameter is the address of the root DNS contract of the TON network.
 
 <Callout>
-  For details, see the [TON DNS](/foundations/web3/ton-dns) page and the [original specification](https://github.com/ton-blockchain/TEPs/blob/master/text/0081-dns-standard.md).
+  For details, see the [TON DNS](/web3/dns/overview) page and the [original specification](https://github.com/ton-blockchain/TEPs/blob/master/text/0081-dns-standard.md).
 
   This contract is not responsible for selling **.ton** domains.
 </Callout>
@@ -238,11 +238,13 @@ This parameter controls the Gram rewards for producing blocks. The `masterchain_
 
 ## Param 15: elections timing \[#15]
 
-This parameter contains the duration of different stages of elections and validators' work in the TON Blockchain.
+This parameter contains the duration of different stages of elections and validators' work. For each validation period, there is an `election_id` equal to the UNIX-format time at the start of the validation.
 
-For each validation period, there is an `election_id` equal to the UNIX-format time at the start of the validation.
+Validation periods are typically divided into **even** and **odd** rounds that alternate. Voting for the next round occurs during the previous one, so a validator must allocate their funds into two separate pools to participate in both rounds.
 
-You can get the current `election_id` (if elections are ongoing) or the past one by invoking the elector smart contract's respective get-methods `active_election_id` and `past_election_ids`.
+Get the current `election_id` (if elections are ongoing) or the past one by invoking the elector smart contract's respective get-methods `active_election_id` and `past_election_ids`.
+
+[Parameter #15 on mainnet](https://actonscan.com/config?network=mainnet#config-parameter-15)
 
 ### Election and validation timing parameters
 
@@ -258,11 +260,7 @@ You can get the current `election_id` (if elections are ongoing) or the past one
   Each value in the arguments is determined by the `uint32` data type.
 </Callout>
 
-### Examples
-
-In the TON Blockchain, validation periods are typically divided into **even** and **odd** rounds that alternate. Voting for the next round occurs during the previous one, so a validator must allocate their funds into two separate pools to participate in both rounds.
-
-#### Mainnet
+### Mainnet
 
 Current values:
 
@@ -296,7 +294,7 @@ hold_end = hold_start + constants['stake_held_for'] = 1600098304 + 32768 = 16001
 
 Therefore, at this time, the length of one round of one parity is `1600131072 - 1600000000 = 131072 seconds = 36.40888... hours`
 
-#### Testnet
+### Testnet
 
 Current values:
 
@@ -317,8 +315,6 @@ Scheme:
   alt="Election timing scheme (Testnet)"
 />
 
-#### How to calculate periods?
-
 Let `election_id = validation_start = 160002400`. Then:
 
 ```python
@@ -330,11 +326,9 @@ hold_end = hold_start + constants['stake_held_for'] = 160009600 + 900 = 16001050
 
 Therefore, at this time, the length of one round of one parity is `160010500 - 160000000 = 10500 seconds = 175 minutes = 2.91666... hours`
 
-[Parameter #15 on mainnet](https://actonscan.com/config?network=mainnet#config-parameter-15)
-
 ## Param 16: validators limits \[#16]
 
-This parameter represents the limits on the number of validators in the TON Blockchain. It is directly used by the elector smart contract.
+This parameter represents the limits on the number of validators. It is directly used by the elector smart contract.
 
 ### Configuration parameters for the number of validators for elections
 
@@ -344,7 +338,7 @@ This parameter represents the limits on the number of validators in the TON Bloc
 
 - `min_validators`: This parameter represents the minimum number of validators that must support the network operation.
 
-#### Notes
+### Limitations on allowed values
 
 - The maximum number of validators is greater than or equal to the maximum number of masterchain validators.
 
@@ -508,7 +502,7 @@ This parameter provides the configuration for the consensus protocol above `Catc
 
 - `flags`: A general field that can be used to set various binary parameters.
 
-- `use_quic`: A Boolean value indicating whether the legacy Catchain consensus path uses QUIC transport instead of RLDP2. Introduced in `consensus_config_v4#d9`; has the same meaning as the `use_quic` field in [Param 30](#30).
+- `use_quic` is a legacy transport flag that the validator node [no longer reads](https://github.com/ton-blockchain/ton/blob/v2026.11/crypto/block/mc-config.cpp#L332-L400).
 
 - `new_catchain_ids`: A Boolean value indicating whether to generate new `Catchain` identifiers.
 
@@ -574,7 +568,7 @@ _ ConsensusConfig = ConfigParam 29;
 <Callout>
   `consensus_config_v4#d9` was introduced together with the [Catchain 2.0 / Simplex](https://github.com/ton-blockchain/simplex-docs/blob/main/Simplex.md) migration tracked by [Param 30](#30).
 
-  The `use_quic` toggle in Param 29 controls the transport for the legacy Catchain path; the `use_quic` toggle in Param 30 controls the transport for the new Simplex path. They are configured independently.
+  Older nodes [read `use_quic` independently](https://github.com/ton-blockchain/ton/blob/v2026.04/validator/manager.cpp#L2662-L2675) for Catchain (Param 29) and Simplex (Param 30). A value of `1` selected [QUIC](/foundations/network/quic), and `0` selected [RLDP2](/foundations/network/rldp).
 </Callout>
 
 [Parameter #29 on mainnet](https://actonscan.com/config?network=mainnet#config-parameter-29)
@@ -614,7 +608,7 @@ new_consensus_config_all#10
 _ NewConsensusConfigAll = ConfigParam 30;
 ```
 
-The `simplex_config_v2#22` constructor moves noncritical configuration parameters into a sparse dictionary. There are 2 optional references in `new_consensus_config_all#10`. If a reference is absent, the pre-2.0 Catchain configuration remains active for the corresponding class of chains:
+The `simplex_config_v2#22` constructor moves noncritical configuration parameters into a sparse dictionary. The two references in `new_consensus_config_all#10` are optional. If a reference is absent or points to the legacy format, the node uses the [default Simplex settings](https://github.com/ton-blockchain/ton/blob/v2026.11/crypto/block/mc-config.cpp#L354-L377) for the corresponding chains.
 
 | Field   | Type                        | Meaning                                                 |
 | ------- | --------------------------- | ------------------------------------------------------- |
@@ -623,14 +617,14 @@ The `simplex_config_v2#22` constructor moves noncritical configuration parameter
 
 The `NewConsensusConfig` has two constructors:
 
-- `simplex_config#21` is the legacy fixed-layout format; scheduled for removal.
+- `simplex_config#21` is the legacy fixed-layout format.
 - `simplex_config_v2#22` is the modern extensible format, which supports arbitrary `noncritical_params` without changes to the `block.tlb` layout.
 
 ### Configuration parameters of `simplex_config_v2`
 
 - `flags`: A reserved 5-bit field for miscellaneous binary parameters.
 - `protocol_version`: Selects protocol behaviors within the Simplex implementation.
-- `use_quic`: Whether the protocol uses QUIC instead of RLDP2.
+- `use_quic` is the [legacy transport flag](#29), which is no longer read.
 - `slots_per_leader_window`: The number of consecutive slots assigned to 1 leader.
 - `noncritical_params`: A `HashmapE 8 uint32` map from parameter IDs to raw 32-bit values.
 
@@ -704,9 +698,11 @@ These parameters store validator sets from the previous (`32`), current (`34`), 
 
 ## Param 33, 35, and 37: temporary validator lists \[#33-and-35-and-37]
 
-These parameters are the temporary counterparts of parameters [32, 34, and 36](#32-and-34-and-36). They use the same validator sets schema for the previous (`33`), current (`35`), and next (`37`) election rounds.
+<Callout type="danger">
+  Removed in [TON v2026.10](https://github.com/ton-blockchain/ton/releases/tag/v2026.10).
+</Callout>
 
-[Parameter #33 on mainnet](https://actonscan.com/config?network=mainnet#config-parameter-33) | [Parameter #35 on mainnet](https://actonscan.com/config?network=mainnet#config-parameter-35) | [Parameter #37 on mainnet](https://actonscan.com/config?network=mainnet#config-parameter-37)
+These parameters were the temporary counterparts of parameters [32, 34, and 36](#32-and-34-and-36). They used the same validator sets schema for the previous (`33`), current (`35`), and next (`37`) election rounds.
 
 ## Param 39: temporary validator keys \[#39]
 
@@ -774,8 +770,20 @@ This parameter imposes [various limits](/foundations/limits) on account state, m
 
 - `max_total_msg_bits` and `max_total_msg_cells`: Maximum aggregate size of messages created during 1 transaction.
 
+- `out_msg_queue_size_hard_limit`: Maximum number of messages in a shard's outbound queue. Excess messages enter the [dispatch queue](/foundations/messages/overview#message-queues).
+
+  <Callout type="note">
+    When the outbound queue exceeds half the `out_msg_queue_size_hard_limit`, a shard cannot set `want_merge`, yet forced merges required by [parameter 12](#12) remain possible. A queue can exceed this limit after a forced shard merge. A queue already above the limit may persist, but cannot grow beyond the previous state's queue size.
+  </Callout>
+
+- `out_msg_queue_size_soft_limit`: Threshold above which the previous state's outbound queue size permits deferring all newly created messages, including the first message of a transaction and messages from governance accounts.
+
+  <Callout type="note">
+    Processing the dispatch queue before internal messages is already not required when the queue size exceeds the `defer_out_queue_size_limit`, which defaults to 256.
+  </Callout>
+
 <Callout type="note">
-  [`SizeLimitsConfig`](https://github.com/ton-blockchain/ton/blob/v2026.08/crypto/block/mc-config.h#L394-L417) sets default values for missing fields. For detailed limits, refer to the [blockchain limits page](/foundations/limits).
+  [`SizeLimitsConfig`](https://github.com/ton-blockchain/ton/blob/v2026.10/crypto/block/mc-config.h#L394-L421) sets default values for missing fields. For detailed limits, refer to the [blockchain limits page](/foundations/limits).
 </Callout>
 
 [Parameter #43 on mainnet](https://actonscan.com/config?network=mainnet#config-parameter-43)
@@ -902,8 +910,8 @@ The following table lists known named extension slots:
 
 Source code:
 
-- [`mc-config.h`](https://github.com/ton-blockchain/ton/blob/v2026.08/crypto/block/mc-config.h)
-- [`block.tlb`](https://github.com/ton-blockchain/ton/blob/v2026.08/crypto/block/block.tlb)
+- [`mc-config.h`](https://github.com/ton-blockchain/ton/blob/v2026.10/crypto/block/mc-config.h)
+- [`block.tlb`](https://github.com/ton-blockchain/ton/blob/v2026.10/crypto/block/block.tlb)
 
 Original descriptions, which may be limited or outdated with respect to source code:
 

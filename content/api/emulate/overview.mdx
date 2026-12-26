@@ -1,6 +1,7 @@
 ---
 title: "TON Center Emulation API overview"
 sidebarTitle: "Overview"
+pageKind: "overview"
 ---
 
 The TON Center Emulation API simulates execution of transactions and traces on the blockchain. Submit an external message or a TON Connect request to inspect the resulting transactions and optional actions.
@@ -17,10 +18,12 @@ Emulation **does not** send messages to the blockchain.
 ## Endpoints
 
 {/* BEGIN_AUTO_GENERATED: API_EMULATE_ENDPOINTS */}
-| Category | Method | Description |
-| -------- | ------ | ----------- |
-| Traces | [`POST /emulateTonConnect`](/api/emulate/traces/emulate-ton-connect-trace) | Emulate a trace by composing an external message from a TON Connect request. |
-| Traces | [`POST /emulateTrace`](/api/emulate/traces/emulate-trace) | Emulate a trace from an external message serialized as a base64-encoded BoC. |
+
+| Method                                                                     | Description                                                                  |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| [`POST /emulateTonConnect`](/api/emulate/traces/emulate-ton-connect-trace) | Emulate a trace by composing an external message from a TON Connect request. |
+| [`POST /emulateTrace`](/api/emulate/traces/emulate-trace)                  | Emulate a trace from an external message serialized as a base64-encoded BoC. |
+
 {/* END_AUTO_GENERATED: API_EMULATE_ENDPOINTS */}
 
 ### Emulating a TON Connect request
@@ -48,7 +51,7 @@ curl "https://testnet.toncenter.com/api/emulate/v1/emulateTonConnect" \
 
 The response includes the masterchain block sequence number, a transaction tree in `trace`, a `transactions` map keyed by hash, and the random seed used for emulation. The boolean `is_incomplete` field indicates whether the trace exceeded the emulation depth limit.
 
-- Set `with_actions` to classify the trace into actions. Use `X-Actions-Version` to select the supported actions version.
+- Set `with_actions` to classify the trace into actions. Use `X-Actions-Version` to select the [supported action types](/api/v3/action-types#classification-presets).
 - Set `include_code_data` to include contract code and data cells.
 - Set `include_address_book` or `include_metadata` to include address book entries or account metadata. These options require server support.
 - Set `mc_block_seqno` to select the masterchain state for emulation. If omitted or null, the server uses the latest available state.

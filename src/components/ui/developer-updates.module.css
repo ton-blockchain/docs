@@ -1,0 +1,31 @@
+.footer {
+  position: relative;
+  isolation: isolate;
+  container: post-footer / size;
+  flex: 0 20 1.75rem;
+  min-height: 1.25rem;
+  margin-bottom: -1.75rem;
+}
+
+.more {
+  display: none;
+  position: absolute;
+  text-align: center;
+}
+
+@container post-footer (height < calc(1.75rem - 0.1px)) {
+  .more {
+    display: block;
+    inset: auto 0 1.75rem;
+  }
+
+  .more::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: auto 0 -1.25rem;
+    height: 5rem;
+    background: linear-gradient(transparent, var(--color-fd-card) 2.125rem);
+    pointer-events: none;
+  }
+}

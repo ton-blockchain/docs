@@ -1,13 +1,13 @@
 ---
-title: "Get your TON Center API key"
+title: "How to get a TON Center API key"
 sidebarTitle: "Get API key"
 ---
 
-To interact with TON Center's API at higher rate limits, you'll need to generate an API key via the official [Telegram bot](https://t.me/toncenter).
+Generate an API key in the [TON Center bot][bot] for higher [request limits](/api/rate-limit) or [webhook management](#enable-webhook-management).
 
 ## Open the TON Center bot
 
-Open the [`@toncenter`](https://t.me/toncenter) bot in Telegram. Click **Start** to begin the setup.
+Open the [`@toncenter`][bot] bot in Telegram. Click <kbd>Start</kbd> to begin the setup.
 
 <Image
   src="/images/ton-center/api-key/start-bot.png"
@@ -17,7 +17,7 @@ Open the [`@toncenter`](https://t.me/toncenter) bot in Telegram. Click **Start**
 
 ## Open the API keys manager
 
-Once the bot greets you, press **Manage API Keys**.
+Press <kbd>Manage API Keys</kbd>.
 
 <Image
   src="/images/ton-center/api-key/manage-api-keys.png"
@@ -27,7 +27,7 @@ Once the bot greets you, press **Manage API Keys**.
 
 ## Choose a subscription plan
 
-Click **Manage** to open your current subscription details. The default API subscription is the free one.
+Click <kbd>Manage</kbd> to view the current plan. The default plan is **Free**.
 
 <Image
   src="/images/ton-center/api-key/subscriptions.png"
@@ -41,12 +41,7 @@ Click **Manage** to open your current subscription details. The default API subs
   alt="Subscriptions"
 />
 
-You'll see different tiers available:
-
-- **Free** – 10 requests/sec, 1 token per network
-- **Plus** – 25 requests/sec, 3 tokens per network (2.5 GRAM/month)
-- **Advanced** – 100 requests/sec, 10 tokens per network (25 GRAM/month)
-- **Enterprise** – Tailored rate limits, priority support
+Compare [plan limits](/api/rate-limit#default-limits) before choosing a plan.
 
 <Tabs>
   <Tab value="Free">
@@ -86,29 +81,28 @@ You'll see different tiers available:
   </Tab>
 </Tabs>
 
-## (optional) Upgrade your plan
+## Upgrade the plan (optional)
 
-To upgrade:
+<Callout
+  type="danger"
+  title="Subscription payment"
+>
+  A mainnet Gram payment is irreversible. Use the Free plan for initial testing. Before paying, verify the plan, amount, and recipient in the official [TON Center bot][bot].
+</Callout>
 
-- Select your desired plan in the bot interface and click **Purchase Subscription**.
+1. Select the plan and click <kbd>Purchase Subscription</kbd>.
+1. Check the payment instructions.
+1. Send the exact amount of Gram to the specified address. The plan changes after confirmation.
 
-- You'll be shown payment instructions like the following:
+<Image
+  src="/images/ton-center/api-key/payment.png"
+  darkSrc="/images/ton-center/api-key/payment.png"
+  alt="Subscription payment instructions"
+/>
 
-  <Image
-    src="/images/ton-center/api-key/payment.png"
-    darkSrc="/images/ton-center/api-key/payment.png"
-    alt="Payment"
-  />
+## Create the API key
 
-- Send the **exact amount** of GRAM to the address provided.
-
-- Your subscription will upgrade automatically once the transaction is confirmed.
-
-## Create your API key
-
-After subscribing (or staying on Free), click **Create API Key** to generate your key.
-
-Once created, your token will appear in the list and can be used in all authenticated requests.
+Click <kbd>Create API Key</kbd>, and the key would appear in the list for the selected network.
 
 <Image
   src="/images/ton-center/api-key/create-key.png"
@@ -134,7 +128,13 @@ Once created, your token will appear in the list and can be used in all authenti
   alt="Create API Key"
 />
 
+## Enable webhook management
+
+TON Center disables [webhook management](/api/webhooks/overview#endpoints) by default for every key. In the [`@toncenter`][bot] bot, open the key for the target network and enable <kbd>Allow managing webhooks with this key</kbd>.
+
 ## Get help
 
 - General help: [`@toncenter_help_bot`](https://t.me/toncenter_help_bot)
 - Support for enterprise and custom plans: [`@toncenter_support`](https://t.me/toncenter_support)
+
+[bot]: https://t.me/toncenter

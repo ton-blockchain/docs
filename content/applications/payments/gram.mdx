@@ -45,7 +45,7 @@ graph LR
 | User input requirements      | User must include an invoice ID comment; missing or malformed comments need manual recovery workflows        | User only needs the destination address                                                  |
 | Parsing and validation       | Backend parses comments on every deposit and matches to invoices                                             | No parsing; deposit attribution is address-based                                         |
 | Deployment and storage costs | Deploy and maintain a single wallet; [storage rent](/foundations/fees#storage-fees) limited to that contract | Deploy many wallets; storage rent and deployment gas scale with user count               |
-| Monitoring workload          | Poll one address; comment parsing adds CPU but [RPC calls](/api/overview) stay low                           | Track many addresses; RPC queries and state tracking grow with the active user base      |
+| Monitoring workload          | Track one address and parse invoice comments                                                                 | Track many addresses; RPC queries and state tracking grow with the active user base      |
 | Withdrawal handling          | [Highload wallet](/contracts/standard/wallets/highload/overview) can batch withdrawals from one balance      | Need sweeps or coordinated withdrawals from many wallets; extra gas and sequencing logic |
 | Sharding behavior            | All activity hits [one shard](/foundations/shards); throughput limited by that shard                         | Wallets are distributed across shards; helps spread load                                 |
 
@@ -53,7 +53,7 @@ graph LR
 
 Invoice-based processing uses one wallet address to receive payments from all users. Each payment includes a unique identifier in the transaction comment field, allowing the service to attribute deposits to specific users.
 
-The implementation deploys one wallet contract (typically [Highload](/contracts/standard/wallets/highload/overview)) and generates unique invoice identifiers for each deposit. Users send Gram to this shared address with their invoice identifier as the comment. The service polls the wallet's transaction history, extracts comments from incoming messages, matches them against stored invoices, and credits user accounts accordingly.
+The implementation deploys one wallet contract (typically [Highload](/contracts/standard/wallets/highload/overview)) and generates unique invoice identifiers for each deposit. Users send Gram to this shared address with their invoice identifier as the comment. The service [monitors incoming transactions](#monitoring-best-practices), extracts comments, and matches them to open invoices.
 
 Transaction comments in TON use the text message format; read more in [How TON wallets work](/contracts/standard/wallets/how-it-works).
 
@@ -102,7 +102,7 @@ Wallet deployment happens lazily when users first request their deposit address.
   Sending non-bounceable messages to nonexistent accounts without testing it first is particularly bad practice. Always test to ensure the address is correct and the deployment flow works as expected.
 </Callout>
 
-Monitor all user wallets by maintaining a list of deployed addresses and polling their transactions. For large user bases, this becomes resource-intensive. Optimization strategies include monitoring only active wallets (those with recent deposits), using batched RPC calls to check multiple wallets per request.
+[Monitor deposit addresses](#monitoring-best-practices) from the time of assignment. For webhook delivery, [update the subscription addresses](/api/webhooks/subscriptions/update-subscription-addresses) as the service assigns wallets.
 
 TON's sharding mechanism splits the network across multiple chains based on address prefixes. The shard prefix comes from the first bits of the address hash. Deploying wallets in the same shard reduces cross-shard communication overhead.
 
@@ -122,14 +122,14 @@ Withdrawal processing must gather funds from multiple wallets. Either maintain a
 
 - No comment parsing removes a major source of user error
 - Better security since each user has a unique keypair
-- Transaction monitoring is straightforward - any incoming transaction to a user's address is their deposit
+- The destination address identifies the user for each validated deposit
 
 **Disadvantages**:
 
 - Higher operational complexity managing multiple wallets
 - Deployment costs multiply by the number of users
 - Withdrawal processing requires coordination across wallets
-- Storage fees apply to each deployed contract (currently \~0.001 GRAM per year per contract)
+- Storage fees apply to each deployed contract (currently ~0.001 GRAM per year per contract)
 
 Use the following TypeScript implementation for educational purposes only: [unique address Gram deposits](https://github.com/ton-org/docs-examples/blob/processing/guidebook/toncoin-processing/src/deposits/unique-addresses.ts).
 
@@ -150,9 +150,11 @@ Use the following TypeScript implementation for educational purposes only: [uniq
 
 ## Monitoring best practices
 
+[Poll or stream transactions](/applications/payments/overview#monitoring-payments), or subscribe to `transactions` for the deposit addresses. Webhooks include failed transactions. Before crediting a [finalized transaction](/applications/payments/overview#transaction-finality), verify successful receipt of a non-bounced internal message, the destination, the Gram amount, and any invoice ID.
+
 Implement exponential backoff for RPC failures. Network issues or node maintenance can interrupt transaction polling. When [`getTransactions`](/api/v2/transactions/get-transactions) fails, wait before retrying with increasing delays to avoid overwhelming the endpoint.
 
-Store transaction state persistently. Record the last processed `lt` value (`lt` here is logical time) and transaction hash to resume monitoring after restarts without reprocessing transactions. This prevents duplicate deposit credits.
+Store transaction state persistently. Record the last processed `lt` value (`lt` here is logical time) and transaction hash to resume monitoring after restarts without reprocessing transactions. Enforce uniqueness by transaction hash when recording the credit, including during reconciliation.
 
 Use multiple RPC endpoints for reliability. TON has several public API providers and liteserver networks. Implement fallback logic to switch endpoints if the primary becomes unavailable. Compare results across endpoints to detect potential inconsistencies.
 

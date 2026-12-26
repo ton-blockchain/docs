@@ -23,6 +23,7 @@ import {
   isCloudflarePagesBuild,
   getConfig,
   getRedirects,
+  expandRedirects,
 } from './common.mjs';
 // Cloudflare search-specific
 import { cfSearchFormat, createCfSearchDB } from '../src/lib/cf-search-schema.mjs';
@@ -173,7 +174,7 @@ const prefixAssetLinks = (dir) => {
 const generateStaticRedirects = (dir) => {
   /** @type {{ redirects: number }} */
   const stats = { redirects: 0 };
-  const reds = getRedirects(getConfig());
+  const reds = expandRedirects(getRedirects(getConfig()));
   /**
    * @param {string} a
    * @param {string} b
@@ -182,21 +183,29 @@ const generateStaticRedirects = (dir) => {
     a.replace(/\/+$/, '') + '/' + b.replace(/^\/+/, '').replace(/\.(?:html|mdx?)$/, '');
   for (const red of reds) {
     if (
-      red.destination.startsWith('http') ||
+      (red.destination.startsWith('http') &&
+        !red.destination.includes('ton-blockchain.github.io')) ||
       red.destination.startsWith('TODO') ||
-      red.destination.endsWith('/:slug*')
+      red.source.includes('/:')
     ) {
       continue;
     }
+    const pages = red.destination.includes('ton-blockchain.github.io');
     const path = compose(dir, red.source) + '.html';
-    const dest = compose(prefix, red.destination);
+    const dest = pages ? red.destination : compose(prefix, red.destination);
     // console.log('Creating', path, 'that leads to', dest);
     writeFileWithDirs(
       path,
       `
       <!doctype html>
         <title>Redirecting to: ${dest}</title>
-        <meta httpEquiv="refresh" content="0;url=${dest}" />
+        <script>
+          const url = new URL(${JSON.stringify(dest)}, location.href);
+          url.search ||= location.search;
+          url.hash ||= location.hash;
+          location.replace(url);
+        </script>
+        <noscript><meta http-equiv="refresh" content="0;url=${dest}" /></noscript>
         <meta name="robots" content="noindex, follow" />
       </html>
       `,
@@ -242,21 +251,55 @@ const generateSiblingMarkdownFiles = (dir) => {
  * @param {string[]} [mdRoutes]
  */
 const generateCloudflareRedirects = (dir, mdRoutes) => {
-  const redirects = getRedirects(getConfig()).map((it) => {
-    const { source, destination, permanent } = it;
-    if (/\s/.test(source) || /\s/.test(destination)) {
-      throw new Error(`Redirect must not contain whitespaces: "${source}" → "${destination}"`);
+  const rules = [];
+  for (const redirect of expandRedirects(getRedirects(getConfig()))) {
+    // Reserve :splat for Cloudflare's wildcard.
+    const source = redirect.source.replaceAll(':splat', ':splat_');
+    const destination = redirect.destination.replaceAll(':splat', ':splat_');
+    const status = redirect.permanent === false ? 307 : 308;
+    const captures = [...source.matchAll(/(:[A-Za-z]\w*)(\(\.\+\)|\*)/g)];
+    if (captures.length > 1) {
+      throw new Error(`Cloudflare Pages allows only one wildcard per redirect: ${source}`);
     }
-    return `${source} ${destination} ${permanent === false ? 307 : 308}`;
-  });
+    if (!captures.length) {
+      rules.push({ source, destination, status });
+      continue;
+    }
+
+    // A nonempty capture needs a first segment before Cloudflare's optional splat.
+    const [segment, name, modifier] = captures[0];
+    const first = modifier === '*' ? '' : name;
+    const reference = new RegExp(`(/?)${name}\\b\\*?`);
+    const prefix = first ? `${first}/` : '';
+    rules.push({
+      source: source.replace(`/${segment}`, first ? `/${first}` : '') || '/',
+      destination: destination.replace(reference, first ? `$1${first}` : '') || '/',
+      status,
+    });
+    rules.push({
+      source: source.replace(segment, `${prefix}*`),
+      destination: destination.replace(reference, `$1${prefix}:splat`),
+      status,
+    });
+  }
+  const { fixed = [], dynamic = [] } = Object.groupBy(rules, (it) =>
+    /\/:|\*/.test(it.source) ? 'dynamic' : 'fixed',
+  );
+  const redirects = [...fixed, ...dynamic].map(
+    (it) => `${it.source} ${it.destination} ${it.status}`,
+  );
   // WARN: must map to same routes as `"rewrites"` produces in in vercel.json
   const rewrites = (mdRoutes ?? [])
     .filter((route) => /^(?:llms|og|api|_next)(?:\/|$)/.test(route) === false)
     .map((route) => `/${route}.md /llms/${route}/content.md 200`);
-  const lines = [...redirects, ...rewrites];
-  if (lines.length > 2000) {
-    throw new Error(`At most 2000 static redirects allowed, got ${lines.length}`);
+  const staticCount = fixed.length + rewrites.length;
+  if (staticCount > 2000 || dynamic.length > 100) {
+    throw new Error(
+      `Cloudflare Pages redirect limit exceeded: ${staticCount} static, ${dynamic.length} dynamic`,
+    );
   }
+  // Cloudflare expects all static routes before dynamic redirects.
+  const lines = redirects.toSpliced(fixed.length, 0, ...rewrites);
   writeFileWithDirs(join(dir, '_redirects'), lines.join('\n') + '\n');
   return { redirects, rewrites };
 };

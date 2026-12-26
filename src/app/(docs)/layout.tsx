@@ -7,31 +7,25 @@ import { ThemeLogo } from '@/components/ui/logo';
 
 export const dynamic = 'force-static';
 
-const pagePaths = source.getPages().map((it) => it.path.replace(/^\/*/, '/').replace(/\.mdx$/, ''));
+const pagePaths = source.getPages().map((it) => it.url);
 const tabUrls: Record<string, Set<string>> = {
   Onboarding: new Set(
     pagePaths.filter(
       (it) =>
         it.startsWith('/onboarding/') ||
-        ['/start-here', '/get-support', '/from-ethereum', '/tps'].includes(it),
+        ['/start-here', '/get-support', '/from-ethereum', '/tps', '/subsecond', '/audits'].includes(
+          it,
+        ),
     ),
   ),
   Nodes: new Set(pagePaths.filter((it) => it.startsWith('/nodes/'))),
+  Web3: new Set(pagePaths.filter((it) => it.startsWith('/web3/'))),
   Applications: new Set(pagePaths.filter((it) => it.startsWith('/applications/'))),
   APIs: new Set(pagePaths.filter((it) => it.startsWith('/api/'))),
   Contracts: new Set(pagePaths.filter((it) => it.startsWith('/contracts/'))),
   Tolk: new Set(pagePaths.filter((it) => it.startsWith('/tolk/'))),
   TVM: new Set(pagePaths.filter((it) => it.startsWith('/tvm/'))),
-  Foundations: new Set(
-    pagePaths.filter(
-      (it) => it.startsWith('/foundations/') && !it.startsWith('/foundations/web3/'),
-    ),
-  ),
-  Web3: new Set(
-    pagePaths
-      .filter((it) => it.startsWith('/foundations/web3/'))
-      .map((it) => it.replace(/\/index$/, '')),
-  ),
+  Foundations: new Set(pagePaths.filter((it) => it.startsWith('/foundations/'))),
 };
 
 export default function Layout({ children }: { children: ReactNode }) {
@@ -53,7 +47,22 @@ export default function Layout({ children }: { children: ReactNode }) {
           urls: tabUrls.Nodes,
         },
         {
-          title: 'Applications',
+          title: (
+            <>
+              <span className="style-tab-normal">Web3</span>
+              <span className="style-tab-wide">Web3 services</span>
+            </>
+          ),
+          url: '/web3/overview',
+          urls: tabUrls.Web3,
+        },
+        {
+          title: (
+            <>
+              <span className="style-tab-normal">Apps</span>
+              <span className="style-tab-wide">Applications</span>
+            </>
+          ),
           url: '/applications/overview',
           urls: tabUrls.Applications,
         },
@@ -101,16 +110,6 @@ export default function Layout({ children }: { children: ReactNode }) {
           ),
           url: '/foundations/overview',
           urls: tabUrls.Foundations,
-        },
-        {
-          title: (
-            <>
-              <span className="style-tab-normal">Web3</span>
-              <span className="style-tab-wide">Web3 services</span>
-            </>
-          ),
-          url: '/foundations/web3/overview',
-          urls: tabUrls.Web3,
         },
       ]}
       tabMode="top"

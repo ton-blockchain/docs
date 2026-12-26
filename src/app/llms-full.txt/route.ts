@@ -4,7 +4,7 @@ export const dynamic = 'force-static';
 export const revalidate = false;
 
 export async function GET() {
-  const scan = getIndexablePages().map(getLLMText);
+  const scan = getIndexablePages().map((page) => getLLMText(page, true));
   const scanned = await Promise.all(scan);
 
   return new Response(scanned.join('\n\n'));

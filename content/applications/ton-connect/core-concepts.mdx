@@ -31,7 +31,7 @@ sequenceDiagram
     participant App as dApp
     participant Bridge as HTTP bridge
     participant Wallet
-    Note over App,Wallet: Connect (only the URL-borne ConnectRequest is plaintext)
+    Note over App,Wallet: Connect URL parameters are readable
     App->>App: generate (a, A)
     App->>Bridge: GET /events?client_id=A (SSE)
     App-->>Wallet: Universal link v=2 id=A r=ConnectRequest ret=back
@@ -48,7 +48,7 @@ sequenceDiagram
     Bridge-->>Wallet: BridgeMessage
 ```
 
-Only the `ConnectRequest` embedded in the universal link travels in clear; once the wallet generates its keypair `(b, B)`, every bridge message — starting with the wallet's `ConnectEvent` reply — is encrypted with `nacl.box` under the session keys.
+The universal link and its parameters are readable, including the `ConnectRequest` in `r` and any embedded action in `e`. The latter is base64url-encoded JSON, not encrypted. Once the wallet generates its keypair `(b, B)`, bridge messages — starting with the wallet's `ConnectEvent` reply — are encrypted with `nacl.box` under the session keys.
 
 ### Connect over the JS bridge
 
@@ -157,16 +157,24 @@ A TON Connect connection starts with a deep link from the dApp to the wallet —
 
 ### Parameters
 
+These parameters describe an initial connection link.
+
 | Param      | Required | Meaning                                                                                                                                                                                                              |
 | ---------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `v`        | yes      | Protocol version (`2`).                                                                                                                                                                                              |
-| `id`       | yes      | dApp's `client_id` as hex (no `0x` prefix).                                                                                                                                                                          |
-| `r`        | yes      | URL-safe JSON of `ConnectRequest`.                                                                                                                                                                                   |
+| `id`       | yes      | dApp's 32-byte `client_id`, encoded as 64 hexadecimal characters without a `0x` prefix.                                                                                                                              |
+| `r`        | yes      | URL-encoded JSON of a [`ConnectRequest`](/applications/ton-connect/api-reference/protocol#connectrequest), including `ton_addr` and optionally `ton_proof`.                                                          |
 | `ret`      | no       | Return strategy: `back` (default), `none`, or a URL.                                                                                                                                                                 |
 | `e`        | no       | Embedded RPC request, base64-URL JSON. Requires `EmbeddedRequest` feature.                                                                                                                                           |
 | `trace_id` | no       | UUID (UUIDv7 recommended) for end-to-end analytics correlation across dApp, bridge, and wallet. Echoed by tracing-aware bridges in the `BridgeMessage` envelope, and reused by tracing-aware wallets on their reply. |
 
+<Callout type="note">
+  For an existing session, a wallet-opening link can include the dApp's `id` without `r`.
+</Callout>
+
 The `e` parameter packs an RPC request into the connect URL so the wallet handles connection and action in a single tap. The UI SDK attaches it only for wallets that advertise `EmbeddedRequest`. If no embedded response arrives, the SDK reports that outcome and the dApp decides whether retrying is safe. See [Connect-and-act in one tap](/applications/ton-connect/how-to/embedded-request).
+
+For an HTTP bridge session, [`getSessionId()`](/applications/ton-connect/api-reference/sdk#getsessionid) returns the dApp's session ID when available. The [`traceId` action option](/applications/ton-connect/how-to/connect#trace-id-for-analytics) sets a request's correlation ID. The session ID and trace ID are distinct from an application order ID.
 
 Spec reference: [Deep links specification](https://github.com/ton-blockchain/ton-connect/blob/main/spec/deeplinks.md).
 

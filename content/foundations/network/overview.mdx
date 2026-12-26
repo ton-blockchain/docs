@@ -1,0 +1,45 @@
+---
+title: "Network protocols in TON"
+sidebarTitle: "Overview"
+pageKind: "overview"
+---
+
+TON's peer-to-peer network connects [blockchain nodes](/nodes/overview) and applications. Peers that exchange a particular kind of data form a virtual network called an _overlay_.
+
+For example, each [shard](/foundations/shards) has a public overlay where nodes exchange blocks. To download a block, a node needs to find a peer in that overlay and establish a connection to it.
+
+```mermaid
+---
+title: TON network protocols
+---
+graph TD
+  subgraph overlays["<b>Overlays:</b> virtual subnetworks"]
+    files[File-sharing peers]
+    shard[Nodes for a shard]
+  end
+  files -->|Data| rldp["<b>RLDP2</b><br/>Reliable Large<br/>Datagram Protocol"]
+  files -->|Peer lists| adnl["<b>ADNL</b><br/>Abstract Datagram<br/>Network Layer"]
+  dht["<b>DHT</b><br/>Kademlia-like<br/>distributed hash table"] --> adnl
+  rldp --> adnl
+  shard -->|Blocks| quic["<b>QUIC</b><br/>Reliable streams"]
+  adnl --> udp["<b>UDP</b><br/>Underlying transport"]
+  quic --> udp
+```
+
+## Peer discovery
+
+The [Abstract Datagram Network Layer (ADNL)](/foundations/network/adnl) identifies a peer by an [address derived from its public key](/foundations/network/adnl#adnl-address). The ADNL address stays the same when the peer's IP address changes.
+
+A node can query TON's distributed hash table (DHT) to [find peers in a shard's public overlay](/foundations/network/dht#blockchain-node-discovery). It can then use a peer's ADNL address to [look up the peer's IP address and port](/foundations/network/dht#value-lookup-by-key). The DHT uses [ADNL over UDP](/foundations/network/adnl-udp) for both queries.
+
+## Data transfer
+
+A node [downloads a block](/foundations/network/quic#block-download-between-nodes) over [QUIC](/foundations/network/quic), which provides reliable streams directly over UDP. When establishing the connection, the node [checks the peer's identity](/foundations/network/quic#peer-authentication) against the expected ADNL address. The node still needs to verify the block it receives.
+
+Applications can use the [Reliable Large Datagram Protocol (RLDP)](/foundations/network/rldp) to transfer data that exceeds the size of one ADNL datagram. For example, file-sharing peers can exchange peer lists over ADNL and transfer files over RLDP2, the second version of RLDP. Both versions run on top of ADNL over UDP.
+
+## Liteserver queries
+
+An application can query a [liteserver](/nodes/overview#full-node-modes) for blockchain data without joining a shard's overlay. For example, a wallet can request an account's state to check its balance.
+
+The client reads the liteserver's IP address, port, and public key from a [trusted configuration](/foundations/network/adnl-tcp#required-connection-data). It uses [ADNL over TCP](/foundations/network/adnl-tcp) to send queries and receive replies.

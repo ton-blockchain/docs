@@ -1,0 +1,462 @@
+---
+title: "TON Proxy client reference"
+sidebarTitle: "Reference"
+pageKind: "reference"
+---
+
+This page describes the command-line options, configuration files, and HTTP behavior of [`tonutils-proxy`](https://github.com/xssnick/Tonutils-Proxy/tree/v1.8.3) (v1.8.3).
+
+## Command-line options
+
+<Callout type="caution">
+  The HTTP listener accepts requests without authentication. Keep it on `127.0.0.1` to prevent other computers from sending requests through the proxy.
+</Callout>
+
+<Param
+  name="-addr"
+  type="string"
+  default="127.0.0.1:8080"
+>
+  Sets the HTTP listener address and port. Defaults to `127.0.0.1:8080`.
+</Param>
+
+<Param
+  name="-verbosity"
+  type="integer"
+  default={2}
+>
+  Sets the log level. The default is `2`. Values below `3` enable informational logs. Values of `3` or higher also enable debug logs, including requested URLs.
+</Param>
+
+<Param
+  name="-no-http"
+  type="boolean"
+  default={false}
+>
+  Blocks forwarding to ordinary HTTP destinations. Defaults to `false`. Browsers still use HTTP to request TON Sites through the proxy.
+</Param>
+
+<Param
+  name="-global-config"
+  type="string"
+  default=""
+>
+  Specifies a local network configuration file. If the client cannot read or parse the specified file, startup fails.
+
+  The default is an empty string. In that case, the client downloads the [mainnet configuration](https://ton-blockchain.github.io/global.config.json). If the download fails, the client uses a built-in copy.
+</Param>
+
+Before starting the listener, the client connects to liteservers and retrieves the [TON DNS root](/web3/dns/reference#root-resolver). This startup check also runs for clients that use only direct `.adnl` and `.bag` addresses.
+
+## Configuration file
+
+The client reads `config.json` from its working directory and creates it on first startup.
+
+<Callout type="caution">
+  The file contains private keys even when payments are disabled. Keep it private and back it up securely before upgrading. If `Version` is missing or `0`, the client replaces the tunnel settings, including the private key for the payment wallet.
+</Callout>
+
+### Network and identity
+
+<Param
+  name="Version"
+  type="integer"
+  default={1}
+>
+  Identifies the configuration format. The client sets `Version` to `1` in new files.
+</Param>
+
+<Param
+  name="ADNLKey"
+  type="string"
+>
+  The client's [ADNL](/foundations/network/adnl) private key as a base64-encoded 32-byte Ed25519 seed. The client generates a new key if the field is missing or `null`.
+</Param>
+
+At each startup, the client generates three additional ADNL keys.
+
+- The [distributed hash table (DHT)](/foundations/network/dht) client uses one key for peer discovery.
+- The [TON Storage](#files-in-ton-storage) client uses another to retrieve files.
+- The HTTP transport uses the third to send requests to web servers over [RLDP2](/foundations/network/rldp).
+
+### Tunnel settings
+
+<Param
+  name="CustomTunnelNetworkConfigPath"
+  type="string"
+  default=""
+>
+  Specifies the network configuration file for [TON Tunnel](/web3/proxy/tunnel). The default is an empty path, which selects the proxy's network. If the path is set, the client reads the file even when the tunnel is disabled.
+</Param>
+
+<Param
+  name="TunnelConfig"
+  type="object"
+>
+  Contains the relay pool path, route length, and payment settings. The client enables the tunnel when `NodesPoolConfigPath` is nonempty.
+</Param>
+
+#### Fields in `TunnelConfig`
+
+<Param
+  name="NodesPoolConfigPath"
+  type="string"
+  default=""
+>
+  Specifies the local [relay pool file](#relay-pool-file). The default is an empty string, which disables the tunnel. The client resolves relative paths from its working directory.
+</Param>
+
+<Param
+  name="TunnelSectionsNum"
+  type="integer"
+  default={1}
+>
+  Counts the relays on the outward route, including the exit that contacts the destination. The default is `1`. A value of `0` still [selects an exit](https://github.com/ton-blockchain/adnl-tunnel/blob/v0.1.8/tunnel/setup.go#L262-L273).
+</Param>
+
+<Callout type="caution">
+  With payments enabled, the client can open payment channels and spend funds without asking for confirmation. [Check the relay rates and channel fees](/web3/proxy/tunnel#check-payment-compatibility-and-costs) before enabling payments. Limit the funds in the payment wallet.
+</Callout>
+
+<Param
+  name="PaymentsEnabled"
+  type="boolean"
+  default={false}
+>
+  Defaults to `false`, which limits the route to free relays. When set to `true`, the client considers both free and paid relays.
+</Param>
+
+<Param
+  name="Payments"
+  type="object"
+>
+  Contains the payment keys, channel database path, and channel settings. The client generates these keys when it creates `config.json`.
+</Param>
+
+<Param
+  name="TunnelServerKey"
+  type="string"
+>
+  A base64-encoded 32-byte Ed25519 seed. The tunnel client [generates a fresh key](https://github.com/ton-blockchain/adnl-tunnel/blob/v0.1.8/tunnel/setup.go#L103-L120) at startup and ignores this field.
+</Param>
+
+<Param
+  name="TunnelThreads"
+  type="integer"
+>
+  Defaults to the number of logical CPUs. The tunnel client ignores this field.
+</Param>
+
+## Relay pool file
+
+The client reads the relay pool from a separate JSON file specified by [`NodesPoolConfigPath`](#nodes-pool-config-path).
+
+<Param
+  name="NodesPool"
+  type="array"
+>
+  The client selects relays at random from this array. The pool must contain at least one eligible entry. Startup fails if the number of eligible entries is less than [`TunnelSectionsNum`](#tunnel-sections-num).
+</Param>
+
+Each entry in `NodesPool` is an object with the following fields.
+
+<Param
+  name="Key"
+  type="string"
+>
+  The relay's base64-encoded 32-byte Ed25519 public key.
+</Param>
+
+<Param
+  name="Payment"
+  type="object"
+>
+  Specifies the relay's packet prices, payment asset, and payment route. If this field is absent or `null`, the client treats the relay as free.
+</Param>
+
+### Relay payment terms
+
+Each [`Payment`](#payment) object specifies the asset, the price per packet, and the nodes that receive payments. The asset must be enabled in the [client's payment settings](#channels-config). The default is Gram. A relay can specify a jetton or an extra currency, but [cannot combine them](https://github.com/xssnick/ton-payment-network/blob/v1.2.3/tonpayments/api.go#L44-L68).
+
+<Param
+  name="JettonMaster"
+  type="string"
+>
+  The jetton master address in [user-friendly format](/foundations/addresses/formats).
+</Param>
+
+<Param
+  name="ExtraCurrencyID"
+  type="integer"
+  default={0}
+>
+  A nonzero unsigned 32-bit integer selects an extra currency. The default is `0`, which leaves this option disabled.
+</Param>
+
+Packet prices are integers in the smallest unit of the asset. For Gram, the unit is the [nanogram](/foundations/glossary#gram).
+
+<Param
+  name="PricePerPacketRouteNano"
+  type="integer"
+>
+  Price for forwarding one packet as an intermediate relay.
+</Param>
+
+<Param
+  name="PricePerPacketOutNano"
+  type="integer"
+>
+  Price per packet at the exit. The exit counts the [larger of the incoming and outgoing packet counts](https://github.com/ton-blockchain/adnl-tunnel/blob/v0.1.8/tunnel/regularOutTunnel.go#L689-L743).
+</Param>
+
+<Param
+  name="Chain"
+  type="array"
+>
+  Lists payment nodes in route order. The array must contain at least one node. The client needs a payment channel with the first node, and the last node receives the payment.
+</Param>
+
+### Payment route fees
+
+The payment nodes can differ from the relays that forward packets. The client reserves funds along the [payment route](#chain) in a _virtual channel_. The client can pay for more packets through the same virtual channel until it expires or runs out of capacity.
+
+Each entry in `Chain` describes one payment node. Capacity limits and minimum fees are decimal strings in units of the selected asset. For example, `"0.1"` means 0.1 Gram for a route that uses Gram.
+
+<Param
+  name="NodeKey"
+  type="string"
+>
+  The payment node's base64-encoded 32-byte Ed25519 public key.
+</Param>
+
+<Param
+  name="MaxCapacityPerVirtualChannel"
+  type="string"
+>
+  Limits the capacity reserved at this node, including fees for the remaining nodes.
+</Param>
+
+<Param
+  name="MinFeePerVirtualChannel"
+  type="string"
+>
+  Sets the minimum fee this node charges for a virtual channel.
+</Param>
+
+<Param
+  name="PercentFeePerVirtualChannel"
+  type="number"
+>
+  Sets the fee as a percentage of the capacity at this node. The client [calculates fees](https://github.com/ton-blockchain/adnl-tunnel/blob/v0.1.8/tunnel/regularOutTunnel.go#L357-L410) from the last node back to the first. It rounds the percentage fee down to the smallest unit, then uses the higher of that fee and the minimum.
+</Param>
+
+## Tunnel payment settings
+
+The [`Payments`](#payments) object in `TunnelConfig` belongs to the proxy client. This client uses [TON Payment Network v1.2.3](https://github.com/ton-blockchain/adnl-tunnel/blob/v0.1.8/go.mod). A [paid route](/web3/proxy/tunnel#check-payment-compatibility-and-costs) requires compatible payment nodes.
+
+<Callout type="caution">
+  Anyone with the wallet key can spend its funds. Keep `config.json` and the current channel database private and back them up together.
+</Callout>
+
+The three private keys are base64-encoded 32-byte Ed25519 seeds.
+
+<Param
+  name="ADNLServerKey"
+  type="string"
+>
+  Identifies the payment node on the [ADNL network](/foundations/network/adnl).
+</Param>
+
+<Param
+  name="PaymentsNodeKey"
+  type="string"
+>
+  Signs payment channel updates.
+</Param>
+
+<Param
+  name="WalletPrivateKey"
+  type="string"
+>
+  Controls the [Highload Wallet V3](/contracts/standard/wallets/highload/v3/specification) that funds the channels.
+</Param>
+
+<Param
+  name="DBPath"
+  type="string"
+  default="./payments-db/"
+>
+  Specifies the directory for channel state. Defaults to `./payments-db/`.
+</Param>
+
+<Param
+  name="SecureProofPolicy"
+  type="boolean"
+  default={false}
+>
+  Defaults to `false`. The tunnel client [uses fast proof checking](https://github.com/ton-blockchain/adnl-tunnel/blob/v0.1.8/tunnel/setup.go#L140-L165) regardless of this setting.
+</Param>
+
+<Param
+  name="ChannelsConfig"
+  type="object"
+>
+  Sets channel terms and supported assets. By default, `SupportedCoins` enables Gram, disables the example jetton, and lists no extra currencies.
+</Param>
+
+### Channel selection
+
+Before opening a payment channel, the client [checks for an open channel with the first payment node](https://github.com/ton-blockchain/adnl-tunnel/blob/v0.1.8/tunnel/setup.go#L527-L565). This check ignores the asset. A channel for a different asset can prevent the client from opening the channel it needs.
+
+When the client opens a virtual channel, the payment node [checks the asset and available balance](https://github.com/xssnick/ton-payment-network/blob/v1.2.3/tonpayments/api.go#L196-L233). The balance must cover the capacity and fees.
+
+### Automatic deposits
+
+<Callout type="caution">
+  The client can deposit funds repeatedly without asking for confirmation. Each channel has its own target. Limit the funds in the tunnel wallet to the amount budgeted for all channels and fees.
+</Callout>
+
+For Gram, `ChannelsConfig.SupportedCoins.Ton.BalanceControl` sets these thresholds. The [balance controller](https://github.com/xssnick/ton-payment-network/blob/v1.2.3/tonpayments/service.go#L388-L454) accounts for funds on hold. Existing commitments can raise the deposit threshold and target.
+
+<Param
+  name="DepositWhenAmountLessThan"
+  type="string"
+  default="1"
+>
+  A balance below this amount triggers a deposit. Defaults to `"1"` Gram.
+</Param>
+
+<Param
+  name="DepositUpToAmount"
+  type="string"
+  default="3"
+>
+  The target balance after a deposit. Defaults to `"3"` Gram.
+</Param>
+
+<Param
+  name="WithdrawWhenAmountReached"
+  type="string"
+  default="0"
+>
+  The withdrawal threshold. The default of `"0"` disables automatic withdrawals.
+</Param>
+
+## Request routing
+
+### Host matching
+
+For methods other than `CONNECT`, the forward proxy checks the end of the HTTP `Host` value. It recognizes the following case-sensitive suffixes.
+
+- `.ton` and `.t.me` select TON DNS.
+- `.bag` selects a TON Storage bag.
+- `.adnl` selects a server by its [ADNL address](/foundations/network/adnl#adnl-address).
+
+The hosts `example.TON`, `example.ton:80`, and `example.ton.` all miss the suffix check. With [`-no-http`](#no-http), the client rejects these requests.
+
+### Domain name lookup
+
+Three workers query TON DNS with timeouts of 2, 4, and 6 seconds per attempt. The first result ends the lookup, including a report that the record is missing. Other errors trigger retries until cancellation or a result.
+
+The proxy reads the domain's [`site` record](/web3/dns/reference#record-categories). A [bag ID](/web3/storage/reference#bag-id) selects the storage reader. For an ADNL address, the proxy looks up the server's public key and endpoints in the [distributed hash table (DHT)](/foundations/network/dht).
+
+A `wallet` or `storage` record alone cannot route a website request.
+
+### Direct addresses
+
+Both forms bypass the domain lookup.
+
+- `<id>.bag` takes the bag ID as 64 hexadecimal digits.
+- `<address>.adnl` takes the [55-character address](https://github.com/xssnick/Tonutils-Proxy/blob/v1.8.3/proxy/transport/types.go#L64-L87) with a checksum. The server's hexadecimal ID does not work here.
+
+### Ordinary HTTP requests and `CONNECT`
+
+For other hosts, the proxy uses Go's default [HTTP client](https://pkg.go.dev/net/http#DefaultClient) unless `-no-http` is set. If the URL omits the scheme, the proxy checks `X-Forwarded-Proto` and falls back to `http`.
+
+The proxy answers [`CONNECT`](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.3.6) with `200` but opens no tunnel. Browsers cannot use this listener as an HTTPS proxy.
+
+## Files in TON Storage
+
+The built-in [TON Storage reader](https://github.com/xssnick/Tonutils-Proxy/blob/v1.8.3/go.mod) (v1.3.1) downloads files directly from [peers](/web3/storage/reference#peer-addresses). A file is available only if the reader can get every [piece](/web3/storage/reference#piece-boundaries) it needs.
+
+### Paths and content types
+
+The reader removes the leading slash and looks up the rest of the path in the [bag](/web3/storage/reference#file-order-and-paths). Only an empty path selects `index.html`. For example, `/docs/` and `/docs/index.html` are different paths.
+
+The query string and request body do not affect the lookup. The file extension determines `Content-Type`, with `application/octet-stream` as the fallback.
+
+### Byte ranges
+
+A full response has status `200` and `Accept-Ranges: bytes`. The range parser accepts a single inclusive range such as `bytes=0-9` or an open end such as `bytes=10-`. A partial response has status `206` and a `Content-Range` header.
+
+In [HTTP](https://www.rfc-editor.org/rfc/rfc9110.html#section-14.1.2), `bytes=-4` requests the last four bytes. This client interprets it as bytes 0 through 4 and returns those five bytes if the file is long enough.
+
+## Connection reuse and timeouts
+
+The client caches each destination by host. It checks the destination again when more than 90 seconds have passed since the last successful lookup or request. Continued traffic can keep an earlier TON DNS record in use.
+
+The client can reinitialize a server connection on the first request more than 30 seconds after setup. This timer restarts on reinitialization, even with steady traffic.
+
+A cleanup task checks roughly every three seconds for bags unused for more than five minutes and stops their downloads.
+
+Different hostnames can resolve to the same ADNL address. The client keeps a separate connection for each name, but the underlying library can [reuse a single peer](https://github.com/xssnick/tonutils-go/blob/v1.15.5/adnl/gateway.go#L418-L434). After a request to the second name, requests to the first can time out even when the server receives them. Before retrying a request that changes data, check whether it took effect.
+
+## HTTP headers
+
+The proxy removes the following headers from both requests and responses.
+
+- Connection settings include `Connection`, `Keep-Alive`, and `Upgrade`.
+- Proxy authentication uses `Proxy-Authenticate` and `Proxy-Authorization`.
+- Transfer settings include `TE`, `Trailers`, and `Transfer-Encoding`.
+
+### Request headers
+
+The proxy appends the connecting client's IP address to `X-Forwarded-For` when it can parse the address. It sets `X-Tonutils-Proxy` to `CLI` followed by the build identifier. A [TON Tunnel](#tunnel-settings) leaves these fields intact.
+
+### Response headers
+
+The forward proxy passes the remaining response headers to the browser. The [reverse proxy](/web3/sites/web-server) for a web server adds `Ton-Reverse-Proxy` with its build information. Responses from [TON Storage](#files-in-ton-storage) come from the forward proxy itself.
+
+## HTTP over RLDP2
+
+For a [TON Site](/web3/sites/reference#http-routing) served by a web server, the proxy sends [TL](https://core.telegram.org/mtproto/TL) messages over [RLDP2](/foundations/network/rldp#rldp-http). The proxies exchange the headers first. The receiver then requests the body in parts.
+
+### Requests and responses
+
+The [message types](https://github.com/xssnick/Tonutils-Proxy/blob/v1.8.3/proxy/transport/types.go#L13-L62) separate HTTP metadata from the bytes in the body.
+
+- `http.request` carries a random 256-bit request ID, the method and URL, the HTTP version, and a list of headers. The client sends `HTTP/1.1` and includes `Host`.
+- `http.header` contains a name and a value. The client includes `Content-Length` for a known positive request length.
+- `http.response` carries the HTTP version, status code and reason, headers, and a `no_payload` flag. The flag tells the receiver whether to request a body.
+
+The reverse proxy also answers [`http.proxy.getCapabilities`](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/rldphttp/server.go#L481-L490) with `http.proxy.capabilities` to report RLDP2 support. This client uses RLDP2 directly.
+
+For TON Sites, the client returns redirects to the browser. It skips the response body for all status codes from `300` through `399` and whenever `no_payload` is true.
+
+### Body transfers
+
+The receiver requests each part with `http.getNextPayloadPart`. The request identifies the original message by ID and gives a zero-based sequence number and a maximum size in bytes. The sender returns `http.payloadPart` with the bytes, any trailing headers, and a flag marking the last part.
+
+For a [request body](https://github.com/xssnick/Tonutils-Proxy/blob/v1.8.3/proxy/transport/client.go#L235-L259), the sequence number times the requested size must equal the next byte offset. For a [response body](https://github.com/xssnick/Tonutils-Proxy/blob/v1.8.3/proxy/transport/client.go#L607-L644), the client requests up to 13,107,200 bytes per part. The reverse proxy limits each part to 1 [MiB](/web3/storage/reference#piece-size).
+
+The RLDP2 answer limits are 263,168 bytes for the initial response and 263,168,000 bytes for a body part. These limits include the serialized message.
+
+## HTTP errors
+
+The proxy can return an HTTP error before a web server receives a request. A web server can return its own error codes. If a transfer fails after the headers arrive, the browser can receive an incomplete body with a successful status code.
+
+### 400 Bad Request
+
+An unsupported URL scheme or a [host](#host-matching) blocked by `-no-http`.
+
+### 404 Not Found
+
+The storage reader could not find the file path.
+
+### 416 Range Not Satisfiable
+
+An invalid [byte range](#byte-ranges), including multiple ranges, reversed endpoints, or an end past the last byte.
+
+### 502 Bad Gateway
+
+A lookup or transfer failure before the response headers arrived.

@@ -1,6 +1,7 @@
 ---
-title: "Payment processing overview"
+title: "Overview of payment processing on TON"
 sidebarTitle: "Overview"
+pageKind: "overview"
 ---
 
 Payment processing on TON refers to monitoring and handling blockchain transactions for business applications. While simple use cases can rely entirely on smart contracts, most real-world payment systems require off-chain processing to track deposits, manage user balances, send confirmations, and integrate with existing business logic.
@@ -14,6 +15,8 @@ Payment processing on TON refers to monitoring and handling blockchain transacti
 On-chain processing executes all payment logic within smart contracts. When a user sends Grams or Jettons (including USDT on TON mainnet) to a contract, the contract immediately processes the payment and updates state. This works for simple scenarios like direct peer-to-peer transfers or automated market makers, but becomes impractical when you need user accounts, payment history, refunds, or integration with external systems.
 
 Off-chain processing monitors blockchain state changes from outside the network. Your application observes transactions, verifies their validity, updates internal databases, and triggers business logic. Exchanges, merchants, and payment processors use this approach because it provides flexibility to implement complex workflows, maintain user data, and integrate with traditional systems.
+
+With [payment channels](/web3/payments/overview), participants exchange signed balance updates between blockchain transactions. They can make several payments before settling on the blockchain.
 
 ## Transaction finality
 
@@ -40,7 +43,11 @@ Three main approaches exist for implementing payment processing on TON:
 
 - **Self-built solution**: You run your own service that connects to some TON API or [liteserver](/api/overview), monitors blocks for relevant transactions, and maintains a database of payment events. This requires building infrastructure to fetch blocks, parse transactions, handle reconnections, and manage state. The advantage is complete control over the implementation and no dependency on external services. The disadvantage is significant development and maintenance effort.
 
-- **Self-hosted payment processor**: Open-source payment processors like [Bicycle](/applications/payments/setup) and [Spice harvester](https://github.com/txsociety/spice-harvester) provide ready-to-deploy solutions that handle blockchain monitoring and expose APIs for your application. You deploy the processor on your infrastructure, configure it for your wallet addresses and asset types, and consume its API to track payments. This balances control with reduced development effort, though you still manage the infrastructure.
+- **Self-hosted payment processor**: Open-source payment processors like [Bicycle](/applications/payments/setup) and [Spice harvester](https://github.com/txsociety/spice-harvester) provide ready-to-deploy solutions that handle blockchain monitoring and expose APIs for the application. Deploy the processor on the owned infrastructure, configure it for the target wallet addresses and asset types, and consume its API to track payments. This balances control with reduced development effort, though one would still manage their infrastructure.
+
+<Callout type="tip">
+  For a Gram-only deposits processor that uses the [Webhook API](/api/webhooks/overview), use the [TON Center's payment processor](https://github.com/toncenter/payment-processor).
+</Callout>
 
 - **Third-party payment processor**: External services handle all blockchain interaction and provide simple APIs or webhooks for payment notifications. You integrate their SDK or API, and they manage infrastructure, monitoring, and maintenance. This is fastest to implement but introduces dependency on the service provider and typically involves transaction fees.
 
@@ -48,8 +55,20 @@ The choice depends on your requirements for control, development resources, and 
 
 ## Monitoring payments
 
-Payment monitoring requires polling for new blocks and filtering transactions that affect your addresses. For Gram, you check for incoming messages to your wallet address. For Jettons, you monitor the Jetton wallet contract associated with your address for transfer notifications.
+Choose an applicable way to detect deposits:
 
-The typical monitoring flow involves fetching the latest workchain blocks, retrieving all transactions from them, filtering for transactions involving your addresses, parsing transaction data to extract amounts and metadata, verifying the transaction reached finality, and updating your internal payment records.
+- Use [API v3](/api/v3/overview) for polling for new blocks or discovering historical transactions and transfers from the last saved position.
 
-Most applications poll for new blocks every few seconds. More sophisticated systems use multiple strategies: polling for recent data, webhooks from indexing services for real-time notifications, and periodic reconciliation to catch any missed transactions.
+  - For Gram, check for incoming messages to the wallet address. The typical monitoring flow involves fetching the latest workchain blocks, retrieving all transactions from them, filtering for transactions involving target addresses, parsing transaction data to extract amounts and metadata, verifying the transaction reached finality, and updating internal payment records.
+
+  - For Jettons, monitor the jetton wallet contract associated with the wallet address for transfer notifications, and additionally reconcile missed notifications against the recipient jetton wallet's transaction history.
+
+- Use the [Streaming API](/api/streaming/overview#finality-model) for **live** updates. Wait for finality before crediting a deposit and recover gaps after reconnecting.
+
+- Use the [Webhook API](/api/webhooks/overview) for receiving batches of **finalized** transactions, including jetton transfers. [Verify the signature](/api/webhooks/reference#parameters-header) before processing each batch.
+
+<Callout type="note">
+  Most applications only poll for new blocks every few seconds. More sophisticated systems use multiple strategies: polling for recent data, using streaming or webhooks for real-time notifications, and doing periodic reconciliation to catch any missed transactions.
+</Callout>
+
+[Finality](#transaction-finality) makes the transaction irreversible. Furthermore, a failed transaction can also reach finality. As such, always verify the [Gram deposit](/applications/payments/gram#monitoring-best-practices) or [jetton transfer](/applications/payments/jettons#processing-deposits), including the asset, recipient, amount, and invoice where applicable.

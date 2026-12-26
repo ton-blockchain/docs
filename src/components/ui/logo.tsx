@@ -1,5 +1,3 @@
-'use client';
-
 import Image from 'next/image';
 import logoDark from '@/public/logo/dark.svg';
 import logoLight from '@/public/logo/light.svg';

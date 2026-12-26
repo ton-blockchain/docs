@@ -1,0 +1,181 @@
+---
+title: "How to send TON DNS transactions with TON Connect"
+sidebarTitle: "Send transactions"
+pageKind: "how-to"
+---
+
+A bid for a new name goes to the [collection contract](/web3/dns/reference#collection-address), which creates a contract for that domain. The [domain contract](/web3/dns/reference#domain-index-and-address) handles subsequent bids, renewals, and record changes.
+
+## Prerequisites
+
+Use [Node.js LTS](https://nodejs.org/en) 24 and npm 11, or later versions. In a TypeScript app with a [connected wallet](/applications/ton-connect/how-to/connect) on [testnet](/start-here#mainnet-and-testnet), install the following dependencies:
+
+```bash
+npm install @tonconnect/sdk@5.1.2 @ton/core@0.63.1 @ton/crypto@3.3.0
+```
+
+<Callout type="tip">
+  There are other SDKs for different languages too, see the [main list](/applications/sdks).
+</Callout>
+
+## 1. Check the network and destination \[#check-the-network-and-destination]
+
+<Callout type="caution">
+  Sending a bid to a name's [payment address](/web3/dns/overview#wallet-and-website-integration) can pay someone else. Use the testnet collection address for new names. For an existing name, [verify the domain contract address](/web3/dns/expired#find-the-domain-contract) and pass it to `parseAddress` to get `domain`.
+</Callout>
+
+The following function accepts [user-friendly addresses](/foundations/addresses/formats#user-friendly-format) and checks that a [raw address](/foundations/addresses/formats#raw-format) still identifies the same account after parsing. It accepts both active [workchains](/foundations/addresses/overview#workchain-id).
+
+Copy the snippets labeled `dns.ts` into that file in their order of appearance:
+
+```ts title="dns.ts, first snippet"
+import { Address, beginCell, Cell, loadMessage } from '@ton/core';
+import { sha256_sync } from '@ton/crypto';
+import { UserRejectsError, type ITonConnect, type SendTransactionRequest } from '@tonconnect/sdk';
+
+const collection = Address.parse('0:e33ed33a42eb2032059f97d90c706f8400bb256d32139ca707f1564ad699c7dd');
+type Action = { to: Address; amount: bigint; body?: Cell };
+
+function isSupportedAddress(value: unknown): value is Address {
+    return Address.isAddress(value) && [0, -1].includes(value.workChain);
+}
+
+export function parseAddress(value: unknown) {
+    if (typeof value !== 'string') throw new Error('Expected an address');
+    const address = Address.parse(value);
+    const rawChanged = Address.isRaw(value) && address.toRawString() !== value.toLowerCase();
+    if (!isSupportedAddress(address) || rawChanged) throw new Error('Invalid address');
+    return address;
+}
+```
+
+## 2. Build the message body \[#build-the-message-body]
+
+Each action specifies the recipient and a positive amount in [nanograms](/foundations/glossary#gram). One Gram equals 1,000,000,000 nanograms. The domain contract interprets an [empty message body](/web3/dns/reference#bids-and-renewals) as a bid or a renewal depending on the [auction deadline](/web3/dns/reference#auction-deadlines).
+
+### Start a new auction
+
+Pass the [label](/web3/dns/reference#length-and-allowed-characters) without `.ton` and at least the [opening bid](/web3/dns/reference#opening-bids). This example limits labels to 122 characters so the full name fits in a [lookup](/web3/dns/reference#name-encoding).
+
+```ts title="dns.ts, second snippet"
+export function register(label: string, amount: bigint): Action {
+    const validLabel = typeof label === 'string' && /^[a-z0-9][a-z0-9-]{2,120}[a-z0-9]$/.test(label);
+    if (!validLabel) throw new Error('Invalid label');
+    return { to: collection, amount, body: beginCell().storeUint(0, 32).storeStringTail(label).endCell() };
+}
+```
+
+### Raise the bid
+
+Use `{ to: domain, amount: bid }` with the domain contract address and at least the [next minimum bid](/web3/dns/reference#subsequent-bids-and-refunds). Omit `body`.
+
+### Start an auction for an expired domain
+
+Check [eligibility](/web3/dns/expired#check-whether-the-domain-is-eligible) and attach the first bid to a [release request](/web3/dns/reference#release-requests).
+
+```ts title="dns.ts, third snippet"
+export function release(to: Address, amount: bigint): Action {
+    return { to, amount, body: beginCell().storeUint(0x4ed14b65, 32).storeUint(0, 64).endCell() };
+}
+```
+
+### Renew a domain
+
+[Verify ownership](/web3/dns/renew#check-the-owner-and-expiration-date) first. During bidding the contract treats an empty message as a bid.
+
+Set `topUp` to the [renewal amount](/web3/dns/reference#actions-that-renew-a-domain) in nanograms. Repeating a successful renewal sends funds to the contract again.
+
+### Set or remove a record
+
+The owner can [change a record](/web3/dns/reference#record-and-content-changes) by attaching a reference to its value. The following function changes the [payment address](/web3/dns/reference#wallet-and-contract-addresses).
+
+<Callout type="caution">
+  A wrong address can redirect payments. Verify the address with the payee and call [`parseAddress`](#check-the-network-and-destination) to get `recipient` before signing. Pass `null` only to [remove the record](/web3/dns/manage#remove-a-record).
+</Callout>
+
+```ts title="dns.ts, fourth snippet"
+export function setWallet(to: Address, amount: bigint, recipient: Address | null): Action {
+    const body = beginCell().storeUint(0x4eb1f0f9, 32).storeUint(0, 64).storeBuffer(sha256_sync('wallet'));
+    if (recipient !== null) {
+        if (!isSupportedAddress(recipient)) throw new Error('Invalid recipient');
+        const record = beginCell().storeUint(0x9fd3, 16).storeAddress(recipient).storeUint(0, 8);
+        body.storeRef(record);
+    }
+    return { to, amount, body: body.endCell() };
+}
+```
+
+## 3. Prepare the TON Connect request \[#prepare-the-ton-connect-request]
+
+The following function checks that the destination is on the basechain and marks it as bounceable. It encodes any message body as a base64 [Bag of Cells](/foundations/serialization/boc). The [request](/applications/ton-connect/how-to/send-transaction) includes the sender's raw address and expires in three minutes.
+
+```ts title="dns.ts, fifth snippet"
+export function prepare({ account }: ITonConnect, { to, amount, body }: Action): SendTransactionRequest {
+    if (account?.chain !== '-3') throw new Error('Connect a testnet wallet');
+    const validAmount = typeof amount === 'bigint' && amount > 0n && amount < 2n ** 120n;
+    if (!validAmount) throw new Error('Invalid amount');
+    const validDestination = Address.isAddress(to) && to.workChain === 0;
+    if (!validDestination) throw new Error('Invalid destination');
+    const address = to.toString({ testOnly: true, bounceable: true });
+    const messages = [{ address, amount: amount.toString(), payload: body?.toBoc().toString('base64') }];
+    return { network: '-3', from: account.address, validUntil: Math.floor(Date.now() / 1000) + 180, messages };
+}
+```
+
+## 4. Request approval in the wallet \[#request-approval-in-the-wallet]
+
+The following function checks the request before asking the connected wallet to sign it.
+
+<Callout type="caution">
+  Signing can transfer funds or change a domain's records. Cancel unless the wallet shows testnet, the intended destination and the correct amount.
+</Callout>
+
+```ts title="dns.ts, final snippet"
+export async function sendDns(client: ITonConnect, build: () => Action) {
+    let request: SendTransactionRequest | undefined;
+    try {
+        request = prepare(client, build());
+        const { boc } = await client.sendTransaction(request);
+        if (typeof boc !== 'string') throw new Error('Invalid wallet response');
+        const { info } = loadMessage(Cell.fromBase64(boc).beginParse());
+        const matchesWallet = info.type === 'external-in' && info.dest.toRawString() === request.from?.toLowerCase();
+        if (!matchesWallet) throw new Error('Unexpected wallet message');
+        return { status: 'submitted', boc } as const;
+    } catch (error) {
+        if (!request) return { status: 'invalid', error } as const;
+        if (error instanceof UserRejectsError) return { status: 'rejected' } as const;
+        return { status: 'unknown', error } as const;
+    }
+}
+```
+
+Use one of the following calls in the app's async event handler. Pass the connected TON Connect instance as `client`.
+
+For an [opening bid](#start-a-new-auction), pass the label and bid amount:
+
+```ts
+const result = await sendDns(client, () => register(label, bid));
+```
+
+To [start an auction for an expired domain](#start-an-auction-for-an-expired-domain), send a release request to the domain contract:
+
+```ts
+const result = await sendDns(client, () => release(domain, bid));
+```
+
+To [renew a domain](#renew-a-domain), send `topUp` without a message body:
+
+```ts
+const result = await sendDns(client, () => ({ to: domain, amount: topUp }));
+```
+
+## 5. Verify the change on the blockchain \[#verify-the-change-on-the-blockchain]
+
+Check `result.status` after the [wallet request](#request-approval-in-the-wallet).
+
+- An `invalid` result means the script stopped before sending a wallet request. Correct the reported error.
+- A `rejected` result means the user declined the request.
+- For `unknown`, check the error and the wallet's history _before_ retrying. A [repeat registration](/web3/dns/reference#registration-and-initialization) still costs [fees](/foundations/fees).
+- For `submitted`, `result.boc` contains an [external message](/foundations/messages/external-in) addressed to the connected wallet. This alone does not confirm the change.
+
+After submission, always [check the receiving transaction](/onboarding/explorers#check-a-transfer) for errors. On success, read the [auction or renewal state](/web3/dns/reference#domain-get-methods) or [verify the record](/web3/dns/manage#verify-the-result-in-an-application).

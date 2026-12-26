@@ -16,46 +16,64 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 
 // Node.js
-import { existsSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
 // Common utils
 import {
   ansiYellow,
-  composeSuccess,
+  createCheckReporter,
   composeWarning,
   composeError,
   composeErrorList,
-  prefixWithSlash,
   getConfig,
-  getNavLinksSet,
+  getContentFiles,
+  getRepoFiles,
+  loadContent,
   getRedirects,
-  $,
-  findUnignoredFiles,
+  expandRedirects,
+  matchRedirect,
 } from './common.mjs';
 
 /**
  * Types
- * @typedef {import('./common.mjs').DocsConfig} DocsConfig
+ * @typedef {ReadonlyMap<string, string>} Routes
+ * @typedef {{ok: boolean; trace: string[]; special?: string}} Destination
+ * @typedef {import('./common.mjs').Redirect} Redirect
  * @typedef {import('./common.mjs').Sidebars} Sidebars
  * @typedef {import('./common.mjs').SidebarItem} SidebarItem
  * @typedef {import('./common.mjs').CheckResult} CheckResult
  */
 
+/** @param files {string[]} */
+const getRoutes = (files) => {
+  const { pages } = getContentFiles(files);
+  const source = loadContent(pages);
+  return new Map(source.getPages().map((page) => [page.url, 'content/' + page.path]));
+};
+
+/** @param path {string} */
+const pathname = (path) => path.replace(/[?#].*$/, '');
+
 /**
  * Check that all sources in the redirects array are unique,
  * don't point to themselves, and don't override the existing structure paths
  *
- * @param config {Readonly<DocsConfig>} Local vercel.json configuration
+ * @param redirects {Redirect[]}
+ * @param routes {Routes}
  * @return {CheckResult}
  */
-const checkUnique = (config) => {
-  const redirects = getRedirects(config);
-  const redirectSources = redirects.map((it) => it.source);
-  const duplicates = redirectSources.filter(
-    (source, index) => redirectSources.indexOf(source) !== index,
-  );
+const checkUnique = (redirects, routes) => {
+  /** @type {Set<string>} */
+  const seen = new Set();
+  const duplicates = [];
+  for (const { source } of redirects) {
+    const pattern = source.replace(/:[A-Za-z]\w*/g, ':param');
+    if (seen.has(pattern)) duplicates.push(source);
+    seen.add(pattern);
+  }
   /** @type string[] */
   const errors = [];
   if (duplicates.length !== 0) {
@@ -67,10 +85,8 @@ const checkUnique = (config) => {
       ),
     );
   }
-  /** @param src {string} */
-  const fmt = (src) => prefixWithSlash(src).replace(/#.*$/, '').replace(/\?.*$/, '');
   const loops = redirects
-    .filter((it) => fmt(it.source) == fmt(it.destination))
+    .filter((it) => pathname(it.source.replace(/\(\.\+\)/g, '')) === pathname(it.destination))
     .map((it) => it.source);
   if (loops.length !== 0) {
     errors.push(
@@ -81,8 +97,14 @@ const checkUnique = (config) => {
       ),
     );
   }
-  const navLinks = getNavLinksSet();
-  const navOverrides = redirectSources.filter((it) => navLinks.has(fmt(it)));
+  const paths = [...routes.keys()];
+  const navOverrides = redirects
+    .filter((it) =>
+      it.source.includes('/:')
+        ? paths.some((path) => matchRedirect(it, path) !== undefined)
+        : routes.has(pathname(it.source)),
+    )
+    .map((it) => it.source);
   if (navOverrides.length !== 0) {
     errors.push(
       composeErrorList(
@@ -115,205 +137,156 @@ const checkUnique = (config) => {
   return { ok: true };
 };
 
+/** @param path {string} */
+const specialDestination = (path) => {
+  // Links
+  if (/^https?:\/\//i.test(path)) {
+    if (path.includes('github.com/ton-blockchain/docs/issues')) return 'issues';
+    if (path.startsWith('https://github.com/') || path.startsWith('https://gist.github.com/'))
+      return 'otherGithubLinks';
+    if (path.startsWith('https://en.wikipedia.org/')) return 'wikiLinks';
+    if (path.startsWith('https://old-docs.ton.org/')) return 'olderDocs';
+    return 'otherExternalLinks';
+  }
+  // TODOs
+  if (path.startsWith('TODO')) return 'todos';
+  // Explicit 404s
+  if (path === '/404') return 'notFound';
+  // Auto-generated LLMs index
+  if (path === '/llms.txt') return 'llms';
+};
+
 /**
- * Check that all destinations in the redirects array point to existing files
- *
- * @param config {Readonly<DocsConfig>} Local vercel.json configuration
- * @return {CheckResult}
+ * @param path {string}
+ * @param redirects {Redirect[]}
  */
-const checkExist = (config) => {
-  // All redirects
-  const redirects = getRedirects(config);
+const findRedirect = (path, redirects) => {
+  for (const redirect of redirects) {
+    const next = matchRedirect(redirect, path);
+    if (next !== undefined) return next;
+  }
+};
 
+/**
+ * Recursively look for the destination up to N times deep.
+ * After that, the search function should forcibly terminate
+ * and produce an error with a complete trace.
+ *
+ * This is tied to the limitations of the documentation framework.
+ * DO NOT INCREASE without prior testing. Or ever.
+ */
+const maxRecursionLevelPerRedirect = 3;
+
+/**
+ * @param path {string}
+ * @param redirects {Redirect[]}
+ * @param routes {Routes}
+ * @param trace {string[]}
+ * @returns {Destination}
+ */
+const pathFindWithTrace = (path, redirects, routes, trace = []) => {
+  if (trace.length >= maxRecursionLevelPerRedirect) {
+    return {
+      ok: false,
+      trace: trace.concat(`Recursed too deep already, skipping: ${path}`),
+    };
+  }
+  const url = pathname(path);
+  const special = specialDestination(url);
+  if (special) {
+    return {
+      ok: true,
+      special,
+      trace: trace.concat(`The destination is special, skipping: ${path}`),
+    };
+  }
+  if (url === '/') {
+    return {
+      ok: true,
+      trace: trace.concat(`The destination is a home page, skipping: ${path}`),
+    };
+  }
+  const file = routes.get(url);
+  if (file) {
+    return {
+      ok: true,
+      trace: trace.concat(`Found a file under the destination: ${path} → ${file}`),
+    };
+  }
+  // None, need to look in redirect sources or bail.
+  const next = findRedirect(url, redirects);
+  if (next !== undefined) return pathFindWithTrace(next, redirects, routes, trace.concat(path));
+  return {
+    ok: false,
+    trace: trace.concat(`No file nor a deeper redirect found for this destination: ${path}`),
+  };
+};
+
+/**
+ * @param paths {Iterable<string>}
+ * @param redirects {Redirect[]}
+ * @param routes {Routes}
+ * @param [suffix] {RegExp}
+ */
+const findMissingSources = (paths, redirects, routes, suffix) => {
+  const missing = [];
+  for (const path of paths) {
+    if (routes.has(path)) continue;
+    let dest = findRedirect(path, redirects);
+    if (dest === undefined && suffix?.test(path)) {
+      const directory = path.replace(suffix, '') || '/';
+      if (routes.has(directory)) continue;
+      dest = findRedirect(directory, redirects);
+    }
+    if (dest === undefined) {
+      missing.push(path);
+      continue;
+    }
+    const result = pathFindWithTrace(dest, redirects, routes);
+    if (!result.ok) missing.push([path, ...result.trace].join('\n  → '));
+  }
+  return missing;
+};
+
+/** @param results {Destination[]} */
+const reportDestinations = (results) => {
+  if (process.env.DEBUG === 'true') {
+    for (const result of results) console.log(result);
+  }
   // Tracking found special destinations
-  const specialDestinationsExist = {
-    todos: false,
-    notFound: false,
-    issues: false,
-    olderDocs: false,
-    otherGithubLinks: false,
-    wikiLinks: false,
-    eolWildcards: false,
-    otherExternalLinks: false,
-  };
-
-  /**
-   * @param path {string}
-   * @returns boolean
-   */
-  const pathIsSpecial = (path) => {
-    // Links
-    if (path.startsWith('http')) {
-      if (path.includes('github.com/ton-blockchain/docs/issues')) {
-        specialDestinationsExist.issues = true;
-      } else if (
-        path.startsWith('https://github.com/') ||
-        path.startsWith('https://gist.github.com/')
-      ) {
-        specialDestinationsExist.otherGithubLinks = true;
-      } else if (path.startsWith('https://en.wikipedia.org/')) {
-        specialDestinationsExist.wikiLinks = true;
-      } else if (path.startsWith('https://old-docs.ton.org/')) {
-        specialDestinationsExist.olderDocs = true;
-      } else {
-        specialDestinationsExist.otherExternalLinks = true;
-      }
-      return true;
-    }
-    // TODOs
-    if (path.startsWith('TODO')) {
-      specialDestinationsExist.todos = true;
-      return true;
-    }
-    // Explicit 404s
-    if (path === '/404') {
-      specialDestinationsExist.notFound = true;
-      return true;
-    }
-    // End-of-line wildcard redirects
-    if (path.endsWith('/:slug*')) {
-      specialDestinationsExist.eolWildcards = true;
-      return true;
-    }
-    // Auto-generated LLMs index
-    if (path === '/llms.txt') {
-      return true;
-    }
-    // Otherwise
-    return false;
-  };
-
-  /**
-   * @param path {string}
-   * @returns {{ files: 'one'; path: string } | { files: 'many'; paths: string[] } | { files: 'none' }}
-   */
-  const pathFindFiles = (path) => {
-    const cleanedPath = path.replace(/^\/+/, '').replace(/#.*$/, '').replace(/\?.*$/, '');
-    const relPath = cleanedPath === '' ? 'content' : `content/${cleanedPath}`;
-    const existingFiles = [`${relPath}/index.mdx`, `${relPath}.mdx`, `${relPath}`].filter(
-      (it) => existsSync(it) && statSync(it).isFile(),
-    );
-
-    if (existingFiles.length === 0) {
-      return { files: 'none' };
-    }
-    if (existingFiles.length === 1) {
-      return { files: 'one', path: existingFiles[0] };
-    }
-    return { files: 'many', paths: existingFiles };
-  };
-
-  /**
-   * Recursively look for the destination up to N times deep.
-   * After that, the search function should forcibly terminate
-   * and produce an error with a complete trace.
-   *
-   * This is tied to the limitations of the documentation framework.
-   * DO NOT INCREASE without prior testing. Or ever.
-   */
-  const maxRecursionLevelPerRedirect = 3;
-
-  /**
-   * @param path {string}
-   * @param attemptsLeft {number}
-   * @param trace {string[]}
-   * @returns {{ ok: boolean; trace: string[] }}
-   */
-  const pathFindWithTrace = (path, attemptsLeft, trace) => {
-    if (attemptsLeft > 3) {
-      return {
-        ok: false,
-        trace: trace.concat(
-          `Cannot have redirects more than 3 levels deep, received: ${attemptsLeft}`,
-        ),
-      };
-    }
-    if (attemptsLeft <= 0) {
-      return {
-        ok: false,
-        trace: trace.concat(`Recursed too deep already, skipping: ${path}`),
-      };
-    }
-    if (pathIsSpecial(path)) {
-      return {
-        ok: true,
-        trace: trace.concat(`The destination is special, skipping: ${path}`),
-      };
-    }
-    if (path === '/') {
-      return {
-        ok: true,
-        trace: trace.concat(`The destination is a home page, skipping: ${path}`),
-      };
-    }
-    const foundFiles = pathFindFiles(path);
-    if (foundFiles.files === 'one') {
-      return {
-        ok: true,
-        trace: trace.concat(`Found a file under the destination: ${path} → ${foundFiles.path}`),
-      };
-    }
-    if (foundFiles.files === 'many') {
-      return {
-        ok: false,
-        trace: trace.concat(
-          `Multiple files found under the same destination: ${path} → ${foundFiles.paths.join(', ')}`,
-        ),
-      };
-    }
-    // None, need to look in redirect sources or bail.
-    const redirectSource = redirects.find((it) => it.source === path.replace(/#.*$/, ''));
-    if (!redirectSource) {
-      return {
-        ok: false,
-        trace: trace.concat(`No file nor a deeper redirect found for this destination: ${path}`),
-      };
-    }
-    // Otherwise, perform the next iteration with the new destination path.
-    return pathFindWithTrace(redirectSource.destination, attemptsLeft - 1, trace.concat(path));
-  };
-
-  // Main part
-  const uniqDests = [...new Set(redirects.map((it) => it.destination))];
-  const processedDests = uniqDests.map((it) =>
-    pathFindWithTrace(it, maxRecursionLevelPerRedirect, []),
-  );
-  const invalidatedTraces = processedDests
-    .filter((it) => {
-      if (process.env.DEBUG && process.env.DEBUG === 'true') {
-        console.log(it);
-      }
-      // Trace must be non-zero
-      return !it.ok && it.trace.length !== 0;
-    })
-    .map((it) => it.trace);
-  if (specialDestinationsExist.issues) {
+  const special = new Set(results.map((it) => it.special));
+  if (special.has('issues')) {
     console.log(composeWarning('Found GitHub docs repo issue destinations!'));
   }
-  if (specialDestinationsExist.todos) {
+  if (special.has('todos')) {
     console.log(composeWarning('Found TODO-prefixed destinations!'));
   }
-  if (specialDestinationsExist.notFound) {
+  if (special.has('notFound')) {
     console.log(composeWarning('Found explicit 404 destinations!'));
   }
-  if (specialDestinationsExist.olderDocs) {
+  if (special.has('olderDocs')) {
     console.log(composeWarning('Found destinations that point to old-docs.ton.org!'));
   }
   // NOTE: this and other special destinations are not currently needed, but their checks must be required in the future.
-  // if (specialDestinationsExist.otherExternalLinks) {
+  // if (special.has('otherExternalLinks')) {
   //   console.log(composeWarning('Found third-party URLs outside of GitHub or English Wikipedia!'));
   // }
+};
+
+/**
+ * Check that all destinations in the redirects array point to existing files
+ *
+ * @param results {Destination[]}
+ * @return {CheckResult}
+ */
+const checkExist = (results) => {
+  const invalidatedTraces = results.filter((it) => !it.ok).map((it) => it.trace.join('\n  → '));
   if (invalidatedTraces.length !== 0) {
     return {
       ok: false,
       error: composeErrorList(
         'Unreachable or nonexistent redirect destinations found:',
-        invalidatedTraces.map((it) => {
-          if (it.length === 1) {
-            return it.join('');
-          }
-          return it.slice(0, -1).join('\n  → ') + '\n  → ' + it.slice(-1).join('');
-        }),
+        invalidatedTraces,
         'Some redirect destinations in vercel.json do not exist or are unreachable!',
       ),
     };
@@ -322,52 +295,44 @@ const checkExist = (config) => {
   return { ok: true };
 };
 
-/**
- * Check redirects against the previous TON Documentation URLs.
- * Ensures that old routes point to new files or even anchors.
- *
- * @param config {Readonly<DocsConfig>} Parsed vercel.json configuration
- * @return {Promise<CheckResult>}
- */
-const checkPrevious = async (config) => {
+const readPreviousLinks = async () => {
   // 1. Take the sidebars.js module from the previous TON Docs
   const sidebarsPath = join('scripts', 'sidebars');
   if (!existsSync(join(sidebarsPath, 'sidebars.js'))) {
-    return {
-      ok: false,
-      error: composeError(`sidebars.js was not found in ${sidebarsPath}`),
-    };
+    throw new Error(`sidebars.js was not found in ${sidebarsPath}`);
   }
   /** @type Readonly<Sidebars> */
   const sidebarsModule = Object.freeze((await import('./sidebars/sidebars.js')).default);
   // 2. Process sidebars.js and extract all URLs
   const sidebarsKeys = Object.keys(sidebarsModule);
-  /** @type string[] */
-  const prevLinks = [];
+  /** @type {Set<string>} */
+  const prevLinks = new Set();
+  /** @param path {string} */
+  const add = (path) => prevLinks.add('/' + pathname(path).replace(/^\/+/, ''));
   sidebarsKeys.forEach((key) => {
     const sidebar = sidebarsModule[key];
     /** @param sb {SidebarItem} */
     const processItem = (sb) => {
       if (typeof sb === 'string') {
-        prevLinks.push(prefixWithSlash(sb));
+        add(sb);
         return;
       }
       switch (sb.type) {
         case 'doc':
         case 'ref':
-          prevLinks.push(prefixWithSlash(sb.id));
+          add(sb.id);
           break;
         case 'link':
           if (sb.href.startsWith('/') || !sb.href.startsWith('http')) {
-            prevLinks.push(prefixWithSlash(sb.href));
+            add(sb.href);
           }
           break;
         case 'category':
           if (sb.link) {
             if (sb.link.type === 'doc') {
-              prevLinks.push(prefixWithSlash(sb.link.id));
+              add(sb.link.id);
             } else if (sb.link.type === 'generated-index' && sb.link.slug) {
-              prevLinks.push(prefixWithSlash(sb.link.slug));
+              add(sb.link.slug);
             }
           }
           sb.items.forEach(processItem);
@@ -381,27 +346,27 @@ const checkPrevious = async (config) => {
     sidebar.forEach(processItem);
   });
 
-  // 3. Process meta.json and content/ and compare their structure and redirects to old links
-  const currLinks = getNavLinksSet();
-  const prevOnlyLinks = prevLinks.filter((it) => !currLinks.has(it));
-  if (prevOnlyLinks.length === 0) {
-    return { ok: true };
-  }
+  return prevLinks;
+};
 
-  const redirectSources = getRedirects(config).map((it) => prefixWithSlash(it.source));
-  const missingSources = prevOnlyLinks.filter(
-    (it) =>
-      [it, it.replace(/\/index$/, ''), it.replace(/\/README$/, '')].some((variant) =>
-        redirectSources.includes(variant),
-      ) === false,
-  );
+/**
+ * Check redirects against the previous TON Documentation URLs.
+ * Ensures that old routes point to new files or even anchors.
+ *
+ * @param redirects {Redirect[]}
+ * @param routes {Routes}
+ * @param prevLinks {Set<string>}
+ * @return {CheckResult}
+ */
+const checkPrevious = (redirects, routes, prevLinks) => {
+  const missingSources = findMissingSources(prevLinks, redirects, routes, /\/(index|README)$/);
   if (missingSources.length !== 0) {
     return {
       ok: false,
       error: composeErrorList(
         'Missing pages or redirects for the following URLs:',
         missingSources,
-        'Some URLS in the previous TON Documentation do not have corresponding pages or redirect sources in vercel.json!',
+        'Some URLs in the previous TON Documentation do not have corresponding pages or valid redirects in vercel.json!',
       ),
     };
   }
@@ -410,62 +375,52 @@ const checkPrevious = async (config) => {
   return { ok: true };
 };
 
+const readUpstreamRoutes = () => {
+  /** @param args {string[]} */
+  const git = (...args) => {
+    const result = spawnSync('git', args, { encoding: 'utf8', timeout: 600_000 });
+    if (result.status !== 0)
+      throw result.error ?? new Error(result.stderr.trim() || 'Cannot read origin/main.');
+    return result.stdout;
+  };
+  const origin = git('config', '--get', 'remote.origin.url').trim();
+  const repo = mkdtempSync(join(tmpdir(), 'ton-docs-'));
+  try {
+    git(
+      'clone',
+      '--quiet',
+      '--bare',
+      '--depth=1',
+      '--filter=blob:none',
+      '--branch',
+      'main',
+      '--',
+      origin,
+      repo,
+    );
+    const files = git('-C', repo, 'ls-tree', '-rz', 'refs/heads/main', '--', 'content/')
+      .split('\0')
+      .filter((entry) => entry.startsWith('100'))
+      .map((entry) => entry.slice(entry.indexOf('\t') + 1));
+    return getRoutes(files);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+};
+
 /**
  * Check redirects against the upstream meta.json and content/ structure.
  * Ensures that changes made to the file structure in the PR
  * provide necessary redirects in case local links
  * deviated from the links on the main branch.
  *
- * @param localConfig {Readonly<DocsConfig>} Local vercel.json configuration
- * @return {Promise<CheckResult>}
+ * @param redirects {Redirect[]}
+ * @param routes {Routes}
+ * @param upstream {Routes}
+ * @return {CheckResult}
  */
-const checkUpstream = async (localConfig) => {
-  const findUnignoredMdxUpstream = () => {
-    const originCmd = $('git config --get remote.origin.url');
-    if (!originCmd.ok) return [];
-    const gitRepo = originCmd.out.trim();
-    const cwd = process.cwd();
-    const tmp = tmpdir();
-    const repo = join(tmp, 'ton-docs-1000');
-    const isCloned = existsSync(repo) && statSync(repo).isDirectory();
-    if (isCloned) {
-      process.chdir(repo); // NOTE: in another dir, restore the cwd
-      const fetchCmd = $('git fetch');
-      const pullCmd = $('git pull');
-      if (!fetchCmd.ok || !pullCmd.ok) {
-        process.chdir(cwd); // NOTE: restoring the cwd
-        return [];
-      }
-    } else {
-      const gitCmd = $(`git clone --depth=1 ${gitRepo} ${repo}`);
-      if (!gitCmd.ok) return [];
-      process.chdir(repo);
-    }
-    const files = findUnignoredFiles('mdx').map((it) => prefixWithSlash(it.replace(/\.mdx$/i, '')));
-    process.chdir(cwd); // NOTE: restoring the cwd
-    return files;
-  };
-
-  const upstreamNavLinks = Object.freeze(new Set(findUnignoredMdxUpstream()));
-  const localNavLinks = new Set([...getNavLinksSet()].map((it) => it.replace(/\/index$/, '')));
-
-  const upstreamOnlyLinks = [...upstreamNavLinks].filter(
-    (it) => !localNavLinks.has(it.replace(/\/index$/, '')),
-  );
-  if (upstreamOnlyLinks.length === 0) {
-    return { ok: true };
-  }
-
-  const redirectSources = getRedirects(localConfig).map((it) => prefixWithSlash(it.source));
-  const eolWildcards = redirectSources
-    .filter((it) => it.endsWith('/:slug*'))
-    .map((it) => it.replace(/\/:slug\*$/, ''));
-  const missingSources = upstreamOnlyLinks.filter(
-    (it) =>
-      !redirectSources.includes(it) &&
-      !redirectSources.includes(it.replace(/\/index$/, '')) &&
-      !eolWildcards.some((w) => it.startsWith(w)),
-  );
+const checkUpstream = (redirects, routes, upstream) => {
+  const missingSources = findMissingSources(upstream.keys(), redirects, routes);
   if (missingSources.length !== 0) {
     return {
       ok: false,
@@ -473,7 +428,7 @@ const checkUpstream = async (localConfig) => {
         'Missing pages or redirects for the following upstream URLs:',
         missingSources,
         [
-          'Local vercel.json does not have corresponding pages or redirect sources for some URLs in the upstream meta.json and content/ structure!',
+          'Some upstream URLs do not have corresponding pages or valid redirects in vercel.json!',
           `${ansiYellow('How to fix:')} if you did not rename, move, or delete any pages in meta.json files or content/ directory, merge the latest main branch into your branch. Otherwise, add necessary redirects pointing to existing pages.`,
         ].join('\n'),
       ),
@@ -485,11 +440,12 @@ const checkUpstream = async (localConfig) => {
 };
 
 const main = async () => {
-  const config = getConfig();
   console.log(); // intentional break
 
   // Environment variables
-  const allowNet = Boolean(process.env.ALLOW_NET ?? false);
+  const allowNet = !['', '0', 'false', 'off', 'no'].includes(
+    process.env.ALLOW_NET?.trim().toLowerCase() ?? '',
+  );
 
   // Running either one check or all checks
   const rawArgs = process.argv.slice(2);
@@ -499,52 +455,57 @@ const main = async () => {
   const argUpstream = rawArgs.includes('upstream'); // sources cover upstream meta.json and content/ structure
   const args = [argUnique, argExist, argPrevious, argUpstream];
   const shouldRunAll = args.every((it) => it) || args.every((it) => !it);
-  let errored = false;
+  const upstreamTitle =
+    '🏁 Checking redirects against the upstream meta.json and content/ structure...';
+  const skipped = 'Skipped: ALLOW_NET env variable is unset, empty, or disabled.';
+  if (!allowNet && argUpstream && !argUnique && !argExist && !argPrevious) {
+    console.log(upstreamTitle);
+    console.log(skipped);
+    return;
+  }
 
-  /**
-   * @param res {CheckResult}
-   * @param rawSuccessMsg {string}
-   */
-  const handleCheckResult = (res, rawSuccessMsg) => {
-    if (!res.ok) {
-      errored = true;
-      console.log(res.error);
-    } else {
-      console.log(composeSuccess(rawSuccessMsg));
-    }
-    if (shouldRunAll) {
-      console.log(); // intentional break
-    }
-  };
+  const redirects = expandRedirects(getRedirects(getConfig()));
+  const routes = getRoutes(getRepoFiles('content'));
+
+  const handleCheckResult = createCheckReporter(shouldRunAll);
 
   if (shouldRunAll || argUnique) {
     console.log('🏁 Checking the uniqueness of redirect sources in vercel.json...');
-    handleCheckResult(checkUnique(config), 'All sources are unique.');
+    handleCheckResult(checkUnique(redirects, routes), 'All sources are unique.');
   }
 
   if (shouldRunAll || argExist) {
     console.log('🏁 Checking the existence of redirect destinations in vercel.json...');
-    handleCheckResult(checkExist(config), 'All non-TODO, local destinations exist.');
+    // Only concrete paths can be checked against the filesystem.
+    const uniqDests = new Set(redirects.map((it) => it.destination));
+    const results = [...uniqDests]
+      .filter((path) => !pathname(path).includes('/:'))
+      .map((path) => pathFindWithTrace(path, redirects, routes));
+    reportDestinations(results);
+    handleCheckResult(checkExist(results), 'All non-TODO, local destinations exist.');
   }
 
   if (shouldRunAll || argPrevious) {
     console.log('🏁 Checking redirects against the previous TON Documentation...');
-    handleCheckResult(await checkPrevious(config), 'Full coverage.');
+    handleCheckResult(
+      checkPrevious(redirects, routes, await readPreviousLinks()),
+      'Full coverage.',
+    );
   }
 
   if (shouldRunAll || argUpstream) {
-    console.log('🏁 Checking redirects against the upstream meta.json and content/ structure...');
+    console.log(upstreamTitle);
     if (allowNet) {
-      handleCheckResult(await checkUpstream(config), 'Full coverage.');
+      handleCheckResult(checkUpstream(redirects, routes, readUpstreamRoutes()), 'Full coverage.');
     } else {
-      console.log('Skipped: ALLOW_NET env variable is unset or empty.');
+      console.log(skipped);
     }
-  }
-
-  // In case of errors, exit with code 1
-  if (errored) {
-    process.exit(1);
   }
 };
 
-await main();
+try {
+  await main();
+} catch (error) {
+  console.log(composeError(error instanceof Error ? error.message : String(error)));
+  process.exitCode = 1;
+}

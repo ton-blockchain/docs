@@ -1,0 +1,59 @@
+---
+title: "QUIC in TON"
+sidebarTitle: "QUIC"
+pageKind: "explanation"
+---
+
+[QUIC](https://en.wikipedia.org/wiki/QUIC) is a general-purpose transport layer network protocol. A QUIC connection runs over [UDP](https://en.wikipedia.org/wiki/User_Datagram_Protocol) and carries independent streams. Each stream delivers bytes reliably and in order. If a packet is lost during one download, the others can continue.
+
+[TON nodes](/nodes/overview) use QUIC to exchange messages and download [blocks](/foundations/proofs/overview#more-about-blocks).
+
+<Callout type="note">
+  The [validator node](/nodes/overview#validator-node) replaced [RLDP2](/foundations/network/rldp) with QUIC in [TON v2026.11](https://github.com/ton-blockchain/ton/blob/v2026.11/Changelog.md#202611-update). The Go proxies for [TON Sites](/web3/sites/overview) and the [TON Storage](/web3/storage/overview) client still use RLDP2.
+</Callout>
+
+## Peer selection
+
+Nodes that exchange [blocks](/foundations/proofs/overview#more-about-blocks) for a [shard](/foundations/shards) form a group called an _overlay_. The validator node sends [overlay messages and queries](https://github.com/ton-blockchain/ton/blob/v2026.12/overlay/overlay-manager.cpp#L379-L400) over QUIC.
+
+To download a block, a node [chooses a neighbor](https://github.com/ton-blockchain/ton/blob/v2026.12/validator/full-node-shard.cpp#L471-L483) in the shard's public overlay. If no suitable neighbor is available, the node asks the overlay for a random peer.
+
+An [ADNL address](/foundations/network/adnl#adnl-address) identifies a peer by its public key. If the node lacks the peer's [address list](/foundations/network/adnl#neighbor-tables), it can query the [distributed hash table (DHT)](/foundations/network/dht#value-lookup-by-key) using [ADNL over UDP](/foundations/network/adnl-udp). The node [determines](https://github.com/ton-blockchain/ton/blob/v2026.12/adnl/adnl-address-list.cpp#L179-L193) the IP address and port for QUIC from that list.
+
+## Peer authentication
+
+QUIC uses [TLS 1.3](https://www.rfc-editor.org/rfc/rfc9001.html#section-4.2) to secure the connection. For [HTTPS](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.2), a browser typically checks a certificate chain that binds the site's public key to its domain name.
+
+TON nodes exchange [raw Ed25519 public keys](https://www.rfc-editor.org/rfc/rfc7250.html) during the TLS handshake. Each node proves that it holds the corresponding private key. The initiator derives an [ADNL address](/foundations/network/adnl#adnl-address) from the peer's public key. If the address differs from the expected one, the initiator [rejects the connection](https://github.com/ton-blockchain/ton/blob/v2026.12/quic/quic-sender.cpp#L577-L600).
+
+## Messages and streams
+
+The following QUIC objects are defined in [Type Language (TL)](https://core.telegram.org/mtproto/TL), each with a single `data` field for the payload bytes:
+
+```tl
+quic.message data:bytes = quic.Request;
+quic.query data:bytes = quic.Request;
+quic.answer data:bytes = quic.Response;
+```
+
+The sender serializes the object and writes it to a [stream](https://www.rfc-editor.org/rfc/rfc9000.html#section-2):
+
+- For a one-way message, the sender normally writes `quic.message` to a unidirectional stream. QUIC acknowledges delivery without an application reply.
+- For a query, the sender writes `quic.query` to a new bidirectional stream. The peer returns `quic.answer` on the same stream. The stream ID identifies the query even if answers arrive out of order.
+
+## Block download between nodes
+
+A TON node that knows a [block's ID](/foundations/proofs/overview#more-about-blocks) can request the block and its [proof](/foundations/proofs/overview) from a peer in the [shard's public overlay](#peer-selection).
+
+1. The node serializes a [`tonNode.downloadBlockFull` request](https://github.com/ton-blockchain/ton/blob/v2026.12/validator/net/download-block-new.cpp#L131-L134) with the block ID.
+1. The [overlay manager](https://github.com/ton-blockchain/ton/blob/v2026.12/overlay/overlay-manager.cpp#L379-L384) prefixes the request with `overlay.query`, which contains the overlay ID. The node sends the result in [`quic.query`](#messages-and-streams).
+1. The peer uses the overlay ID to route the request to the shard's handler, which looks up the block and proof.
+1. The peer returns [`quic.answer`](#messages-and-streams) on the same stream. If the block or proof is unavailable, the payload is `tonNode.dataFullEmpty`.
+
+A successful reply carries the block ID, proof, and compressed block in [`tonNode.dataFullCompressedV2`](https://github.com/ton-blockchain/ton/blob/v2026.12/validator/full-node-serializer.cpp#L32-L46). The receiver also accepts [earlier reply formats](https://github.com/ton-blockchain/ton/blob/v2026.12/tl/generate/scheme/ton_api.tl#L360-L363), including `tonNode.dataFull` for uncompressed blocks.
+
+For a shardchain block, the peer can supply a _proof link_ — proof without validator signatures. However, [masterchain](/foundations/glossary#masterchain) blocks require full proofs.
+
+<Callout type="note">
+  The receiving node **must** verify the block even after [authenticating the peer](#peer-authentication). It decompresses the block if needed and checks its file hash, then checks the block ID and validates the proof or proof link.
+</Callout>

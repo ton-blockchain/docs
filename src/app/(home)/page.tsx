@@ -10,6 +10,7 @@ import {
   Coins,
   FileCodeCorner,
   Fuel,
+  Globe,
   Image,
   LifeBuoy,
   MessageCircleCode,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react';
 import { ActonToolchain } from '@/components/ui/acton-toolchain';
 import { CopyPromptButton } from '@/components/ui/copy-prompt-button';
+import { DeveloperUpdates } from '@/components/ui/developer-updates';
 
 export const dynamic = 'force-static';
 export const revalidate = false;
@@ -109,7 +111,7 @@ const paths: Path[] = [
       { title: 'Overview of TON and the documentation', href: '/start-here' },
       { title: 'Create a TON wallet', href: '/onboarding/wallet-apps/web' },
       { title: 'Read blockchain data with explorers', href: '/onboarding/explorers' },
-      { title: 'Enable TON for agents with @ton/mcp', href: '/onboarding/ai/mcp' },
+      { title: 'Enable TON for agents with AI skills', href: '/onboarding/ai#ai-skills' },
     ],
   },
   {
@@ -154,6 +156,19 @@ const paths: Path[] = [
     ],
   },
   {
+    title: 'Web3 services',
+    description: 'Publish websites, share files, and use payment channels.',
+    icon: Globe,
+    links: [
+      { title: 'Overview', href: '/web3/overview' },
+      { title: 'DNS', href: '/web3/dns/overview' },
+      { title: 'Storage', href: '/web3/storage/overview' },
+      { title: 'Proxy', href: '/web3/proxy/overview' },
+      { title: 'Sites', href: '/web3/sites/overview' },
+      { title: 'Payments', href: '/web3/payments/overview' },
+    ],
+  },
+  {
     title: 'APIs',
     description: 'Access TON data via hosted APIs or self-hosted options.',
     icon: CloudLightning,
@@ -162,6 +177,7 @@ const paths: Path[] = [
       { title: 'API v2: direct liteserver', href: '/api/v2/overview' },
       { title: 'API v3: indexed database', href: '/api/v3/overview' },
       { title: 'Streaming API: status updates', href: '/api/streaming/overview' },
+      { title: 'Webhook API: finalized events', href: '/api/webhooks/overview' },
       { title: 'Get API key', href: '/api/get-api-key' },
     ],
   },
@@ -177,7 +193,8 @@ const paths: Path[] = [
       // { title: 'JetBrains IDE plugin', href: '/contracts/ide/jetbrains' },
       // { title: 'VS Code extension', href: '/contracts/ide/vscode' },
       { title: 'Wallet contracts', href: '/contracts/standard/overview#wallets' },
-      { title: 'Jettons and NFTs', href: '/contracts/standard/overview#tokens' },
+      { title: 'Jettons', href: '/contracts/standard/tokens/jettons/overview' },
+      { title: 'NFTs', href: '/contracts/standard/tokens/nft/overview' },
       { title: 'Advanced techniques', href: '/contracts/overview#techniques' },
     ],
   },
@@ -209,18 +226,17 @@ const paths: Path[] = [
       { title: 'Registers', href: '/tvm/registers' },
     ],
   },
-  {
-    title: 'Blockchain foundations',
-    description: 'Learn all the ins and outs of the TON blockchain.',
-    icon: BrickWall,
-    links: [
-      { title: 'Overview', href: '/foundations/overview' },
-      { title: 'Addresses', href: '/foundations/addresses/overview' },
-      { title: 'Transaction fees', href: '/foundations/fees' },
-      { title: 'Config', href: '/foundations/config' },
-      { title: 'TL-B', href: '/foundations/tlb/overview' },
-    ],
-  },
+];
+
+const foundationLinks: QuickLink[] = [
+  { title: 'Overview', href: '/foundations/overview' },
+  { title: 'TL-B', href: '/foundations/tlb/overview' },
+  { title: 'Cells', href: '/foundations/serialization/cells' },
+  { title: 'Addresses', href: '/foundations/addresses/overview' },
+  { title: 'Messages and transactions', href: '/foundations/messages/overview' },
+  { title: 'Execution phases', href: '/foundations/phases' },
+  { title: 'Transaction fees', href: '/foundations/fees' },
+  { title: 'Blockchain configuration', href: '/foundations/config' },
 ];
 
 const support: Support[] = [
@@ -270,6 +286,14 @@ function QuickLinkRow({ title, href, external }: QuickLink) {
       <span>{title}</span>
       {arrow}
     </Link>
+  );
+}
+
+function renderQuickLink(link: QuickLink) {
+  return (
+    <li key={link.href}>
+      <QuickLinkRow {...link} />
+    </li>
   );
 }
 
@@ -407,24 +431,32 @@ export default function HomePage() {
             {paths.map(({ title, description, icon: Icon, links }) => (
               <div
                 key={title}
-                className="flex flex-col rounded-2xl border border-fd-border bg-fd-card p-6"
+                className="flex flex-col rounded-2xl border border-fd-border bg-fd-card p-6 sm:grid sm:row-span-3 sm:grid-rows-subgrid sm:gap-y-0"
               >
-                <div className="flex items-center gap-3">
-                  <Icon className="size-6 text-fd-primary" />
+                <div className="flex items-center gap-3 sm:self-start">
+                  <Icon className="size-6 shrink-0 text-fd-primary" />
                   <h3 className="text-lg font-semibold">{title}</h3>
                 </div>
                 <p className="mt-3 text-sm text-fd-muted-foreground">{description}</p>
-                <ul className="mt-4 flex flex-col gap-0.5">
-                  {links.map((link) => (
-                    <li key={link.href}>
-                      <QuickLinkRow {...link} />
-                    </li>
-                  ))}
-                </ul>
+                <ul className="mt-4 flex flex-col gap-0.5">{links.map(renderQuickLink)}</ul>
               </div>
             ))}
+            <div className="flex flex-col rounded-2xl border border-fd-border bg-fd-card p-6 sm:grid sm:col-span-2 sm:grid-cols-[auto_1fr] sm:gap-x-4">
+              <div className="flex items-center gap-3 sm:self-start">
+                <BrickWall className="size-6 shrink-0 text-fd-primary" />
+                <h3 className="text-lg font-semibold">Blockchain foundations</h3>
+              </div>
+              <p className="mt-3 text-sm text-fd-muted-foreground sm:mt-0 sm:self-center">
+                Learn how the TON blockchain works.
+              </p>
+              <ul className="mt-4 flex flex-col gap-0.5 sm:col-span-2 sm:grid sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-4 sm:gap-x-[calc(4rem+2px)]">
+                {foundationLinks.map(renderQuickLink)}
+              </ul>
+            </div>
           </div>
         </section>
+
+        <DeveloperUpdates />
 
         {/* troubleshooting */}
         <section className="mt-12 flex flex-col gap-4">

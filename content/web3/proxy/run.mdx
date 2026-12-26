@@ -1,0 +1,100 @@
+---
+title: "How to open a TON Site with a local proxy"
+sidebarTitle: "Open a TON Site"
+pageKind: "how-to"
+---
+
+A local [forward proxy](/web3/proxy/overview#forward-proxy) handles requests from a browser on the same computer. A single request with `curl` to a known TON Site checks the connection without changing the browser settings.
+
+## Prerequisites
+
+This guide uses [`tonutils-proxy` v1.8.3](https://github.com/xssnick/Tonutils-Proxy/releases/tag/v1.8.3) and Firefox, both on the 64-bit x86 Linux machine with [`curl`](https://curl.se/) and `sha256sum` accessible.
+
+Get a link and the expected page contents from the publisher. The proxy needs outbound access to TON liteservers at startup and UDP access to peers.
+
+## Start the local proxy
+
+<Callout type="caution">
+  The proxy writes private keys to [`config.json`](/web3/proxy/reference#configuration-file) in its working directory. Start in a new private directory to avoid sharing the keys or loading another application's settings.
+</Callout>
+
+Download and check the Linux binary. The last command starts the proxy only if the checksum matches.
+
+```bash
+umask 077
+mkdir ton-proxy && cd ton-proxy &&
+  curl -fL 'https://github.com/xssnick/Tonutils-Proxy/releases/download/v1.8.3/tonutils-proxy-cli-linux-amd64' -o tonutils-proxy &&
+  echo '8df4974e198db5c7de5883b6ec9b0d3e8e6fda90c0d42c8f6bc0164b9f94aa32  tonutils-proxy' | sha256sum --check - &&
+  chmod +x tonutils-proxy &&
+  ./tonutils-proxy -no-http
+```
+
+Check for `tonutils-proxy: OK` and then `Starting proxy server`. Leave the proxy running. It tries to listen on `127.0.0.1:8080` with [`-no-http`](/web3/proxy/reference#no-http) to block ordinary web traffic. Keep this listener local because it accepts requests without authentication.
+
+## Test the connection with `curl`
+
+In a second terminal, run the command that matches the publisher's link. The empty [`--noproxy`](https://curl.se/docs/manpage.html#--noproxy) list overrides local proxy exceptions for this request. Check for `200` and the expected contents within 60 seconds.
+
+### Open a site by domain name
+
+Replace `example.ton/docs/` with the domain and path from the publisher. The proxy looks up the [`site` record](/web3/dns/manage#point-the-domain-to-a-website) in TON DNS.
+
+```bash
+curl -i --noproxy "" --proxy http://127.0.0.1:8080 --max-time 60 'http://example.ton/docs/'
+```
+
+### Request a file by bag ID
+
+For a file in TON Storage, replace `<BAG_ID>` with the 64 hexadecimal digits of the [bag ID](/web3/storage/reference#bag-id). Use the file's path inside the bag.
+
+```bash
+curl -i --noproxy "" --proxy http://127.0.0.1:8080 --max-time 60 'http://<BAG_ID>.bag/index.html'
+```
+
+### Reach a server by ADNL address
+
+For a web server, replace `<ADDRESS>` with the [55-character ADNL address](/web3/proxy/reference#direct-addresses) from the publisher.
+
+```bash
+curl -i --noproxy "" --proxy http://127.0.0.1:8080 --max-time 60 'http://<ADDRESS>.adnl/'
+```
+
+## Configure the browser's HTTP proxy
+
+<Callout type="caution">
+  Firefox sends other HTTP requests through the same proxy, which blocks ordinary sites with `-no-http`. Save the current settings first or use a separate profile. Keep sensitive data out of HTTP requests.
+</Callout>
+
+1. Open the [connection settings in Firefox](https://support.mozilla.org/en-US/kb/connection-settings-firefox) and select <kbd>Manual proxy configuration</kbd>.
+1. Set the HTTP proxy to `127.0.0.1` and its port to `8080`. Leave <kbd>Also use this proxy for HTTPS</kbd> unchecked. The proxy [cannot open an HTTPS tunnel](/web3/proxy/reference#ordinary-http-requests-and-connect).
+1. Save the settings and open the same `http://` URL that worked with [`curl`](#test-the-connection-with-curl). Check that the page matches the publisher's description.
+
+## Troubleshoot a request
+
+### Check the local connection
+
+If `curl` cannot connect to `127.0.0.1:8080`, check the proxy log for a startup error. If the port is in use, restart the proxy with [`-addr 127.0.0.1:8081`](/web3/proxy/reference#addr) and change the port in both `curl` and Firefox.
+
+To restart, press <kbd>Ctrl</kbd> + <kbd>C</kbd> and wait for `Shutdown complete`. Run `./tonutils-proxy -no-http` in the existing `ton-proxy` directory with any additional options from the previous run.
+
+If only Firefox fails, check the [HTTP proxy settings](#configure-the-browsers-http-proxy), the exceptions list, and whether Firefox changed `http://` to `https://`.
+
+### Check the URL and the domain record
+
+For [`400`](/web3/proxy/reference#400-bad-request), check the [host suffix](/web3/proxy/reference#host-matching). Use lowercase and omit the port and trailing dot on the destination.
+
+For [`502`](/web3/proxy/reference#502-bad-gateway) or a timeout, [check the domain's `site` record](/web3/dns/manage#verify-the-result-in-an-application). If the publisher changed the record, restart the proxy to clear the [cached destination](/web3/proxy/reference#connection-reuse-and-timeouts).
+
+### Check the file path or server response
+
+For [`404`](/web3/proxy/reference#404-not-found) from [TON Storage](/web3/proxy/reference#paths-and-content-types), check the exact file path. Only `/` expands to `/index.html`. For a stalled download, ask the publisher to check [file availability](/web3/storage/create#keep-the-bag-available).
+
+If two hostnames point to the same [ADNL address](/foundations/network/adnl#adnl-address), switching between them can cause a timeout. Restart the proxy and test one address with `GET`.
+
+<Callout type="caution">
+  The server may have received a request even if the proxy timed out. Before resubmitting a form, check whether the first submission succeeded.
+</Callout>
+
+## Restore the browser settings and stop the proxy
+
+Restore the previous settings in Firefox. In the proxy terminal, press <kbd>Ctrl</kbd> + <kbd>C</kbd> and wait for `Shutdown complete`.

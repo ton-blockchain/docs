@@ -1,3 +1,4 @@
+import path from 'node:path';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { GeneratedPageProps } from 'fumadocs-openapi';
@@ -5,9 +6,11 @@ import { createRelativeLink } from 'fumadocs-ui/mdx';
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from 'fumadocs-ui/layouts/docs/page';
 import { getPageImage, getPageMarkdownUrl, source } from '@/lib/source';
 import { openapi } from '@/lib/openapi';
+import { openapiInputs } from '@/lib/openapi-inputs.mjs';
 import { gitConfig, isIndexable } from '@/lib/shared';
 import OpenAPIPageClient from '@/components/api-page.client';
 import { getMDXComponents } from '@/components/mdx';
+import { MDXLink } from '@/components/mdx/link';
 import { LLMCopyButton, ViewOptions } from '@/components/mdx/page-actions';
 import { ScrollTop } from '@/components/ui/scroll-top';
 
@@ -85,6 +88,11 @@ export default async function Page(props: PageProps<'/[...slug]'>) {
 
   const { body: MDX, toc } = await page.data.load();
   const markdownUrl = getPageMarkdownUrl(page).url;
+  const sourcePath = page.data._openapi
+    ? path
+        .relative(process.cwd(), openapiInputs[page.slugs[1] as keyof typeof openapiInputs])
+        .replaceAll('\\', '/')
+    : `content/${page.path}`;
   const preloadedOpenAPIPage = page.data._openapi
     ? async (props: GeneratedPageProps) => (
         <OpenAPIPageClient {...await openapi.preloadOpenAPIPage(page)} {...props} />
@@ -115,14 +123,14 @@ export default async function Page(props: PageProps<'/[...slug]'>) {
     >
       <DocsTitle>{renderInlineCode(page.data.title)}</DocsTitle>
       <DocsDescription className="mb-0">{page.data.description}</DocsDescription>
-      {page.data._openapi || page.slugs.includes('whitepapers') ? (
+      {page.slugs.includes('whitepapers') ? (
         <></>
       ) : (
         <div className="flex flex-row flex-wrap gap-2 items-center border-b pb-6">
           <LLMCopyButton markdownUrl={markdownUrl} />
           <ViewOptions
             markdownUrl={markdownUrl}
-            githubUrl={`https://github.com/${gitConfig.user}/${gitConfig.repo}/blob/${gitConfig.branch}/content/${page.path}`}
+            githubUrl={`https://github.com/${gitConfig.user}/${gitConfig.repo}/blob/${gitConfig.branch}/${sourcePath}`}
           />
         </div>
       )}
@@ -130,7 +138,7 @@ export default async function Page(props: PageProps<'/[...slug]'>) {
         <MDX
           components={getMDXComponents({
             // this allows linking to other pages with relative file paths
-            a: createRelativeLink(source, page),
+            a: createRelativeLink(source, page, MDXLink),
             ...(page.data._openapi
               ? {
                   APIPage: preloadedOpenAPIPage,

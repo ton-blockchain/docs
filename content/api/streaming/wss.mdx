@@ -34,79 +34,83 @@ Each request may include an optional `id` field for request and response correla
 
 Subscribe operation replaces the entire subscription snapshot for the current connection.
 
-<ParamField
-  path="operation"
+<Param
+  name="operation"
+  id="subscribe-operation"
   type="string"
-  required="true"
+  required={true}
 >
   Must be `"subscribe"`.
-</ParamField>
+</Param>
 
-<ParamField
-  path="types"
+<Param
+  name="types"
   type="string[]"
-  required="true"
+  required={true}
 >
   One or more event types to receive: `transactions`, `actions`, `trace`, `trace_invalidated`, `account_state_change`, `jettons_change`. The [event types section](/api/streaming/reference#event-types) and [notification schemas section](/api/streaming/reference#notification-schemas) provide the exact payload structure for each event.
-</ParamField>
+</Param>
 
-<ParamField
-  path="addresses"
+<Param
+  name="addresses"
+  id="subscribe-addresses"
   type="string[]"
 >
   Wallet or contract addresses to monitor. Accepts [valid TON address formats](/foundations/addresses/formats). May be left empty when subscribing only to a `"trace"`, otherwise required for non-trace event types.
-</ParamField>
+</Param>
 
-<ParamField
-  path="trace_external_hash_norms"
+<Param
+  name="trace_external_hash_norms"
+  id="subscribe-trace-external-hash-norms"
   type="string[]"
 >
   Optional list of normalized external message hashes to monitor. Required when subscribing to a `"trace"`.
-</ParamField>
+</Param>
 
-<ParamField
-  path="min_finality"
+<Param
+  name="min_finality"
   type="string"
   default="finalized"
 >
   Optional minimum finality: `"pending"`, `"confirmed"`, or `"finalized"`. Defaults to `"finalized"`.
-</ParamField>
+</Param>
 
-<ParamField
-  path="include_address_book"
+<Param
+  name="include_address_book"
   type="boolean"
 >
   Optional. If `true`, includes address book data in supported notifications.
-</ParamField>
+</Param>
 
-<ParamField
-  path="include_metadata"
+<Param
+  name="include_metadata"
   type="boolean"
 >
   Optional. If `true`, includes token metadata (jetton or NFT) in supported notifications.
-</ParamField>
+</Param>
 
-<ParamField
-  path="action_types"
+<Param
+  name="action_types"
   type="string[]"
 >
   Optional action type filter. Applies only to `"actions"`. Refer to a list of [available action types in API v3](/api/v3/actions-and-traces/get-actions#parameters.query.action_type).
-</ParamField>
+</Param>
 
-<ParamField
-  path="supported_action_types"
+<Param
+  name="supported_action_types"
   type="string[]"
-  default={`["latest"]`}
+  default={["latest"]}
 >
-  Optional list of action classification types supported by the client. Defaults to `["latest"]`.
-</ParamField>
+  Optional list of [action classification types](/api/v3/action-types#classification-presets) supported by the client. Defaults to `["latest"]`.
+</Param>
 
-<ParamField
-  path="id"
+<Param
+  name="id"
+  id="subscribe-id"
   type="string"
 >
   Optional request identifier to match responses with requests.
-</ParamField>
+</Param>
 
 ```json title="Request example"
 {
@@ -130,34 +134,38 @@ Subscribe operation replaces the entire subscription snapshot for the current co
 
 Unsubscribe operation removes one or more addresses or trace hashes from the active subscription.
 
-<ParamField
-  path="operation"
+<Param
+  name="operation"
+  id="unsubscribe-operation"
   type="string"
-  required="true"
+  required={true}
 >
   Must be `"unsubscribe"`.
-</ParamField>
+</Param>
 
-<ParamField
-  path="addresses"
+<Param
+  name="addresses"
+  id="unsubscribe-addresses"
   type="string[]"
 >
   Wallet or contract addresses to remove from monitoring. Accepts [valid TON address formats](/foundations/addresses/formats).
-</ParamField>
+</Param>
 
-<ParamField
-  path="trace_external_hash_norms"
+<Param
+  name="trace_external_hash_norms"
+  id="unsubscribe-trace-external-hash-norms"
   type="string[]"
 >
   List of normalized external message hashes to remove from monitoring.
-</ParamField>
+</Param>
 
-<ParamField
-  path="id"
+<Param
+  name="id"
+  id="unsubscribe-id"
   type="string"
 >
   Optional request identifier to match responses with requests.
-</ParamField>
+</Param>
 
 ```json title="Request example"
 {
@@ -176,20 +184,22 @@ Unsubscribe operation removes one or more addresses or trace hashes from the act
 
 Ping operation serves as a `keepalive` or a connection health check.
 
-<ParamField
-  path="operation"
+<Param
+  name="operation"
+  id="ping-operation"
   type="string"
-  required="true"
+  required={true}
 >
   Must be `"ping"`.
-</ParamField>
+</Param>
 
-<ParamField
-  path="id"
+<Param
+  name="id"
+  id="ping-id"
   type="string"
 >
   Optional request identifier to match responses with requests.
-</ParamField>
+</Param>
 
 It is recommended to send `ping` request every 15 seconds to keep the connection active.
 

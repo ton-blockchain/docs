@@ -44,6 +44,11 @@ const main = () => {
   ];
   let failed = false;
   for (const script of scripts) {
+    // TODO(novusnota): remove when/if wip-docs-tool becomes available on npm
+    if ((isCloudflarePagesBuild || isVercelBuild) && script === 'check:links') {
+      console.log(pfx, `skipping ${script} on Cloudflare and Vercel`);
+      continue;
+    }
     console.log(pfx, `running ${script}...`);
     if (!$(`npm run ${script}`).ok) {
       failed = true;

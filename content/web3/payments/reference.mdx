@@ -1,0 +1,994 @@
+---
+title: "TON Payment Network reference"
+sidebarTitle: "Reference"
+pageKind: "reference"
+---
+
+This page describes [payment node settings](#node), [interactive commands](#interactive-commands), and the [channel contracts](#channel-contracts) that hold participants' funds.
+
+## Node
+
+### Command-line options
+
+The [Linux binaries](https://github.com/xssnick/ton-payment-network/releases/tag/v1.3.2) for the TON payment node (v1.3.2) accept these startup options.
+
+#### Startup and scanning
+
+<Param
+  name="-config"
+  type="string"
+  default="payment-network-config.json"
+>
+  Reads this JSON file or creates it if missing. Defaults to `payment-network-config.json`. An empty path stops startup.
+</Param>
+
+<Param
+  name="-daemon"
+  type="boolean"
+  default={false}
+>
+  Disables terminal commands. Defaults to `false`.
+</Param>
+
+<Param
+  name="-web-conn-info"
+  type="boolean"
+  default={false}
+>
+  Prints the [ADNL](/foundations/network/adnl#peer-identity) and payment public keys, in that order, then exits before connecting to the blockchain. Defaults to `false`.
+</Param>
+
+<Param
+  name="-use-block-scanner"
+  type="boolean"
+  default={false}
+>
+  Scans blocks instead of following each [channel contract](#channel-contracts) separately. Defaults to `false`. The node recommends block scanning when the database contains more than 16 channels.
+</Param>
+
+<Callout type="caution">
+  Starting too far ahead can skip a [channel closure](#deadlines-and-state-transitions) and leave too little time to respond. Keep `-force-block` at `0` to resume from the saved position.
+</Callout>
+
+<Param
+  name="-force-block"
+  type="integer"
+  default={0}
+>
+  Overrides the starting point for the block scanner with a positive 32-bit unsigned [masterchain](/foundations/glossary#masterchain) block sequence number. The default is `0`, which preserves the saved starting point.
+</Param>
+
+#### Logging
+
+<Callout type="caution">
+  The terminal and log files can contain private keys for [virtual channels](#virtual-channel-states). Restrict access to both. The `-log-disable-file` flag leaves console output enabled.
+</Callout>
+
+<Param
+  name="-v"
+  type="integer"
+  default={2}
+>
+  Sets the logging level. Defaults to `2`. Higher levels include more detail.
+</Param>
+
+| Level         | Output                                                                         |
+| ------------- | ------------------------------------------------------------------------------ |
+| Below `0`     | Fatal errors                                                                   |
+| `0`           | Errors                                                                         |
+| `1`           | Warnings                                                                       |
+| `2`           | Informational messages, including command prompts                              |
+| `3`           | Debug messages                                                                 |
+| `4`           | Scanner debug messages                                                         |
+| `5` and above | [DHT](/foundations/network/dht) and [RLDP](/foundations/network/rldp) messages |
+
+The node writes a file as well as printing to the terminal.
+
+<Param
+  name="-log-filename"
+  type="string"
+  default="payment-network.log"
+>
+  Sets the path to the current log file. Defaults to `payment-network.log`.
+</Param>
+
+<Param
+  name="-log-max-size"
+  type="integer"
+  default={1024}
+>
+  Limits the size of the log file before rotation. Defaults to `1024` MB.
+</Param>
+
+<Param
+  name="-log-max-backups"
+  type="integer"
+  default={16}
+>
+  Limits the number of old log files. Defaults to `16`.
+</Param>
+
+<Param
+  name="-log-max-age"
+  type="integer"
+  default={365}
+>
+  Sets the retention period for old log files in days. Defaults to `365`.
+</Param>
+
+<Param
+  name="-log-compress"
+  type="boolean"
+  default={false}
+>
+  Compresses rotated files. Defaults to `false`.
+</Param>
+
+<Param
+  name="-log-disable-file"
+  type="boolean"
+  default={false}
+>
+  Disables file logging. Defaults to `false`.
+</Param>
+
+#### HTTP access and notifications
+
+<Callout type="caution">
+  The [HTTP API](/web3/payments/http-api) can move funds. Restrict it to a trusted host and set both credentials. Command-line arguments can be visible to other users of that host.
+</Callout>
+
+<Param
+  name="-api"
+  type="string"
+  default=""
+>
+  Sets the HTTP listen address, for example `127.0.0.1:8096`. The default is an empty string, which disables the API.
+</Param>
+
+<Param
+  name="-api-login"
+  type="string"
+  default=""
+>
+  Sets the username for HTTP Basic authentication. Defaults to an empty string.
+</Param>
+
+<Param
+  name="-api-password"
+  type="string"
+  default=""
+>
+  Sets the password. Defaults to an empty string. With the API enabled, supplying only one credential stops startup. Omitting both leaves the API open to anyone who can reach it.
+</Param>
+
+<Param
+  name="-webhook"
+  type="string"
+  default=""
+>
+  Sets the URL for [payment notifications](/web3/payments/http-api#webhooks). Requires `-api`. The default is an empty string, which disables notifications.
+</Param>
+
+### Configuration file
+
+<Callout type="caution">
+  Anyone with the configuration file can spend the wallet's funds. Keep the file private and [back it up with the current database](/web3/payments/run-node#restart-the-node-safely). An old database can lack the latest [signed state](#balances-and-signed-states).
+</Callout>
+
+<Param
+  name="Version"
+  type="integer"
+  default={6}
+>
+  The configuration format defaults to version `6`. On an [upgrade](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/tonpayments/config/config.go#L244-L345), the node overwrites the file without a backup and exits. If the file is missing, the node generates new keys and selects mainnet.
+</Param>
+
+#### Keys and database
+
+The generator creates separate 32-byte seeds and stores them as base64 strings.
+
+<Param
+  name="ADNLServerKey"
+  type="string"
+>
+  Identifies the node on ADNL.
+</Param>
+
+<Param
+  name="PaymentNodePrivateKey"
+  type="string"
+>
+  Signs channel updates. Peers use the corresponding public key to open channels.
+</Param>
+
+<Param
+  name="WalletPrivateKey"
+  type="string"
+>
+  Controls the node's [Highload Wallet V3](/contracts/standard/wallets/highload/v3/specification).
+</Param>
+
+<Param
+  name="Vault.PrivateKey"
+  type="string"
+>
+  Controls the optional vault, which can hold funds separately from the channel contracts.
+</Param>
+
+<Param
+  name="Vault.UseOnOurSide"
+  type="boolean"
+  default={false}
+>
+  Enables the vault for the local participant. Defaults to `false`.
+</Param>
+
+<Param
+  name="Vault.AllowOnTheirSide"
+  type="boolean"
+  default={false}
+>
+  Allows the peer to use a vault. Defaults to `false`.
+</Param>
+
+<Param
+  name="DBPath"
+  type="string"
+  default="./payment-node-db"
+>
+  Defaults to `./payment-node-db`. This [LevelDB](https://github.com/google/leveldb) directory holds channel state and pending tasks. A relative path starts at the working directory.
+</Param>
+
+#### Network and peer discovery
+
+<Param
+  name="NetworkConfigUrl"
+  type="string"
+  default="https://ton-blockchain.github.io/global.config.json"
+>
+  Defaults to [the mainnet configuration](https://ton-blockchain.github.io/global.config.json). The node downloads it at startup and stops if the download fails. [Testnet](/web3/payments/run-node#select-testnet) uses a separate configuration, keys, and database.
+</Param>
+
+<Param
+  name="SecureProofPolicy"
+  type="boolean"
+  default={false}
+>
+  Defaults to `false`. The liteserver client uses the fast proof policy by default. With `true`, it uses the secure policy and the trusted block from the network configuration.
+</Param>
+
+<Param
+  name="ExternalIP"
+  type="string"
+>
+  Public IP address without a port. On the first run, a TCP probe can fill this field. An empty address selects client mode.
+</Param>
+
+<Param
+  name="NodeListenAddr"
+  type="string"
+  default="0.0.0.0:17555"
+>
+  With a public IP address, the node listens on this UDP address. The default is `0.0.0.0:17555`.
+</Param>
+
+The probe cannot confirm UDP reachability. [Incoming connections](/web3/payments/run-node#configure-incoming-connections) require the advertised port to reach the node.
+
+Peers look up the payment public key in the distributed hash table. The result identifies the ADNL peer. The nodes exchange messages over RLDP2.
+
+#### Monitoring and local services
+
+<Param
+  name="MetricsListenAddr"
+  type="string"
+  default="127.0.0.1:8097"
+>
+  Defaults to `127.0.0.1:8097` and serves [Prometheus](https://prometheus.io/) metrics at `/metrics`. An empty address disables the server.
+</Param>
+
+<Param
+  name="MetricsNamespace"
+  type="string"
+  default=""
+>
+  Sets the metric name prefix. It defaults to an empty string.
+</Param>
+
+<Param
+  name="APIListenAddr"
+  type="string"
+  default="127.0.0.1:8096"
+>
+  Defaults to `127.0.0.1:8096`. The binary uses [`-api`](#api) for the actual listen address.
+</Param>
+
+<Param
+  name="WebhooksSignatureHMACSHA256Key"
+  type="string"
+>
+  Contains the text key for [signing notifications](/web3/payments/http-api#signature-and-acknowledgment).
+</Param>
+
+<Param
+  name="WebTransportListenAddr"
+  type="string"
+  default=""
+>
+  Controls a separate web transport. It defaults to an empty string, which disables it.
+</Param>
+
+### Channel settings
+
+<Param
+  name="ChannelConfig"
+  type="object"
+>
+  Contains the settings for opening and managing payment channels. The defaults below apply to Gram.
+</Param>
+
+#### Supported currencies and precision
+
+<Param
+  name="SupportedCoins"
+  type="object"
+>
+  Groups currencies by how the contracts hold them.
+</Param>
+
+<Param
+  name="Ton"
+  type="object"
+>
+  Configures Gram. The node sets `Decimals` to `9` when loading the file.
+</Param>
+
+<Callout type="caution">
+  Two tokens can share a symbol. Before enabling a jetton, verify the [master address and precision](/onboarding/explorers#jettons) on the intended network. A different precision changes the amount sent.
+</Callout>
+
+<Param
+  name="Jettons"
+  type="object"
+>
+  Uses jetton master addresses as keys. The example `USDT` entry has six decimals and is disabled by default.
+</Param>
+
+<Param
+  name="ExtraCurrencies"
+  type="object"
+>
+  Uses nonzero unsigned 32-bit currency IDs as keys. Defaults to an empty object.
+</Param>
+
+The following fields belong to each currency in `SupportedCoins`.
+
+<Param
+  name="Enabled"
+  type="boolean"
+  default={true}
+>
+  Enables the currency for payments. Defaults to `true` for Gram.
+</Param>
+
+<Param
+  name="Symbol"
+  type="string"
+  default="TON"
+>
+  Identifies the currency in commands and HTTP requests. Defaults to `TON` for Gram. Each enabled currency needs a unique uppercase symbol. The node converts user input to uppercase before lookup.
+</Param>
+
+<Param
+  name="Decimals"
+  type="integer"
+  default={9}
+>
+  Sets the number of decimal places. Defaults to `9` for Gram. The node truncates extra digits in a decimal amount.
+</Param>
+
+#### Activation and wallet reserves
+
+`ReplicationMessageAttachAmount` applies to the entire channel. The withdrawal proposal fee belongs to the currency settings.
+
+<Param
+  name="ReplicationMessageAttachAmount"
+  type="string"
+  default="0.1"
+>
+  Sets the amount attached to messages that copy a change to the peer's contract. Both nodes must agree on it. Defaults to `"0.1"` Gram.
+</Param>
+
+The deposit worker checks the node's wallet for funds beyond the deposit amount.
+
+- It leaves 0.15 Gram in reserve and allows 0.09 Gram for the operation.
+- If the local contract needs activation, the check adds four times `ReplicationMessageAttachAmount` plus 0.05 Gram. The default adds 0.45 Gram.
+
+These are balance checks. Actual [fees](/foundations/fees) depend on execution. The native deposit message carries the deposit plus 0.001 Gram.
+
+<Param
+  name="FeePerWithdrawPropose"
+  type="string"
+  default="0.05"
+>
+  Sets the fee when a [balance update](#balance-updates-and-withdrawals) requires a paid proposal. Defaults to `"0.05"` Gram. It does not apply to every withdrawal.
+</Param>
+
+#### Automatic deposits and withdrawals
+
+<Callout type="caution">
+  `BalanceControl` can spend wallet funds without confirmation on mainnet. For manual funding, set it to `null` before opening a channel. The node can still deposit funds to honor existing commitments.
+</Callout>
+
+<Param
+  name="BalanceControl"
+  type="object"
+>
+  Sets automatic transfers for one currency. On an active channel, the balance controller adds holds and reserved payments back to the available balance before comparing it with the thresholds in this object.
+</Param>
+
+<Param
+  name="DepositWhenAmountLessThan"
+  type="string"
+  default="2"
+>
+  A balance below this amount triggers a deposit. Defaults to `"2"` Gram.
+</Param>
+
+<Param
+  name="DepositUpToAmount"
+  type="string"
+  default="3"
+>
+  Deposits and withdrawals move the balance toward this amount. Defaults to `"3"` Gram.
+</Param>
+
+<Param
+  name="WithdrawWhenAmountReached"
+  type="string"
+  default="5"
+>
+  A balance above this amount triggers a withdrawal to the node's wallet. Defaults to `"5"` Gram.
+</Param>
+
+At exactly 2 or 5 Gram, these limits trigger no transfer. An existing commitment to reserve funds for the peer can raise the thresholds.
+
+#### Capacity rental
+
+When the peer's side lacks capacity, the node can pay the peer to reserve more funds. It requests the shortfall for 30 days, subject to the following settings.
+
+<Param
+  name="MinCapacityRequest"
+  type="string"
+  default="1"
+>
+  Sets the minimum capacity request for the currency. Defaults to `"1"` Gram.
+</Param>
+
+<Param
+  name="VirtualTunnelConfig"
+  type="object"
+>
+  Contains the following capacity limits and fees, as well as the [relay settings](#relay-limits-and-fees) for the currency.
+</Param>
+
+<Param
+  name="MaxCapacityToRentPerTx"
+  type="string"
+  default="5"
+>
+  Limits each increase. Defaults to `"5"` Gram. The recipient also applies this limit to payments signed in full when opened.
+</Param>
+
+<Param
+  name="CapacityDepositFee"
+  type="string"
+  default="0.05"
+>
+  Sets the fixed fee per increase. Defaults to `"0.05"` Gram.
+</Param>
+
+<Param
+  name="CapacityFeePercentPer30Days"
+  type="number"
+  default={0.1}
+>
+  Defaults to 0.1% per 30 days, prorated for the new amount and any extension of unused capacity. The node [rounds up](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/tonpayments/db/types.go#L381-L456) the combined variable fee to the next whole nanogram.
+</Param>
+
+A request for more than 366 days fails.
+
+#### Relay limits and fees
+
+A relay keeps the difference between the incoming fee and the fees it passes on to later relays.
+
+The relay checks use these `VirtualTunnelConfig` settings.
+
+<Param
+  name="AllowTunneling"
+  type="boolean"
+  default={true}
+>
+  Defaults to `true` for Gram. Setting it to `false` disables forwarding and still allows the node to receive payments.
+</Param>
+
+<Param
+  name="ProxyMaxCapacity"
+  type="string"
+  default="5"
+>
+  Limits the amount forwarded, including the remaining relay fees. Defaults to `"5"` Gram.
+</Param>
+
+<Param
+  name="ProxyMinFee"
+  type="string"
+  default="0.0005"
+>
+  Sets the minimum relay fee. Defaults to `"0.0005"` Gram.
+</Param>
+
+<Param
+  name="ProxyFeePercent"
+  type="number"
+  default={0.5}
+>
+  Sets the rate as a percentage of the amount forwarded, including remaining fees. Defaults to 0.5%.
+</Param>
+
+The relay truncates the percentage fee to whole nanograms and requires the larger of the two fees. For 1 Gram going directly from a relay to a recipient, the relay requires at least 0.005 Gram.
+
+#### Deadlines
+
+The timers in `ChannelConfig` use seconds. The nodes must agree on the three [closure periods](#deadlines-and-state-transitions).
+
+<Param
+  name="BufferTimeToCommit"
+  type="integer"
+  default={10800}
+>
+  Time to start on-chain settlement. Defaults to `10800` seconds.
+</Param>
+
+<Param
+  name="QuarantineDurationSec"
+  type="integer"
+  default={21600}
+>
+  Challenge period. Defaults to `21600` seconds.
+</Param>
+
+<Param
+  name="ConditionalCloseDurationSec"
+  type="integer"
+  default={10800}
+>
+  Time to settle outstanding payments. Defaults to `10800` seconds.
+</Param>
+
+<Param
+  name="ActionsDuration"
+  type="integer"
+  default={7200}
+>
+  Time to execute balance changes before finalization. Defaults to `7200` seconds.
+</Param>
+
+<Param
+  name="MinSafeVirtualChannelTimeoutSec"
+  type="integer"
+  default={60}
+>
+  Extra safety margin. Defaults to `60` seconds.
+</Param>
+
+Together the defaults require 50,460 seconds per virtual channel along a route. Each relay needs that much time between its outgoing deadline and the later incoming deadline.
+
+The interactive commands allow another three hours for the recipient to collect. The `till_safe_deadline` countdown in `show` omits the extra 60 seconds. The [HTTP field `safe_deadline_at`](/web3/payments/http-api#get-a-virtual-channel) includes them.
+
+## Interactive commands
+
+The command reader accepts a command followed by one answer per line. Each entry lists the prompts in order.
+
+Addresses use [user-friendly format](/foundations/addresses/formats). Public keys and seeds use standard base64. Amounts use decimal display units for the [currency symbol](#supported-currencies-and-precision).
+
+<Callout type="caution">
+  Commands can spend real funds on mainnet without another prompt. Check the network, destination, and amount before the last answer. A timeout can leave the task running. Check for pending work before retrying.
+</Callout>
+
+### Wallet and channel balances
+
+#### `wallet-ton-balance`
+
+Shows the node's wallet balance in Gram.
+
+No prompts.
+
+#### `wallet-ton-transfer`
+
+Sends Gram from the wallet after a three-second delay.
+
+**Prompts** Destination, amount, single-word comment.
+
+#### `list`
+
+Lists active payment channels.
+
+No prompts.
+
+`address` is the local contract and `their_address` is the peer's contract. The local address is the input to channel commands.
+
+#### `list_all`
+
+Lists active, inactive, and closing channels.
+
+No prompts.
+
+#### `show`
+
+Shows both sides, the latest signed state number, balances, and pending operations.
+
+**Prompts** Local contract address.
+
+`Balances to THEM` shows what this node can send. `Balances from THEM` shows the reverse direction. The available balance, `avail`, includes signed changes and excludes holds and reserved outgoing payments.
+
+#### `debug-tasks`
+
+Lists planned tasks and the last error.
+
+**Prompts** Task ID prefix.
+
+#### `debug-tasks-all`
+
+Lists planned, completed, and expired tasks.
+
+**Prompts** Task ID prefix.
+
+### Opening and funding channels
+
+#### `init`
+
+Negotiates a new channel with the peer.
+
+**Prompts** Peer payment public key.
+
+`init` can return a local address before either side has deposited funds. In `show`, `On-chain: our=true their=true` indicates that both contracts are active on the blockchain.
+
+#### `topup`
+
+Queues a [deposit](#activation-and-wallet-reserves) from the node's wallet.
+
+**Prompts** Local contract address, currency, amount.
+
+### Sending and collecting payments
+
+A route is a comma-separated list of payment public keys, without spaces. The recipient comes last. For a direct payment, the list contains only the recipient's key and the [relay fee](#relay-limits-and-fees) is `0`.
+
+<Callout type="caution">
+  `open` prints the private key for the virtual channel. Keep it out of [logs](#logging) and share only signed updates with the recipient. The [HTTP open request](/web3/payments/http-api#open-a-virtual-channel) authorizes the full amount immediately.
+</Callout>
+
+#### `send`
+
+Signs the entire amount for collection.
+
+**Prompts** Route, currency, amount, fee per relay.
+
+For a route with several relays, `total_amount` [counts some fees more than once](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/cmd/node/main.go#L882-L920). The sender needs the payment amount plus the agreed fee for each relay, counted once.
+
+#### `open`
+
+Reserves capacity and prints `private_key`.
+
+**Prompts** Route, currency, capacity, fee per relay.
+
+#### `sign`
+
+Returns the encrypted `signed_state` for the recipient.
+
+**Prompts** Virtual channel private key, currency, cumulative amount.
+
+#### `close`
+
+Requests collection of the signed total at the recipient.
+
+**Prompts** `signed_state`.
+
+#### `ask-remove`
+
+Requests release of an unused reservation from the receiving side.
+
+**Prompts** Virtual channel public key.
+
+With webhooks enabled, `ask-remove` can stall. For an unused reservation, the recipient can collect a signed total of `0` instead. Relays still collect their fees.
+
+#### `virtual-commit-all`
+
+Tries to commit outgoing virtual channel updates and waits up to 30 seconds. Check the log for individual failures.
+
+No prompts.
+
+### Withdrawals and closure
+
+Closing a virtual channel collects a payment. Closing the funded channel stops further payments. Withdrawal is a separate operation.
+
+#### `withdraw`
+
+Requests a transfer from the local contract to a wallet.
+
+**Prompts** Local contract address, destination, currency, amount.
+
+#### `destroy`
+
+Requests [cooperative closure](#cooperative-closure) and schedules forced closure after five minutes if the channel stays active.
+
+**Prompts** Local contract address.
+
+#### `kill`
+
+Requests [forced closure](#forced-closure-and-challenges). An existing fallback keeps its original time.
+
+**Prompts** Local contract address.
+
+## Channel contracts
+
+### Contract versions and addresses
+
+The payment node that initiates a channel is participant A. Its peer is participant B. Each contract holds funds on behalf of one participant and knows the address of the other contract after initialization.
+
+The node [derives each address](/foundations/addresses/derive) from the contract's [`StateInit`](/foundations/messages/deploy). Both contracts use the same code, channel ID, and public keys. Their initial data differs by one flag, `isA`.
+
+The node [checks the code and reconstructs the address](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/pkg/payments/channel.go#L123-L185) when verifying a channel. Version 1.3.2 recognizes two [code hashes](/foundations/serialization/cells#standard-cell-representation-and-its-hash).
+
+- [New channels](https://github.com/xssnick/payment-channel-contract/blob/9704af6a04b4dfedebb56f4261a07bd5578b667d/contracts/universal/payment-channel-contract.tolk) use `010d2d19ef2c41fa4405d820f7ae1f8193d5bb726fae591f0310bd2b247a34c0`.
+- [Earlier channels](https://github.com/xssnick/payment-channel-contract/blob/29e3ac14637357a050bd3f758bfc7efd511ddfff/contracts/universal/payment-channel-contract.tolk) can use `eb93b907b64ed71a971a7f85de8093d8850cf48ca917ce4e17a92e27825f95f7`.
+
+The layouts below describe new channels. The earlier contract uses a [different settlement tag](https://github.com/xssnick/payment-channel-contract/blob/29e3ac14637357a050bd3f758bfc7efd511ddfff/contracts/universal/messages.tolk#L10-L18) and omits the expected sender from the signed settlement request.
+
+### Stored data
+
+Each contract stores the following [fields](https://github.com/xssnick/payment-channel-contract/blob/9704af6a04b4dfedebb56f4261a07bd5578b667d/contracts/universal/storage.tolk#L37-L50) in order. The nodes keep the latest payment details off the blockchain.
+
+| Field           | Type                                               | Meaning                                                                                         |
+| --------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `isA`           | Boolean                                            | Identifies the [participant](#contract-versions-and-addresses) whose funds this contract holds. |
+| `inited`        | Boolean                                            | Indicates an initialized channel.                                                               |
+| `commitedSeqno` | `uint64`                                           | Sequence number already committed on the blockchain                                             |
+| `walletSeqno`   | `uint32`                                           | Counter for wallet and settlement requests                                                      |
+| `keyA`, `keyB`  | `uint256` each                                     | Payment public keys in participant order                                                        |
+| `id`            | `uint128`                                          | Shared channel identifier                                                                       |
+| `closureConfig` | [Cell](/foundations/serialization/cells) reference | Timers and message amount                                                                       |
+| `partyAddress`  | Address                                            | Peer contract address, empty before initialization                                              |
+| `quarantine`    | Optional cell reference                            | State under review during forced closure                                                        |
+
+#### Channel parameters
+
+The closure configuration contains three 32-bit durations in seconds and a coin amount. The defaults are the same on both sides.
+
+| Field                   | Default  | Purpose                                                      |
+| ----------------------- | -------- | ------------------------------------------------------------ |
+| `quarantineDuration`    | `21600`  | Time to challenge an old state                               |
+| `settlementDuration`    | `10800`  | Time to settle outstanding payments                          |
+| `actionsDuration`       | `7200`   | Time reserved for executing balance changes                  |
+| `replicateAttachAmount` | 0.1 Gram | Value attached to a message that copies a change to the peer |
+
+The nodes compare these values before opening the channel.
+
+#### Balances and signed states
+
+A signed state records each participant's view of the obligations between the two contracts. Each update has a higher sequence number.
+
+The [state body](https://github.com/xssnick/payment-channel-contract/blob/9704af6a04b4dfedebb56f4261a07bd5578b667d/contracts/universal/storage.tolk#L3-L19) starts with `0x2f0638e4`, followed by the channel ID and a 64-bit sequence number. It references one cell per side in A, B order. Each cell contains two 256-bit hashes.
+
+- `conditionalsHash` identifies the [dictionary](/foundations/tlb/complex-and-non-trivial-examples#hashmap) of payments that still depend on a condition, such as a signed amount from the sender.
+- `actionsInputHash` identifies the dictionary of inputs to actions, such as the amount one contract owes the other.
+
+Both participants sign the same state body. The signed state contains a reference to each 512-bit signature, then the body itself.
+
+When a participant starts [forced closure](#deadlines-and-state-transitions), the contract stores a [quarantine record](https://github.com/xssnick/payment-channel-contract/blob/9704af6a04b4dfedebb56f4261a07bd5578b667d/contracts/universal/storage.tolk#L21-L28).
+
+- `seqno` identifies the state under review. `theirState` holds the peer's two hashes if a signed state was supplied.
+- `startedAt` is the original start time in Unix seconds. `committedByOwner` records whether the local owner submitted the state.
+- `ourSettlementFinalized` records whether this side has finished settling the peer's conditions.
+- `actionsToExecuteHash` identifies the finalized action inputs received from the peer's contract.
+
+#### Pending transfers
+
+The [available balance](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/pkg/payments/types.go#L508-L521) starts with the contract balance plus signed changes. The node subtracts funds on hold for outgoing transfers and amounts reserved for payments.
+
+For example, reserving 1 Gram on a channel with 3 Gram available leaves 2 Gram to spend. That reduction alone does not mean the recipient has collected anything.
+
+### Actions and payment conditions
+
+An _action_ defines how a contract changes a balance. A _condition_ determines the input to an action. For example, the last signed amount for a virtual channel determines how much the recipient can collect.
+
+#### Transfers and fees
+
+For a Gram transfer, each side records a running amount, the amount already committed, and the sequence number of that commit.
+
+The [transfer action](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/pkg/payments/actions/sendTonInsured.go#L148-L181) accounts for earlier commits and compares what the two sides owe. Only the contract that owes more sends the difference to the other contract.
+
+Relay fees form part of the amount due. Transaction fees apply when the contracts process messages on the blockchain.
+
+#### Virtual channel states
+
+Each virtual channel has its own public key. Its [payment condition](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/pkg/payments/conditionals/channel.go#L51-L64) specifies the key and the following terms.
+
+- The action to update, identified by its hash.
+- The fee for this part of the route.
+- The maximum amount and any prepayment.
+- The final collection deadline.
+
+A [payment state](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/pkg/payments/conditionals/channel.go#L569-L624) contains a 512-bit signature and the cumulative amount in the currency's smallest units. The sender signs the serialized coin amount, padded with zero bits to a whole number of bytes.
+
+The condition checks the signature, amount limits, and deadline. It adds the signed amount minus any prepayment, plus the fee, to the action's input.
+
+For example, signed totals of 0.1 and 0.3 Gram authorize a total of 0.3 Gram. The second payment adds 0.2 Gram.
+
+### Messages
+
+The first 32 bits of a [message body](https://github.com/xssnick/payment-channel-contract/blob/9704af6a04b4dfedebb56f4261a07bd5578b667d/contracts/universal/messages.tolk#L7-L145) identify the operation. The tables give this value as the opcode. A separate 32-bit tag at the start of the signed body identifies what the participants signed.
+
+For participants A and B, a joint request contains references to their 512-bit signatures in that order. A single signer supplies a 512-bit signature inline. The signed body follows the signatures and starts with its tag and the 128-bit [channel ID](#stored-data).
+
+The contracts accept [internal messages](/foundations/messages/internal) from other contracts and [external messages](/foundations/messages/external-in) from outside the blockchain. A contract can forward a change to its peer in a separate transaction.
+
+#### Initialization and deposits
+
+| Operation  | Opcode       | Signed tag   | Signers |
+| ---------- | ------------ | ------------ | ------- |
+| Initialize | `0xa19eda8c` | `0x6a78d1a8` | Both    |
+
+The node sends the initialization request in an internal message. The signed body carries a 64-bit sequence number at least as high as `commitedSeqno`. The first contract derives the peer's address and forwards the request with three times the [replication amount](#channel-parameters).
+
+The node makes a separate deposit into the local contract. A native Gram deposit increases the account balance through the value attached to an internal message.
+
+#### Balance updates and withdrawals
+
+| Operation              | Opcode       | Signed tag   | Signers     |
+| ---------------------- | ------------ | ------------ | ----------- |
+| Cooperative commit     | `0xe02310f7` | `0x9bc30c12` | Both        |
+| Withdraw while open    | `0xa887b8fb` | `0x22d61a69` | Both        |
+| Withdraw after closure | `0x31a4168c` | `0x22d61a69` | Local owner |
+
+A _commit_ applies a [signed balance change](#balances-and-signed-states) to the contracts. It carries a higher 64-bit sequence number, a `fromA` flag identifying the first contract, and an optional [action](#actions-and-payment-conditions). The action contains the optional inputs for A and B followed by its code.
+
+A [withdrawal request](https://github.com/xssnick/payment-channel-contract/blob/9704af6a04b4dfedebb56f4261a07bd5578b667d/contracts/universal/payment-channel-contract.tolk#L421-L439) identifies the local side and includes these fields in order.
+
+- `validUntil` is a 32-bit Unix timestamp in the future.
+- `seqno` must match the 32-bit `walletSeqno` counter.
+- `outActions` optionally references a list of up to 255 [send actions](https://github.com/xssnick/payment-channel-contract/blob/9704af6a04b4dfedebb56f4261a07bd5578b667d/contracts/universal/c5-register-validation.tolk#L28-L59). Internal messages in this list cannot target the peer contract.
+
+<Callout type="caution">
+  The contract advances `walletSeqno` before sending. The required [`+2` flag](/foundations/messages/modes) allows some sends to fail without aborting the transaction. [Verify delivery](/onboarding/explorers#check-a-transfer) before requesting another withdrawal.
+</Callout>
+
+#### Cooperative closure
+
+| Operation      | Opcode       | Signed tag   | Signers |
+| -------------- | ------------ | ------------ | ------- |
+| Close together | `0x66b93f47` | `0x51a6fa08` | Both    |
+
+The body contains a higher 64-bit sequence number and the `fromA` flag. The first contract forwards the request to its peer. Both contracts clear the initialized flag, leaving funds in the contracts until withdrawal.
+
+#### Forced closure and challenges
+
+| Operation          | Opcode       | Signed tag   | Signer      |
+| ------------------ | ------------ | ------------ | ----------- |
+| Start or challenge | `0xbd1cdbdb` | `0x9a50b6bc` | Local owner |
+
+An owner can start closure with an external message containing an optional state signed by both participants. The contract records the start time and sends the state to its peer.
+
+When the peer started closure with an outdated state, the other owner can submit a newer state to their own contract. A successful challenge replaces the state under review and keeps the original start time.
+
+#### Settlement and finalization
+
+| Operation           | Opcode       | Signed tag   | Signer      |
+| ------------------- | ------------ | ------------ | ----------- |
+| Settle conditions   | `0x255e10b6` | `0xeb0fdaf9` | Local owner |
+| Finalize settlement | `0xb916bc7c` | `0x1c1b99b8` | Local owner |
+| Forward an action   | `0x32b90c8a` | `0x3e6c2d61` | Local owner |
+| Execute an action   | `0x3fb3e346` | `0x2fa8f89c` | Peer        |
+| Finish closure      | `0x25432a91` | None         | None        |
+
+Settlement applies the results of outstanding payment conditions to the peer's action inputs. The signed settlement request carries the following fields.
+
+- The expected sender address, empty for an external message.
+- The current `walletSeqno`.
+- A [dictionary of resolutions](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/pkg/payments/types.go#L263-L275) keyed by 256-bit condition IDs.
+- [Merkle proofs](/foundations/serialization/merkle) for the condition and action input dictionaries.
+
+Finalization carries `walletSeqno` and the resulting action input hash. The peer's contract stores that hash for execution.
+
+The forwarding request contains `walletSeqno` and a reference to the execution message. The latter carries the action code and a proof of the receiving side's inputs. A second proof supplies the other side's inputs when needed.
+
+Once the final deadline has passed, an internal or external message containing only the finish opcode can complete closure.
+
+#### Messages between contracts
+
+The [replication logic](https://github.com/xssnick/payment-channel-contract/blob/9704af6a04b4dfedebb56f4261a07bd5578b667d/contracts/universal/payment-channel-contract.tolk#L377-L399) sends a change to the peer contract unless the peer sent it. Initialization, cooperative commitments, cooperative closure, and final closure reuse the original opcode.
+
+| Opcode       | Purpose                                                                                        |
+| ------------ | ---------------------------------------------------------------------------------------------- |
+| `0x1764fcb2` | Copies the original start time and optional signed state during forced closure or a challenge. |
+| `0x3fa349d0` | Copies the finalized 256-bit action input hash.                                                |
+| `0xd53276db` | Returns excess funds after processing an internal message.                                     |
+
+The separate event `0x038d9e86` reports the updated condition and action input hashes after settlement. It goes to observers as an external message.
+
+### `get_channel_state`
+
+The get method takes no arguments and returns a single integer. The value describes the channel at one contract address. [Call the method](/onboarding/explorers#call-a-get-method) at both addresses to check whether the peer processed an update.
+
+| Value | Meaning                                                                                |
+| ----- | -------------------------------------------------------------------------------------- |
+| `0`   | The channel has not been initialized or has closed. The contract can still hold funds. |
+| `1`   | Open                                                                                   |
+| `2`   | The contract is holding a state for review.                                            |
+| `3`   | Settling outstanding conditions                                                        |
+| `4`   | Executing balance changes                                                              |
+| `5`   | Waiting for finalization                                                               |
+
+The node also [calculates the state](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/pkg/payments/channel.go#L191-L211) from contract data and its local clock. The contract uses blockchain time. Near a deadline, the two readings can differ.
+
+### Deadlines and state transitions
+
+The [closure timers](#channel-parameters) start from `quarantine.startedAt`, the Unix timestamp of the original forced closure. The times below assume the default settings.
+
+<Callout type="caution">
+  The [get method](#get_channel_state) reports a new state at each boundary. An operation that must happen after a boundary still fails at that exact second. Allow time for both contracts to process the messages.
+</Callout>
+
+#### Challenge period
+
+During the first six hours, either side can inspect the state under review. If the peer started closure with an older state, both contracts must receive the challenge strictly before the six hours expire.
+
+A challenge needs a higher sequence number when a signed state is already present. The submitted state must also be at least as recent as the last commit.
+
+#### Settlement period
+
+With a signed state to settle, the contracts accept [condition settlement and finalization](#settlement-and-finalization) strictly after hour six and before hour nine. The period ends early for further condition updates on a side that has finalized its inputs.
+
+Without a peer state, the contract skips settlement and action execution. It can finish closure strictly after hour six.
+
+#### Action execution and finalization
+
+The contracts accept action execution strictly after hour nine. The forwarding contract's balance must exceed twice the replication amount, or 0.2 Gram with default settings.
+
+After hour eleven, anyone can finish closure. The contract does not wait for outstanding actions. A balance change left unexecuted at closure can be lost.
+
+The node schedules settlement and execution three seconds after their respective start times. It schedules finalization five seconds after hour eleven.
+
+### Failure conditions
+
+The [universal contracts](#contract-versions-and-addresses) use the following exit codes. The [TVM](/tvm/exit-codes) and individual actions or payment conditions can also return other codes.
+
+| Code  | Cause                                                                                    |
+| ----- | ---------------------------------------------------------------------------------------- |
+| `100` | The channel is already initialized.                                                      |
+| `101` | The signer, sender, or current channel state does not authorize the request.             |
+| `104` | The signed [tag](#messages) does not match the operation.                                |
+| `105` | The state is outdated or a settlement hash disagrees with the stored value.              |
+| `106` | A [challenge](#challenge-period) repeats the owner's submission or lacks a signed state. |
+| `107` | No state is under review.                                                                |
+| `108` | A cooperative update fails to advance the [committed sequence number](#stored-data).     |
+| `110` | The challenge period has not ended.                                                      |
+| `111` | A challenge or its copy arrived too late.                                                |
+| `112` | The settlement period has ended or the side has already finalized.                       |
+| `113` | The [finish request](#action-execution-and-finalization) arrived too early.              |
+| `114` | The request carries the wrong channel ID.                                                |
+| `115` | A proof has the wrong type or hash, or a requested condition is missing.                 |
+| `117` | The operation needs an initialized channel.                                              |
+| `118` | The contract lacks the balance needed to forward an action.                              |
+| `128` | Action execution started too early.                                                      |
+| `132` | A wallet request identifies the wrong side.                                              |
+| `133` | The wallet counter is incorrect.                                                         |
+| `135` | A wallet signature is invalid.                                                           |
+| `136` | The wallet request has expired.                                                          |
+| `137` | A send action lacks the required `+2` flag.                                              |
+| `140` | The proven action inputs have no usable entry for the requested action.                  |
+| `141` | No peer state is available for settlement.                                               |
+| `142` | No action input hash is available for execution.                                         |
+| `147` | The outgoing action list is malformed, exceeds the limit, or targets the peer contract.  |
+
+An accepted wallet request can advance the counter without delivering funds. Check the [transaction trace](/onboarding/explorers#read-a-trace) before sending another request.

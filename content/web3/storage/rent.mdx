@@ -1,0 +1,127 @@
+---
+title: "How to rent storage for a bag"
+sidebarTitle: "Rent storage"
+pageKind: "how-to"
+---
+
+A [storage provider](/web3/storage/overview#storage-providers) keeps a copy of a bag online for a fee. Once the provider starts sharing the complete bag, the publisher can take the original copy offline.
+
+## Prerequisites
+
+Use [`tonutils-storage` v1.5.5](https://github.com/xssnick/tonutils-storage/releases/tag/v1.5.5) on Linux with a [bag ready to seed](/web3/storage/create). Keep uploads enabled until the provider finishes downloading.
+
+The owner's wallet must support [transfer links](/onboarding/wallet-apps/deep-links#transfer-links) with a message body and [contract initialization data](/foundations/messages/deploy). Use a wallet or a trusted local decoder that shows the provider list in the message body.
+
+<Callout type="caution">
+  [Mainnet](/start-here#mainnet-and-testnet) transfers are irreversible. The client's transfer links do not select a network in the wallet. For a test run, use [test coins](/onboarding/wallet-apps/get-coins) and a testnet provider.
+</Callout>
+
+For testnet, save the [testnet configuration](https://ton-blockchain.github.io/testnet-global.config.json) as `testnet.json`. Append [`-network-config testnet.json`](/web3/storage/reference#network-and-discovery) to the [startup command](/web3/storage/create#start-the-storage-client).
+
+## 1. Choose a provider \[#choose-a-provider]
+
+Ask a trusted operator on the same network for the public [provider key](/web3/storage/reference#provider-and-network-keys). The operator's startup log shows it as `provider_key`, a string of 64 hexadecimal digits. Ask for the minimum rate and the shortest and longest proof intervals.
+
+The provider's [wallet](/web3/storage/reference#provider-wallet) receives payments, and its [ADNL address](/foundations/network/adnl#adnl-address) identifies the service on the network.
+
+## 2. Request a quote \[#request-a-quote]
+
+At the client prompt, request a quote with [`rent-storage`](/web3/storage/reference#rent-storage). Replace the four placeholders with the values below.
+
+```ton-storage noCopy
+rent-storage <BAG_ID> <OWNER> <PROVIDER> <AMOUNT>
+```
+
+- `<BAG_ID>` is the ID of the bag to store.
+- `<OWNER>` is the [user-friendly address](/foundations/addresses/formats#user-friendly-format) of the wallet that will own the contract.
+- `<PROVIDER>` is the [provider key](#choose-a-provider).
+- `<AMOUNT>` is the amount to send to the contract in [Gram](/foundations/glossary#gram).
+
+### Compare the price and proof interval
+
+The client displays an estimated daily charge and the interval between [proofs](/web3/storage/reference#proof-validation). Provider v0.4.5 requires a [minimum payment per proof](/web3/storage/reference#admission-checks) of 0.05 Gram, so the effective rate for a small bag can exceed the advertised minimum.
+
+To compare providers, decline the quote and repeat the command with another key. To prepare a transfer for the chosen quote, enter `YES`. The client prints a `ton://transfer/` link without sending funds.
+
+The client rounds the displayed interval down to whole minutes, hours, or days. The contract can accept terms that the provider rejects.
+
+In the decoded `bin` payload, find the entry for the provider key. Compare the [interval in seconds and rate](/web3/storage/reference#provider-list-updates) with the [provider's limits](/web3/storage/reference#capacity-and-price-limits).
+
+For a local decoder, read `bin` as a base64url-encoded [bag of cells](/foundations/serialization/boc). Check the 32-bit operation code `0x3dc680ae`, skip the 64-bit query ID, then read the dictionary keyed by 256-bit provider keys. Each value contains a 32-bit interval in seconds followed by the rate as [`Coins`](/foundations/tlb/simple-examples#varuinteger-n) in nanograms per MiB per day.
+
+### Check the provider list
+
+The same [bag and owner](/web3/storage/reference#bag-and-owner) give the same contract address, even when the provider changes. If a contract already exists at the address in the link, run [`get_providers()`](/web3/storage/reference#get_providers) in an [explorer](/onboarding/explorers#call-a-get-method). The first three fields of each entry are the provider key, rate, and interval, in that order.
+
+<Callout type="caution">
+  The update replaces the entire list. Compare the decoded entries with the current list. Check every key and its terms. If the list changed while comparing quotes, request a new quote.
+</Callout>
+
+## 3. Fund the storage contract \[#fund-the-storage-contract]
+
+Open the [transfer link](#compare-the-price-and-proof-interval) in the owner's wallet. Check these details before signing.
+
+- The wallet and provider use the same [network](#prerequisites).
+- The destination is the [storage contract](/web3/storage/reference#contract-address-and-initial-data) for the intended bag and owner.
+- `bin` contains the provider list update. `init` carries the initial state.
+- `amount` is in [nanograms](/web3/storage/reference#rate-and-proof-interval). After [fees](/foundations/fees) and the [reserve](/web3/storage/reference#reserves-and-fees), provider v0.4.5 requires at least 0.08 Gram available. Keep enough to cover the [first full payment](/web3/storage/reference#timing-and-replay-checks).
+
+If the wallet omits the body or any detail is unclear, cancel. Otherwise, confirm the transfer and [check the receiving transaction](/onboarding/explorers#check-a-transfer).
+
+## 4. Ask the provider to start the download \[#ask-the-provider-to-start-the-download]
+
+After the [contract update](#fund-the-storage-contract) succeeds, run [`providers`](/web3/storage/reference#providers) at the client prompt with the [bag ID and owner address](#request-a-quote).
+
+```ton-storage noCopy
+providers <BAG_ID> <OWNER>
+```
+
+The [status request](/web3/storage/reference#contract-status-requests) can start the download. If the status is "Connecting...", repeat the command after a few seconds.
+
+## 5. Check the proof and file availability \[#check-the-proof-and-file-availability]
+
+Wait for "Active" in the [status report](#ask-the-provider-to-start-the-download). The client has checked a [proof for one piece](/web3/storage/reference#proofs-and-piece-hashes).
+
+Keep an independent backup. To test availability without the original, [pause sharing](/web3/storage/download#pause-or-resume-the-download) and [download and verify the whole bag](/web3/storage/download) from a fresh client on the same network. For testnet, save the same `testnet.json` on the second host and append `-network-config testnet.json` to the startup command there. If the download stalls, resume sharing before troubleshooting.
+
+Several peers may supply pieces. A successful download confirms availability but cannot establish that one provider serves the whole bag.
+
+## Monitor the balance and payments
+
+Run [`get_providers()`](/web3/storage/reference#get_providers) on the storage contract. Check that the last proof time advances for each provider. "Just now" in the client report can refer to the client's own check instead of the payment time.
+
+Compare the available balance with the sum of the next [proof payments](/web3/storage/reference#payment-calculation). A [low balance](/web3/storage/reference#balance-warnings) can cause a provider to stop serving the files.
+
+## Add funds
+
+At the client prompt, run [`rent-topup`](/web3/storage/reference#rent-topup) with the bag ID, owner address, and amount to add in Gram.
+
+```ton-storage noCopy
+rent-topup <BAG_ID> <OWNER> <AMOUNT>
+```
+
+<Callout type="caution">
+  The client mistakenly labels the link as a withdrawal. A top-up sends funds to the contract with an [empty body](/web3/storage/reference#incoming-messages). Cancel if the link includes a `bin` payload or the network, contract, or amount differs.
+</Callout>
+
+Confirm the transfer in the wallet and recheck the [available balance](#monitor-the-balance-and-payments).
+
+## Change or remove a provider
+
+To add a replacement, [request a quote](#request-a-quote) with the new key and [fund the update](#fund-the-storage-contract). Both providers remain on the list. [Verify an independent copy](/web3/storage/download#verify-the-local-files) before removing the old provider, which may [delete its files](/web3/storage/reference#stopped-contracts-and-file-removal).
+
+The client has no removal command. To remove an entry, read `get_providers()` and send a provider list update from the owner's wallet with only the entries to keep. The Go helper [`PrepareV1DeployData`](https://github.com/xssnick/tonutils-storage-provider/blob/v0.4.5/pkg/contract/v1.go#L53-L105) builds this message.
+
+## Withdraw the available balance
+
+<Callout type="caution">
+  A withdrawal takes the entire [available balance](/web3/storage/reference#owner-withdrawals) and leaves providers registered. They may stop serving the files. [Verify an independent copy](/web3/storage/download#verify-the-local-files) first.
+</Callout>
+
+At the client prompt, run [`rent-withdraw`](/web3/storage/reference#rent-withdraw) with the bag ID and owner address. Here `<AMOUNT>` is the value in Gram to attach for fees.
+
+```ton-storage noCopy
+rent-withdraw <BAG_ID> <OWNER> <AMOUNT>
+```
+
+Check the network, contract address, and attached amount before signing. The withdrawal body must contain only the 32-bit operation code `0x61fff683` and a 64-bit query ID. [Verify the return transfer](/onboarding/explorers#check-a-transfer) to the owner.

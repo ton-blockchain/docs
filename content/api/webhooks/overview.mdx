@@ -1,0 +1,82 @@
+---
+title: "Webhook API overview"
+sidebarTitle: "Overview"
+pageKind: "overview"
+---
+
+The TON Center **Webhook API** (v1) supplies [finalized](/applications/payments/overview#transaction-finality) events, such as Gram or jetton transfers, to the subscribed public HTTPS endpoints. The events are sent in [batches][reference] which do not require a persistent connection.
+
+Webhook API serves as a push subscriptions version of the [indexed access layer (API v3)](/api/v3/overview), serving only the finalized transactions with [automatic retries and backfill](#delivery-and-recovery). It's own [rate-limit quotas](/api/rate-limit#webhook-quotas) apply across subscriptions.
+
+<Callout type="note">
+  For receiving real-time updates on observed transactions and actions, use the [Streaming API](/api/streaming/overview). There, updates are sent through Server-Sent Events (SSE) or WebSockets, and require a persistent connection.
+</Callout>
+
+## Event selection
+
+Each [subscription][create] monitors one stream for a set of addresses:
+
+- `transactions` tracks activity on the listed accounts, including failed transactions. Filter by inbound message opcode to select contract calls.
+- `jetton_transfers` tracks transfers by [jetton owner](/contracts/standard/tokens/jettons/how-it-works). Select incoming transfers, outgoing transfers, or both, restricting results to trusted jetton masters. Delivery follows finalization of the recipient's transaction.
+
+## Delivery and recovery
+
+TON Center delivers batches in order within each subscription. Verify each request and store events before acknowledging the batch. The [webhook request reference][reference] describes the requests sent from TON Center to the registered subscription URL and how responses affect delivery.
+
+A [subscription][create] starts paused: [resume](/api/webhooks/subscriptions/resume-delivery) to start receiving the batches. Once active, one can [pause the delivery](/api/webhooks/subscriptions/pause-delivery) to change the endpoint, filters, or batch limits. Resuming again would preserve a pending batch.
+
+<Callout type="caution">
+  Retries can repeat events — deduplicate them by event ID.
+</Callout>
+
+<Callout type="caution">
+  If the subscription expires or any other issues occur in its processing, reconcile missed events with the [indexed API v3](/api/v3/overview).
+</Callout>
+
+Specify `latest` to start tracking blocks that came after subscription was made, or give a concrete masterchain block number to include events since that block too. However, the hosted block history covers about 2 weeks, so the specified block should not be older than this.
+
+<Callout type="tip">
+  For the concrete lower bound, check the [`delivery.earliest_mc_seqno`](/api/webhooks/subscriptions/get-a-subscription#response-body) in the subscription info getter.
+</Callout>
+
+## Endpoints
+
+Send requests with an [API key authorized for webhooks](/api/get-api-key#enable-webhook-management) to either of the following URLs:
+
+| Network | Base URL                                        |
+| ------- | ----------------------------------------------- |
+| Testnet | `https://testnet.toncenter.com/api/webhooks/v1` |
+| Mainnet | `https://toncenter.com/api/webhooks/v1`         |
+
+<Callout type="caution">
+  The testnet endpoints require a pause for [address updates](/api/webhooks/subscriptions/update-subscription-addresses) and have a 1-hour `Retry-After` cap.
+</Callout>
+
+<Callout type="tip">
+  In the playground, use <kbd>Server URL</kbd> to select the network. The browser saves the server and API key in its `localStorage` for repeated access. Use a private session on a trusted device and close the session after testing.
+</Callout>
+
+Following endpoint paths are given relative to the base URL. Replace `{id}` with the subscription ID and `{address}` with a TON address.
+
+{/* BEGIN_AUTO_GENERATED: API_WEBHOOKS_ENDPOINTS */}
+
+| Method                                                                                                    | Description                   |
+| --------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| [`POST /subscriptions`](/api/webhooks/subscriptions/create-a-paused-subscription)                         | Create a paused subscription  |
+| [`GET /subscriptions`](/api/webhooks/subscriptions/list-subscriptions)                                    | List subscriptions            |
+| [`GET /subscriptions/{id}`](/api/webhooks/subscriptions/get-a-subscription)                               | Get a subscription            |
+| [`PATCH /subscriptions/{id}`](/api/webhooks/subscriptions/update-a-subscription)                          | Update a subscription         |
+| [`DELETE /subscriptions/{id}`](/api/webhooks/subscriptions/delete-a-subscription)                         | Delete a subscription         |
+| [`POST /subscriptions/{id}/pause`](/api/webhooks/subscriptions/pause-delivery)                            | Pause delivery                |
+| [`POST /subscriptions/{id}/resume`](/api/webhooks/subscriptions/resume-delivery)                          | Resume delivery               |
+| [`POST /subscriptions/{id}/rotate-secret`](/api/webhooks/subscriptions/rotate-the-signing-key)            | Rotate the signing key        |
+| [`POST /subscriptions/{id}/test`](/api/webhooks/subscriptions/send-a-test-webhook)                        | Send a test webhook           |
+| [`GET /subscriptions/{id}/addresses`](/api/webhooks/subscriptions/list-subscription-addresses)            | List subscription addresses   |
+| [`PATCH /subscriptions/{id}/addresses`](/api/webhooks/subscriptions/update-subscription-addresses)        | Update subscription addresses |
+| [`GET /subscriptions/{id}/addresses/{address}`](/api/webhooks/subscriptions/check-a-subscription-address) | Check a subscription address  |
+| [`GET /subscriptions/{id}/logs`](/api/webhooks/subscriptions/list-delivery-attempts)                      | List delivery attempts        |
+
+{/* END_AUTO_GENERATED: API_WEBHOOKS_ENDPOINTS */}
+
+[create]: /api/webhooks/subscriptions/create-a-paused-subscription#request-body
+[reference]: /api/webhooks/reference

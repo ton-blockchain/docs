@@ -133,6 +133,7 @@ export function getQuickJumpPages(locale?: string) {
       title: page.data.title.replace(/`/g, ''),
       normalizedTitle: page.data.title.toLocaleLowerCase(locale).replace(/`/g, ''),
       url: page.url,
+      ...(page.data.pageKind === 'overview' && { isOverview: true }),
     }))
     .sort((a, b) => {
       const aIsOverview = /\boverview\b/.test(a.normalizedTitle);
@@ -163,11 +164,20 @@ export function getPageMarkdownUrl(page: (typeof source)['$inferPage']) {
   };
 }
 
+export function resolveExternalShortcut(href: string) {
+  const match = href.match(/^\/contracts\/acton\/?([?#].*)?$/);
+  if (match) return 'https://ton-blockchain.github.io/acton/docs/welcome' + (match[1] ?? '');
+}
+
 /** MUST NOT be wrapped in withBaseUrl() because it calls it internally already */
 function getLLMContentPath(url: string) {
+  const destination = resolveExternalShortcut(url);
+  if (destination) return destination;
+
   const match = url.match(/^([^?#]*)(?:[?#].*)?$/);
   const pathname = (match?.[1] ?? url).replace(/\/+$/, '');
-  return withBaseUrl(`${docsContentRoute}${pathname}/content.md`);
+  const fragment = url.includes('#') ? url.slice(url.indexOf('#')) : '';
+  return withBaseUrl(`${docsContentRoute}${pathname}/content.md${fragment}`);
 }
 
 export function processLLMLinks(md: string): string {
@@ -184,11 +194,16 @@ export function processLLMLinks(md: string): string {
   );
 }
 
-export async function getLLMText(page: (typeof source)['$inferPage']) {
-  // TODO: Process OpenAPI page texts differently, generate virtual page contents for LLMs.
-  // import { openapi, codeUsages } from '@/lib/openapi';
-  // if (page.data._openapi) { }
-  const processed = processLLMLinks(await page.data.getText('processed'));
-
-  return `# ${page.data.title} (${getLLMContentPath(page.url)})\n\n${processed}`;
+export async function getLLMText(page: Page, summary = false) {
+  const url = getLLMContentPath(page.url);
+  const title = `# ${page.data.title} (${url})\n\n`;
+  if (page.data._openapi) {
+    const { openAPIMarkdown } = await import('./openapi-markdown');
+    const { text, spec } = await openAPIMarkdown(page.path, summary);
+    const details = spec
+      ? `## OpenAPI schema for the endpoint\n\n\`\`\`json\n${JSON.stringify(spec, null, 2)}\n\`\`\``
+      : `[Complete reference](${url})`;
+    return title + processLLMLinks(text) + '\n\n' + details;
+  }
+  return title + processLLMLinks(await page.data.getText('processed'));
 }
