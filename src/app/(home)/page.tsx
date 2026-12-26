@@ -115,24 +115,6 @@ const paths: Path[] = [
     ],
   },
   {
-    title: 'Nodes',
-    description: 'Run and manage TON blockchain nodes.',
-    icon: Server,
-    links: [
-      { title: 'Overview', href: '/nodes/overview' },
-      { title: 'C++ node setup', href: '/nodes/cpp/setup-mytonctrl' },
-      {
-        title: 'Run a validator node',
-        href: '/nodes/cpp/run-validator',
-      },
-      {
-        title: 'Run a liteserver node',
-        href: '/nodes/cpp/run-liteserver',
-      },
-      { title: 'Run an archive liteserver', href: '/nodes/cpp/run-archive-liteserver' },
-    ],
-  },
-  {
     title: 'Applications',
     description: 'Build dApps, wallets, and payment services on TON.',
     icon: Blocks,
@@ -156,15 +138,21 @@ const paths: Path[] = [
     ],
   },
   {
-    title: 'APIs',
-    description: 'Access TON data via hosted APIs or self-hosted options.',
-    icon: CloudLightning,
+    title: 'Nodes',
+    description: 'Run and manage TON blockchain nodes.',
+    icon: Server,
     links: [
-      { title: 'Overview', href: '/api/overview' },
-      { title: 'API v2: direct liteserver', href: '/api/v2/overview' },
-      { title: 'API v3: indexed database', href: '/api/v3/overview' },
-      { title: 'Streaming API: status updates', href: '/api/streaming/overview' },
-      { title: 'Get API key', href: '/api/get-api-key' },
+      { title: 'Overview', href: '/nodes/overview' },
+      { title: 'C++ node setup', href: '/nodes/cpp/setup-mytonctrl' },
+      {
+        title: 'Run a validator node',
+        href: '/nodes/cpp/run-validator',
+      },
+      {
+        title: 'Run a liteserver node',
+        href: '/nodes/cpp/run-liteserver',
+      },
+      { title: 'Run an archive liteserver', href: '/nodes/cpp/run-archive-liteserver' },
     ],
   },
   {
@@ -178,6 +166,19 @@ const paths: Path[] = [
       { title: 'Proxy', href: '/web3/proxy/overview' },
       { title: 'Sites', href: '/web3/sites/overview' },
       { title: 'Payments', href: '/web3/payments/overview' },
+    ],
+  },
+  {
+    title: 'APIs',
+    description: 'Access TON data via hosted APIs or self-hosted options.',
+    icon: CloudLightning,
+    links: [
+      { title: 'Overview', href: '/api/overview' },
+      { title: 'API v2: direct liteserver', href: '/api/v2/overview' },
+      { title: 'API v3: indexed database', href: '/api/v3/overview' },
+      { title: 'Streaming API: status updates', href: '/api/streaming/overview' },
+      { title: 'Webhook API: finalized events', href: '/api/webhooks/overview' },
+      { title: 'Get API key', href: '/api/get-api-key' },
     ],
   },
   {

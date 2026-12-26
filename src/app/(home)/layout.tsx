@@ -23,16 +23,16 @@ export default function Layout({ children }: { children: ReactNode }) {
           url: '/nodes/overview',
         },
         {
+          text: 'Web3',
+          url: '/web3/overview',
+        },
+        {
           text: 'Apps',
           url: '/applications/overview',
         },
         {
           text: 'APIs',
           url: '/api/overview',
-        },
-        {
-          text: 'Web3',
-          url: '/web3/overview',
         },
         {
           text: 'Contracts',
