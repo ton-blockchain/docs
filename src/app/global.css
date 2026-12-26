@@ -348,13 +348,30 @@ table {
   font-variant-numeric: tabular-nums;
 }
 
+svg.mermaid {
+  --mermaid-background: var(--color-fd-background);
+  --mermaid-textColor: var(--color-fd-foreground);
+  --mermaid-lineColor: var(--color-fd-muted-foreground);
+}
+
+svg.mermaid-flowchart {
+  --mermaid-mainBkg: var(--color-fd-card);
+  --mermaid-nodeBorder: var(--color-fd-border);
+  --mermaid-clusterBorder: var(--color-fd-border);
+}
+
+/* The HTML label plugin inlines the color it measures on first mount. */
+svg.mermaid .html-label {
+  color: var(--color-fd-foreground) !important;
+}
+
 /* Fix Mermaid's Sankey diagrams for both themes */
 svg[aria-roledescription='sankey'] > g.links > g.link {
   mix-blend-mode: normal !important;
 }
 
 /* Round borders of Mermaid's graph diagrams */
-svg[aria-roledescription='flowchart-v2'] .cluster rect {
+svg[aria-roledescription='flowchart'] .cluster rect {
   rx: 12;
   ry: 12;
 }
