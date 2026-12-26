@@ -368,23 +368,10 @@ export const TvmInstructionTable = () => {
   }
 
   function computeFieldMatchScore(field, token) {
-    if (!token) return null;
-    if (!field) return null;
-    if (field === token) return 0; // exact
-    if (field.startsWith(token)) return 3; // prefix
-    if (field.includes(token)) return 7; // substring
-    return null; // no match
-  }
-
-  function computeBestAliasMatchScore(aliases, token) {
-    if (!Array.isArray(aliases) || aliases.length === 0) return null;
-    let best = null;
-    for (const a of aliases) {
-      const s = computeFieldMatchScore(a, token);
-      if (s === 0) return 1; // alias exact slightly worse than mnemonic exact
-      if (s !== null) best = best === null ? s + 1 : Math.min(best, s + 1);
-    }
-    return best;
+    if (!field || !token) return Infinity;
+    if (field === token) return 0;
+    if (field.startsWith(token)) return 3;
+    return field.includes(token) ? 7 : Infinity;
   }
 
   function itemRelevanceScore(item, tokens) {
@@ -392,19 +379,17 @@ export const TvmInstructionTable = () => {
     const { mnemonic, opcode, fift, aliases } = getItemSearchFields(item);
     let total = 0;
     for (const token of tokens) {
-      // try fields in priority order
-      const scores = [
+      // Prefer mnemonics, then aliases, opcodes and Fift for equally close matches.
+      let score = Math.min(
         computeFieldMatchScore(mnemonic, token),
-        computeBestAliasMatchScore(aliases, token),
-        computeFieldMatchScore(opcode, token) !== null
-          ? computeFieldMatchScore(opcode, token) + 2 // de-prioritize opcode a bit
-          : null,
-        computeFieldMatchScore(fift, token) !== null
-          ? computeFieldMatchScore(fift, token) + 5 // fift is weakest signal
-          : null,
-      ].filter((s) => s !== null);
-      if (scores.length === 0) return Infinity; // token didn't match any field
-      total += Math.min(...scores);
+        computeFieldMatchScore(opcode, token) + 2,
+        computeFieldMatchScore(fift, token) + 5,
+      );
+      for (const alias of aliases) {
+        score = Math.min(score, computeFieldMatchScore(alias, token) + 1);
+      }
+      if (score === Infinity) return Infinity;
+      total += score;
     }
     return total;
   }

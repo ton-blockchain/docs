@@ -1191,8 +1191,8 @@ export const CatchainVisualizer = () => {
   }
 
   useEffect(() => {
+    if (!running) return;
     const id = setInterval(() => {
-      if (!running) return;
       stepModel(modelRef.current, config.frameMs * speed);
       setTick((t) => t + 1);
     }, config.frameMs);
