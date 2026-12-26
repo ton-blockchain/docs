@@ -143,6 +143,7 @@ const paths: Path[] = [
     icon: Server,
     links: [
       { title: 'Overview', href: '/nodes/overview' },
+      { title: 'Network status', href: '/nodes/status' },
       { title: 'C++ node setup', href: '/nodes/cpp/setup-mytonctrl' },
       {
         title: 'Run a validator node',
@@ -161,11 +162,11 @@ const paths: Path[] = [
     icon: Globe,
     links: [
       { title: 'Overview', href: '/web3/overview' },
-      { title: 'DNS', href: '/web3/dns/overview' },
-      { title: 'Storage', href: '/web3/storage/overview' },
-      { title: 'Proxy', href: '/web3/proxy/overview' },
-      { title: 'Sites', href: '/web3/sites/overview' },
-      { title: 'Payments', href: '/web3/payments/overview' },
+      { title: 'TON DNS', href: '/web3/dns/overview' },
+      { title: 'TON Storage', href: '/web3/storage/overview' },
+      { title: 'TON Proxy', href: '/web3/proxy/overview' },
+      { title: 'TON Sites', href: '/web3/sites/overview' },
+      { title: 'TON Payment Network', href: '/web3/payments/overview' },
     ],
   },
   {
@@ -449,7 +450,7 @@ export default function HomePage() {
               <p className="mt-3 text-sm text-fd-muted-foreground sm:mt-0 sm:self-center">
                 Learn how the TON blockchain works.
               </p>
-              <ul className="mt-4 flex flex-col gap-0.5 sm:col-span-2 sm:grid sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-4 sm:gap-x-[calc(4rem+2px)]">
+              <ul className="mt-4 flex flex-col gap-0.5 sm:col-span-2 sm:grid sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-4 sm:gap-x-16.5">
                 {foundationLinks.map(renderQuickLink)}
               </ul>
             </div>
