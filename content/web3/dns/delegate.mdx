@@ -4,7 +4,7 @@ sidebarTitle: "Delegate subdomains"
 pageKind: "how-to"
 ---
 
-To give `app.example.ton` its own [records](/web3/dns/overview#what-ton-dns-resolves), the [owner](/web3/dns/overview#domain-ownership) of `example.ton` can delegate subdomain lookups to a smart contract. This contract, called a resolver, determines which subdomains exist and what records they have.
+To give `app.example.ton` its own [records](/web3/dns/overview#what-ton-dns-resolves), the owner of `example.ton` can delegate subdomain lookups to a smart contract. This contract, called a resolver, determines which subdomains exist and what records they have.
 
 ## Prerequisites
 
@@ -18,7 +18,7 @@ acton new subdomain --template empty && cd subdomain
 
 ## 1. Define the subdomain records \[#define-the-subdomain-records]
 
-The starter contract's `owner()` method returns its owner's address. The [resolver](/web3/dns/overview#resolver-contracts) uses that address as the [payment destination](/web3/dns/reference#wallet-and-contract-addresses) for `app`. Transferring ownership of this contract changes who receives payments to the subdomain.
+The starter contract's `owner()` method returns its owner's address. The resolver uses that address as the [payment destination](/web3/dns/reference#wallet-and-contract-addresses) for `app`. Transferring ownership of this contract changes who receives payments to the subdomain.
 
 Append two [structures](/tolk/types/structures) to `contracts/types.tolk`. `WalletRecord` stores the address with no optional [capabilities](/web3/dns/reference#protocol-and-capability-lists). `Answer` gives the number of bits matched and the [lookup result](/web3/dns/reference#return-values).
 
@@ -94,7 +94,7 @@ acton run deploy-testnet --tonconnect
 
 ## 5. Verify the full subdomain lookup \[#verify-the-full-subdomain-lookup]
 
-Run the [TypeScript lookup](/web3/dns/resolve) for `app.example.ton`, replacing `example.ton` with the parent domain. The [payment address](/web3/dns/overview#wallet-and-website-integration) must match the [wallet that deployed the resolver](#deploy-and-test-the-resolver).
+Run the [TypeScript lookup](/web3/dns/resolve) for `app.example.ton`, replacing `example.ton` with the parent domain. The payment address must match the [wallet that deployed the resolver](#deploy-and-test-the-resolver).
 
 ## Change or remove the delegation
 

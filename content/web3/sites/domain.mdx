@@ -4,11 +4,11 @@ sidebarTitle: "Connect a domain"
 pageKind: "how-to"
 ---
 
-A [TON DNS](/web3/dns/overview) domain can point to a [TON Site](/web3/sites/overview) and a [payment address](/foundations/addresses/overview#internal-addresses) at the same time. Setting the [`site` record](/web3/dns/manage#point-the-domain-to-a-website) gives visitors a URL such as `http://example.ton/` and leaves the payment address unchanged.
+A [TON DNS](/web3/dns/overview) domain can point to a TON Site and a payment address at the same time. Setting the [`site` record](/web3/dns/manage#point-the-domain-to-a-website) gives visitors a URL such as `http://example.ton/` and leaves the payment address unchanged.
 
 ## Prerequisites
 
-Use the [domain owner's](/web3/dns/overview#domain-ownership) wallet. Keep enough Gram for the update and [transaction fees](/foundations/fees). The website uses [TON Connect](/applications/ton-connect/overview).
+Use the domain owner's wallet. Keep enough Gram for the update and [transaction fees](/foundations/fees). The website uses [TON Connect](/applications/ton-connect/overview).
 
 [Open the domain settings](/web3/dns/manage#open-the-domain-settings). Save the current <kbd>TON Site</kbd> value and whether <kbd>Hosting in TON Storage</kbd> is checked. Keep the previous site online until the new destination works.
 
@@ -18,7 +18,7 @@ Test the direct address through a [local TON Proxy](/web3/proxy/run). If the exp
 
 ### Open a static site by bag ID
 
-[Open the `.bag` URL](/web3/proxy/run#request-a-file-by-bag-id) for the directory containing `index.html`. Copy the 64 hexadecimal digits before `.bag`. These digits are the [bag ID](/web3/storage/overview#bags).
+[Open the `.bag` URL](/web3/proxy/run#request-a-file-by-bag-id) for the directory containing `index.html`. Copy the 64 hexadecimal digits before `.bag`. These digits are the [bag ID](/web3/storage/reference#bag-id).
 
 ### Open a web server by ADNL address
 
@@ -51,7 +51,7 @@ The proxy waits for the update before it starts serving requests. To keep an exi
   The QR code requests a payment. A successful update sends visitors to this server even if the domain previously pointed to a bag. If the log shows `Failed to download TON config, using static cache`, the proxy switched to mainnet. Stop if the intended network differs.
 </Callout>
 
-If the proxy displays a QR code, scan it with the owner's wallet. Check that the request sends 0.02 Gram to the [domain contract](/web3/dns/expired#find-the-domain-contract) and sets the intended [ADNL address](/web3/sites/overview#adnl-address-as-identity). If the wallet cannot display the address, cancel the request, restart without `-domain`, and [use the website](#use-the-ton-dns-website).
+If the proxy displays a QR code, scan it with the owner's wallet. Check that the request sends 0.02 Gram to the [domain contract](/web3/dns/expired#find-the-domain-contract) and sets the intended [ADNL address](/web3/sites/reference#hexadecimal-and-user-friendly-addresses). If the wallet cannot display the address, cancel the request, restart without `-domain`, and [use the website](#use-the-ton-dns-website).
 
 The proxy [checks the record repeatedly](/web3/sites/reference#wallet-request-and-confirmation) while the QR code is visible. If it keeps waiting after approval, check the transaction before trying again.
 
@@ -68,4 +68,4 @@ Restarting clears the [cached destination](/web3/proxy/reference#connection-reus
 
 To undo the change, [set the record](#set-the-site-record) to the [saved value and hosting option](#prerequisites). If the field was empty, [remove the record](/web3/dns/manage#remove-a-record). Either change requires another transaction.
 
-[Check the record again](#verify-the-record-and-open-the-domain). If it was removed, the name no longer points to a site. The [direct address](/web3/sites/overview#domain-name-resolution) still works while the site is online.
+[Check the record again](#verify-the-record-and-open-the-domain). If it was removed, the name no longer points to a site. The direct address still works while the site is online.

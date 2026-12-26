@@ -4,18 +4,18 @@ sidebarTitle: "Create and seed a bag"
 pageKind: "how-to"
 ---
 
-A _bag_ gives a file or directory a [stable identifier](/web3/storage/overview#bags). A [storage client](/web3/storage/overview#storage-clients) _seeds_ the bag by sharing its [pieces](/web3/storage/overview#pieces-and-verification) with other clients.
+A _bag_ gives a file or directory a [stable identifier](/web3/storage/overview#bags). A storage client _seeds_ the bag by sharing its pieces with other clients.
 
 ## Prerequisites
 
-Use a Linux host with a [public IPv4 address](/web3/storage/reference#client-and-server-modes). Allow incoming UDP traffic on port `17555`. If the host is behind a router, forward the same UDP port to the host. The client also needs outbound access to TON [liteservers](/nodes/overview#full-node-modes) at startup.
+Use a Linux host with a [public IPv4 address](/web3/storage/reference#client-and-server-modes). Allow incoming UDP traffic on port `17555`. If the host is behind a router, forward the same UDP port to the host. The client also needs outbound access to TON liteservers at startup.
 
 Download the [`tonutils-storage` v1.5.5 Linux binary](https://github.com/xssnick/tonutils-storage/releases/tag/v1.5.5) for the host's architecture. Save it as `tonutils-storage` in a private working directory. Run the shell commands below from that directory.
 
 ## 1. Prepare a public copy of the files \[#prepare-a-public-copy-of-the-files]
 
 <Callout type="caution">
-  Anyone with the bag ID can request the files. Other [peers](/web3/storage/overview#peer-discovery) may keep copies after sharing stops. Check for hidden files and symbolic links that could expose private data.
+  Anyone with the bag ID can request the files. Other peers may keep copies after sharing stops. Check for hidden files and symbolic links that could expose private data.
 </Callout>
 
 Create a directory named `public` and copy only the files to publish into it. Keep the client's database and configuration outside `public`.
@@ -62,4 +62,4 @@ If the second client finds no peers, allow time for the address to appear in the
 
 Leave the client online and keep the original files unchanged at the same paths. To publish an update, [create a new bag](#create-the-bag) from a separate copy and share the new ID.
 
-Before stopping the client, confirm that another peer or [storage provider](/web3/storage/overview#storage-providers) has a complete copy and serves it to others.
+Before stopping the client, confirm that another peer or [storage provider](/web3/storage/rent) has a complete copy and serves it to others.

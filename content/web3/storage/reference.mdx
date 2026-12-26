@@ -10,7 +10,7 @@ This page describes the [storage client](#client), [client commands](#client-com
 
 ### Startup and data directory
 
-The [Linux release](https://github.com/xssnick/tonutils-storage/releases/tag/v1.5.5) of `tonutils-storage` (v1.5.5) includes binaries for x86 and ARM64 machines. The client needs a connection to a [liteserver](/nodes/overview#full-node-modes) at startup, even to create a [bag](/web3/storage/overview#bags) from local files.
+The [Linux release](https://github.com/xssnick/tonutils-storage/releases/tag/v1.5.5) of `tonutils-storage` (v1.5.5) includes binaries for x86 and ARM64 machines. The client needs a connection to a liteserver at startup, even to create a [bag](#bag-contents) from local files.
 
 <Param
   name="-version"
@@ -48,7 +48,7 @@ The [Linux release](https://github.com/xssnick/tonutils-storage/releases/tag/v1.
 
 #### Client and server modes
 
-The client can connect to [peers](/web3/storage/overview#peer-discovery) in either mode. With a valid `ExternalIP`, it also runs in server mode and advertises its address and UDP port. Direct connections from the Internet require a public address and a port open to incoming traffic.
+The client can connect to [peers](#peer-addresses) in either mode. With a valid `ExternalIP`, it also runs in server mode and advertises its address and UDP port. Direct connections from the Internet require a public address and a port open to incoming traffic.
 
 ### Client options
 
@@ -60,7 +60,7 @@ The client can connect to [peers](/web3/storage/overview#peer-discovery) in eith
   type="string"
   default=""
 >
-  Loads a local network configuration, for example for [testnet](/start-here#mainnet-and-testnet). If the file cannot be loaded, startup fails. The default is an empty string, which selects [`NetworkConfigUrl`](#network-config-url).
+  Loads a local network configuration, for example for testnet. If the file cannot be loaded, startup fails. The default is an empty string, which selects [`NetworkConfigUrl`](#network-config-url).
 </Param>
 
 <Param
@@ -138,7 +138,7 @@ The client can connect to [peers](/web3/storage/overview#peer-discovery) in eith
   type="boolean"
   default={false}
 >
-  Prevents deletion of bag files. Defaults to `false`. Downloads can still overwrite files. Removing a bag clears its metadata and cached [pieces](/web3/storage/overview#pieces-and-verification).
+  Prevents deletion of bag files. Defaults to `false`. Downloads can still overwrite files. Removing a bag clears its metadata and cached [pieces](#piece-boundaries).
 </Param>
 
 #### API and diagnostics
@@ -371,11 +371,11 @@ The [`-no-remove` flag](#no-remove) prevents file deletion even with `true`.
 
 The storage rental commands use the following arguments in addition to the `<BAG_ID>` of a local bag:
 
-| Argument     | Meaning                                                                                             |
-| ------------ | --------------------------------------------------------------------------------------------------- |
-| `<OWNER>`    | Contract owner's [user-friendly address](/foundations/addresses/formats#user-friendly-format).      |
-| `<PROVIDER>` | [Storage provider's](/web3/storage/overview#storage-providers) public key in 64 hexadecimal digits. |
-| `<AMOUNT>`   | Amount in Gram to attach to the wallet transfer.                                                    |
+| Argument     | Meaning                                                                                        |
+| ------------ | ---------------------------------------------------------------------------------------------- |
+| `<OWNER>`    | Contract owner's [user-friendly address](/foundations/addresses/formats#user-friendly-format). |
+| `<PROVIDER>` | [Storage provider's](#provider-and-network-keys) public key in 64 hexadecimal digits.          |
+| `<AMOUNT>`   | Amount in Gram to attach to the wallet transfer.                                               |
 
 <Callout type="caution">
   The `rent-` commands generate `ton://transfer/` links. The wallet sends the transfer after signing. Mainnet transfers are irreversible. Before signing, check the operation, amount, destination, and network.
@@ -490,7 +490,7 @@ Each parent cell has no data bits and references two adjacent cells in order. Th
 
 #### The `TorrentInfo` cell
 
-The [`TorrentInfo` cell](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/client.go#L641-L648) encodes the following fields in order using [TL-B](/foundations/tlb/overview).
+The [`TorrentInfo` cell](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/storage/client.go#L641-L648) encodes the following fields in order using TL-B.
 
 1. `PieceSize`, the piece size in bytes, as a 32-bit unsigned integer.
 1. `FileSize`, the size of the whole bag in bytes, as a 64-bit unsigned integer.
@@ -525,7 +525,7 @@ The [path to the leaf](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/s
 
 ### Bag overlay
 
-Peers sharing a [bag](/web3/storage/overview#bags) form an _overlay_. To compute its short ID, the client sets the `name` field of `pub.overlay` to the 32 bytes of the bag ID. It then computes the SHA-256 hash of the [TL](https://core.telegram.org/mtproto/TL) serialization of `pub.overlay`, including the constructor ID.
+Peers sharing a bag form an _overlay_. To compute its short ID, the client sets the `name` field of `pub.overlay` to the 32 bytes of the bag ID. It then computes the SHA-256 hash of the [TL](https://core.telegram.org/mtproto/TL) serialization of `pub.overlay`, including the constructor ID.
 
 ### Peer addresses
 
@@ -815,7 +815,7 @@ withdraw <AMOUNT> <ADDRESS>
 
 ### Contract address and initial data
 
-A contract pays storage providers for one bag. The client derives its [basechain address](/foundations/addresses/overview#workchain-id) from the [`StateInit`](/foundations/messages/deploy) containing the v1 code and initial data.
+A contract pays storage providers for one bag. The client derives its [basechain address](/foundations/addresses/formats#raw-format) from the [`StateInit`](/foundations/messages/deploy) containing the v1 code and initial data.
 
 #### Bag and owner
 
@@ -823,7 +823,7 @@ The [data cell](https://github.com/xssnick/tonutils-storage-provider/blob/v0.4.5
 
 1. The 256-bit [bag ID](#bag-id).
 1. An empty [dictionary](/foundations/tlb/complex-and-non-trivial-examples#hashmap) of providers.
-1. The owner's [address](/foundations/addresses/overview#internal-addresses).
+1. The owner's address.
 1. The total size in bytes including the header, as `uint64`.
 1. The piece size in bytes, as `uint32`.
 1. The 256-bit Merkle root hash.
@@ -858,7 +858,7 @@ The contract excludes the value attached to the proof message and reserves 0.005
 
 ### Incoming messages
 
-The contract ignores [bounced messages](/foundations/messages/internal#bounces). Other senders must be in [workchain](/start-here#workchains-and-shards) 0. An empty body or a 32-bit zero adds funds.
+The contract ignores [bounced messages](/foundations/messages/internal#bounces). Other senders must be in workchain 0. An empty body or a 32-bit zero adds funds.
 
 The following operations start with a 32-bit unsigned operation code and a 64-bit unsigned query ID.
 

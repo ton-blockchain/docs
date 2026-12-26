@@ -4,13 +4,13 @@ sidebarTitle: "Open a TON Site"
 pageKind: "how-to"
 ---
 
-A local [forward proxy](/web3/proxy/overview#forward-proxy) handles requests from a browser on the same computer. A single request with `curl` to a known [TON Site](/web3/sites/overview) checks the connection without changing the browser settings.
+A local [forward proxy](/web3/proxy/overview#forward-proxy) handles requests from a browser on the same computer. A single request with `curl` to a known TON Site checks the connection without changing the browser settings.
 
 ## Prerequisites
 
 This guide uses [`tonutils-proxy` v1.8.3](https://github.com/xssnick/Tonutils-Proxy/releases/tag/v1.8.3) and Firefox, both on the 64-bit x86 Linux machine with [`curl`](https://curl.se/) and `sha256sum` accessible.
 
-Get a link and the expected page contents from the publisher. The proxy needs outbound access to TON [liteservers](/nodes/overview#full-node-modes) at startup and UDP access to peers.
+Get a link and the expected page contents from the publisher. The proxy needs outbound access to TON liteservers at startup and UDP access to peers.
 
 ## Start the local proxy
 
@@ -37,7 +37,7 @@ In a second terminal, run the command that matches the publisher's link. The emp
 
 ### Open a site by domain name
 
-Replace `example.ton/docs/` with the domain and path from the publisher. The proxy looks up the [`site` record](/web3/dns/manage#point-the-domain-to-a-website) in [TON DNS](/web3/dns/overview).
+Replace `example.ton/docs/` with the domain and path from the publisher. The proxy looks up the [`site` record](/web3/dns/manage#point-the-domain-to-a-website) in TON DNS.
 
 ```bash
 curl -i --noproxy "" --proxy http://127.0.0.1:8080 --max-time 60 'http://example.ton/docs/'
@@ -45,7 +45,7 @@ curl -i --noproxy "" --proxy http://127.0.0.1:8080 --max-time 60 'http://example
 
 ### Request a file by bag ID
 
-For a file in [TON Storage](/web3/storage/overview), replace `<BAG_ID>` with the 64 hexadecimal digits of the [bag ID](/web3/storage/reference#bag-id). Use the file's path inside the bag.
+For a file in TON Storage, replace `<BAG_ID>` with the 64 hexadecimal digits of the [bag ID](/web3/storage/reference#bag-id). Use the file's path inside the bag.
 
 ```bash
 curl -i --noproxy "" --proxy http://127.0.0.1:8080 --max-time 60 'http://<BAG_ID>.bag/index.html'

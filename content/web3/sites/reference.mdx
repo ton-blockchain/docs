@@ -13,7 +13,7 @@ This page describes the command-line options, configuration, and HTTP behavior o
   type="string"
   default=""
 >
-  Checks the [TON DNS](/web3/dns/overview) name and prepares a record update if needed. The default is an empty string, which skips domain setup.
+  Checks the [TON DNS](#domain-setup) name and prepares a record update if needed. The default is an empty string, which skips domain setup.
 </Param>
 
 <Param
@@ -118,7 +118,7 @@ The proxy generates keys and writes the file with `version` set to `1`. The file
 </Param>
 
 <Callout type="caution">
-  If the download fails, the proxy falls back to mainnet, even for a testnet URL. On `Failed to download TON config, using static cache`, stop if another [network](/start-here#mainnet-and-testnet) was intended. Do not sign a domain update.
+  If the download fails, the proxy falls back to mainnet, even for a testnet URL. On `Failed to download TON config, using static cache`, stop if another network was intended. Do not sign a domain update.
 </Callout>
 
 <Param
@@ -126,7 +126,7 @@ The proxy generates keys and writes the file with `version` set to `1`. The file
   type="string"
   default="https://ton-blockchain.github.io/global.config.json"
 >
-  Defaults to the [mainnet configuration](https://ton-blockchain.github.io/global.config.json). The proxy uses it to connect to [liteservers](/nodes/overview#full-node-modes) and discover peers.
+  Defaults to the [mainnet configuration](https://ton-blockchain.github.io/global.config.json). The proxy uses it to connect to liteservers and discover peers.
 </Param>
 
 ### Web server and tunnel settings
@@ -243,9 +243,9 @@ With [`-domain`](#domain), domain setup runs before the proxy starts serving req
 
 ### Record lookup
 
-The proxy reads the [root resolver](/web3/dns/reference#root-resolver) and resolves the domain through [TON DNS](/web3/dns/overview#resolver-contracts). If the [`site` record](/web3/dns/reference#dns-record-types) matches the [ADNL address](#site-identity-and-discovery), startup continues without a transaction.
+The proxy reads the [root resolver](/web3/dns/reference#root-resolver) and resolves the domain through TON DNS. If the [`site` record](/web3/dns/reference#dns-record-types) matches the [ADNL address](#site-identity-and-discovery), startup continues without a transaction.
 
-A missing record, a different address, or a [bag ID](/web3/storage/overview#bags) triggers an [update request](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/cmd/proxy/main.go#L498-L537). An initial error reading the root, name, or [domain contract](/web3/dns/reference#domain-index-and-address) can leave the record unchanged even if the proxy starts.
+A missing record, a different address, or a [bag ID](/web3/storage/reference#bag-id) triggers an [update request](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/cmd/proxy/main.go#L498-L537). An initial error reading the root, name, or [domain contract](/web3/dns/reference#domain-index-and-address) can leave the record unchanged even if the proxy starts.
 
 ### Wallet request and confirmation
 

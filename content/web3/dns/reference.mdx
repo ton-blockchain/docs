@@ -4,7 +4,7 @@ sidebarTitle: "Reference"
 pageKind: "reference"
 ---
 
-This page describes [domain rules](#domain-rules) for [`.ton`](/web3/dns/overview), [name resolution and record formats](#name-resolution-and-record-formats), and [collection and domain contracts](#collection-and-domain-contracts).
+This page describes [domain rules](#domain-rules) for `.ton`, [name resolution and record formats](#name-resolution-and-record-formats), and [collection and domain contracts](#collection-and-domain-contracts).
 
 ## Domain rules
 
@@ -18,13 +18,13 @@ The _label_ is the part before `.ton`, such as `example` in `example.ton`. The c
 
 #### Reserved names
 
-The collection rejects a label if [configuration parameter](/foundations/config#overview) 80 contains its index. The index is the [hash of a cell](/foundations/serialization/cells#standard-cell-representation-and-its-hash) containing only the label bytes.
+The collection rejects a label if configuration parameter 80 contains its index. The index is the [hash of a cell](/foundations/serialization/cells#standard-cell-representation-and-its-hash) containing only the label bytes.
 
 ### Minimum bids
 
 #### Opening bids
 
-The minimum opening bid depends on the [label length](#length-and-allowed-characters). The same minimum applies when an [expired domain](/web3/dns/overview#domain-lifecycle) goes back up for auction.
+The minimum opening bid depends on the [label length](#length-and-allowed-characters). The same minimum applies when an [expired domain](#eligibility-for-a-new-auction) goes back up for auction.
 
 | Label length | Minimum bid in Gram |
 | ------------ | ------------------: |
@@ -37,7 +37,7 @@ The minimum opening bid depends on the [label length](#length-and-allowed-charac
 | 10           |                   5 |
 | 11 to 126    |                   1 |
 
-For a new name, the [collection](/web3/dns/overview#resolver-contracts) forwards the bid to the [domain contract](/web3/dns/overview#domain-ownership). The contract records the amount it receives after [fees](/foundations/fees).
+For a new name, the [collection](#collection-address) forwards the bid to the [domain contract](#domain-index-and-address). The contract records the amount it receives after [fees](/foundations/fees).
 
 #### Subsequent bids and refunds
 
@@ -47,7 +47,7 @@ When someone raises the bid, the contract [refunds the previous bidder](https://
 
 ### Auction deadlines
 
-On [mainnet](/start-here#mainnet-and-testnet), the initial bidding period is one hour for a new name and seven days for an expired domain.
+On mainnet, the initial bidding period is one hour for a new name and seven days for an expired domain.
 
 The domain contract accepts [bids](#subsequent-bids-and-refunds) up to and including the deadline. A bid accepted with less than an hour left extends the deadline to one hour after that bid.
 
@@ -55,7 +55,7 @@ The domain contract accepts [bids](#subsequent-bids-and-refunds) up to and inclu
 
 When [bidding ends](#auction-deadlines), the owner field stays empty until the domain contract finalizes the auction. The contract assigns the domain to the highest bidder when it successfully processes an [internal message](/foundations/messages/internal) with a nonzero [operation code](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/nft-item.fc#L151-L194). A failed operation leaves the auction pending.
 
-The winner can finalize the auction by setting a [record](/web3/dns/overview#what-ton-dns-resolves). Anyone can also finalize it by requesting the domain's index and collection address with [`get_static_data`](/contracts/standard/tokens/nft/how-it-works#get-static-data). An empty message cannot finalize the auction.
+The winner can finalize the auction by setting a [record](#dns-record-types). Anyone can also finalize it by requesting the domain's index and collection address with [`get_static_data`](/contracts/standard/tokens/nft/how-it-works#get-static-data). An empty message cannot finalize the auction.
 
 ### Renewal and expiration
 
@@ -66,7 +66,7 @@ The domain contract records the time of each accepted [bid](#minimum-bids). [Fin
 - Adding funds to the domain contract
 - Changing or deleting a record
 - Replacing the contract's entire record set
-- [Transferring the domain](/contracts/standard/tokens/nft/overview#transfer-mechanism)
+- [Transferring the domain](#ownership-transfers)
 
 [dns.ton.org](https://dns.ton.org/) requests 0.015 Gram for renewal. The contract sets no fixed renewal price. The balance must cover transaction fees.
 
@@ -78,7 +78,7 @@ The owner can renew until the contract accepts a release request. If the previou
 
 ### Records after a change of ownership
 
-A transfer or a [new auction](#eligibility-for-a-new-auction) leaves the records intact. Payments may still go to the [previous owner's wallet](/web3/dns/overview#wallet-and-website-integration) until the new owner changes the payment address.
+A transfer or a new auction leaves the records intact. Payments may still go to the previous owner's wallet until the new owner [changes the payment address](#record-and-content-changes).
 
 ## Name resolution and record formats
 
@@ -92,7 +92,7 @@ A single `\0` requests the resolver's own records. If the first call goes to a r
 
 ### Root resolver
 
-A lookup normally starts at the root resolver. [Configuration parameter 4](/foundations/config#4) stores its 256-bit [account ID](/foundations/addresses/overview#internal-addresses) on the [masterchain](/foundations/glossary#masterchain). The [root contract](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/root-dns.fc#L17-L75) directs `.ton` and `.t.me` lookups to separate resolvers, with a dedicated resolver for `www.ton`.
+A lookup normally starts at the root resolver. [Configuration parameter 4](/foundations/config#4) stores its 256-bit [account ID](/foundations/addresses/formats#raw-format) on the [masterchain](/foundations/glossary#masterchain). The [root contract](https://github.com/ton-blockchain/dns-contract/blob/d08131031fb659d2826cccc417ddd9b98476f814/func/root-dns.fc#L17-L75) directs `.ton` and `.t.me` lookups to separate resolvers, with a dedicated resolver for `www.ton`.
 
 ### The `dnsresolve` get method
 
@@ -119,7 +119,7 @@ A successful call returns the number of bits matched at the start of `subdomain`
 
 A partial match must consume a whole number of bytes, with at least one byte matched and one left to resolve. The client passes the remaining bytes to the next resolver with the original category. For example, a client can reach the resolver for `app.example.ton` through three delegations.
 
-1. The [root resolver](#root-resolver) matches `ton` and returns the address of the [`.ton` collection](/contracts/standard/tokens/nft/overview#architecture-and-smart-contracts).
+1. The [root resolver](#root-resolver) matches `ton` and returns the address of the [`.ton` collection](#collection-address).
 1. The collection matches `\0example` and returns the address of the domain contract for `example.ton`.
 1. The domain contract matches `\0` and returns the subdomain resolver's address. The client sends `app\0` to that resolver.
 
@@ -128,14 +128,14 @@ A partial match must consume a whole number of bytes, with at least one byte mat
 A category tells a resolver which record to return. The 256-bit key in the [record dictionary](/foundations/tlb/complex-and-non-trivial-examples#hashmap) is the SHA-256 hash of the category's UTF-8 name. [TEP-81](https://github.com/ton-blockchain/TEPs/blob/4341b0933e8a3c4d92db3b5047e31128eff77e74/text/0081-dns-standard.md#dns-records) defines three categories.
 
 - `wallet` gives the address that receives payments.
-- `site` gives the [ADNL address](/foundations/network/adnl#adnl-address) of a web server. [TON Proxy](/web3/proxy/overview) also accepts a [bag ID](/web3/storage/overview#bags) for a static site.
+- `site` gives the [ADNL address](/foundations/network/adnl#adnl-address) of a web server. [TON Proxy](/web3/proxy/reference#domain-name-lookup) also accepts a [bag ID](#file-identifiers) for a static site.
 - `dns_next_resolver` gives the address of the [resolver](#partial-matches-and-delegation) that handles subdomains.
 
-[dns.ton.org](https://dns.ton.org/) also supports `storage` for files in [TON Storage](/web3/storage/overview). To open those files as a website, TON Proxy looks for the bag ID in `site`.
+[dns.ton.org](https://dns.ton.org/) also supports `storage` for files in TON Storage. To open those files as a website, TON Proxy looks for the bag ID in `site`.
 
 ### DNS record types
 
-The same [category](#record-categories) can hold different types of records. The first 16 bits of a record identify its [TL-B](/foundations/tlb/overview) constructor. The digits after `#` in the [node schema](https://github.com/ton-blockchain/ton/blob/v2026.11/crypto/block/block.tlb#L966-L994) give this tag in hexadecimal.
+The same [category](#record-categories) can hold different types of records. The first 16 bits of a record identify its TL-B constructor. The digits after `#` in the [node schema](https://github.com/ton-blockchain/ton/blob/v2026.11/crypto/block/block.tlb#L966-L994) give this tag in hexadecimal.
 
 #### Wallet and contract addresses
 
@@ -148,7 +148,7 @@ dns_smc_address#9fd3 smc_addr:MsgAddressInt flags:(## 8) { flags <= 1 }
 
 #### Network addresses
 
-`adnl_addr` holds the 256-bit ADNL address of a network service such as a [TON Site](/web3/sites/overview). The optional protocol list tells clients how to communicate with the service, for example over [HTTP](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview).
+`adnl_addr` holds the 256-bit ADNL address of a network service such as a [TON Site](/web3/sites/reference#site-identity-and-discovery). The optional protocol list tells clients how to communicate with the service, for example over HTTP.
 
 ```tlb
 dns_adnl_address#ad01 adnl_addr:bits256 flags:(## 8) { flags <= 1 }
@@ -205,7 +205,7 @@ The collection handles names directly under `.ton`. The root resolver points to 
 
 The 256-bit index is the hash of a cell containing only the label bytes. The domain's [`StateInit`](/foundations/messages/deploy) contains the item code and initial data. The initial data consists of the index followed by the collection address.
 
-The [derived address](/foundations/addresses/derive) is in [workchain](/start-here#workchains-and-shards) 0. Since the collection can compute it before registration, an address alone does not prove that the name is registered.
+The [derived address](/foundations/addresses/derive) is in workchain 0. Since the collection can compute it before registration, an address alone does not prove that the name is registered.
 
 ### Stored data
 
@@ -341,7 +341,7 @@ The collection and domain contracts use the codes below. Malformed input can als
 | `203`    | Invalid character or misplaced hyphen.                                                                                                             |
 | `204`    | [Opening bid](#opening-bids) too low for a new name.                                                                                               |
 | `205`    | [Reserved name](#reserved-names).                                                                                                                  |
-| `333`    | New owner or response destination outside [workchain](/start-here#workchains-and-shards) 0.                                                        |
+| `333`    | New owner or response destination outside workchain 0.                                                                                             |
 | `401`    | Sender lacks permission to [transfer ownership](#ownership-transfers).                                                                             |
 | `402`    | Insufficient balance for the transfer.                                                                                                             |
 | `405`    | A sender other than the collection tried to [initialize the domain](#registration-and-initialization).                                             |
