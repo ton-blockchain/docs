@@ -1,55 +1,116 @@
 ---
-title: "Web3 services"
+title: "Web3 services on TON"
 sidebarTitle: "Overview"
 pageKind: "overview"
+description: "Domain names, file storage, web access, hosting, and payment channels on TON"
 ---
 
-Although many people refer to TON only as a blockchain, _The Open Network_ is a combination of the following components:
+_The Open Network_ (TON) combines a blockchain with a peer-to-peer network:
 
-- A flexible multi-blockchain platform with Turing-complete smart contracts (TON Blockchain)
-- A peer-to-peer network used by Blockchain Nodes (TON Network)
-- A distributed file storage technology (TON Storage)
-- A network proxy/anonymizer layer (TON Proxy)
-- A Kademlia-like distributed hash table (TON DHT)
-- A service for assigning human-readable names to accounts, smart contracts, services, and network nodes (TON DNS)
-- A platform for micro-payments (TON Payments)
+- Blockchain [nodes](/nodes/overview) use this network to exchange blocks.
+- Applications use the same network to find one another through TON's [distributed hash table (DHT)](/foundations/network/dht) and exchange data directly.
 
-This article provides a general overview of TON Services, beyond the blockchain.
+**TON network protocols**
 
-## TON Network
+```mermaid
+graph TD
+  subgraph overlays["<b>Overlays:</b> virtual subnetworks"]
+    bag[TON Storage peers]
+    shard[Nodes for a shard]
+  end
+  bag -->|Data| rldp["<b>RLDP2</b><br/>Reliable Large<br/>Datagram Protocol"]
+  bag -->|Peer lists| adnl["<b>ADNL</b><br/>Abstract Datagram<br/>Network Layer"]
+  dht["<b>DHT</b><br/>Kademlia-like<br/>distributed hash table"] --> adnl
+  rldp --> adnl
+  shard -->|Blocks| quic["<b>QUIC</b><br/>Reliable streams"]
+  adnl --> udp["<b>UDP</b><br/>Underlying transport"]
+  quic --> udp
+```
 
-TON Network is a peer-to-peer network used for accessing the TON Blockchain, sending transactions, and receiving updates. Also, it can support arbitrary distributed services, blockchain-related or not. The cornerstone in TON networking is the ADNL protocol, built on top of the TCP/UDP stack.
+For example, a publisher can share a website's files over the network and register a domain name for the site on the blockchain. Visitors can browse the same domain name even when different machines supply the files.
 
-The TON Distributed Hash Table (DHT) plays a crucial role in the networking component of the TON Project, as it is used to locate other nodes in the network. You can think of it as a big, persistent key-value data storage. The keys of the TON DHT are simply 256-bit integers. In most cases, they are computed as sha256 hashes of a TL-serialized objects. The values assigned to these 256-bit keys are essentially arbitrary byte strings of limited length.
-
-<Image
-  src="/images/open-network/adnl.png"
-  darkSrc="/images/open-network/adnl.png"
-  alt="adnl"
-/>
-
-## TON Storage
-
-[TON Storage](/web3/storage/overview) allows users to share and store files using _The Open Network_. Since storing files on-chain isn't practical, TON Storage only stores Merkle proofs for file content on-chain. It uses TON DHT to find the nodes that have a copy of a required file (e.g., a snapshot of the state of a shardchain, or an old block). Then, one might essentially create a torrent for this file and use TON DHT as a "distributed torrent tracker" for this torrent.
-
-## TON Proxy
-
-[TON Proxy](/web3/proxy/overview) provides a protocol where nodes wishing to offer their services (with or without compensation) as tunnels for ADNL network traffic can register. Those needing them can then choose one of these nodes based on the price, latency, and bandwidth offered. Since ADNL traffic is encrypted, Proxy can't access tunneled data, meaning that this protocol is secure.
-
-Running TON Proxy allows you to visit [TON Sites](/web3/sites/overview) (HTTP over ADNL). This can be combined with TON DNS and other TON Services, forming together what is called "Open Network".
+<Callout type="tip">
+  Learn how to [publish a static site on TON](/web3/publish-a-site).
+</Callout>
 
 ## TON DNS
 
-[TON DNS](/web3/dns/overview) is a service that translates human-readable domain names like `test.ton` or `mysite.temp.ton` into TON smart contract addresses, ADNL addresses used by services on the TON Network such as TON Sites, and more. The standard is implemented using smart contracts and config parameters.
+[TON DNS](/web3/dns/overview) is TON's domain name system. It works independently of the Internet's public DNS. A [smart contract](/start-here#smart-contracts) stores the [records](/web3/dns/reference#dns-record-types) for each registered `.ton` domain.
 
-TON Domain names are well-established in the ecosystem - various wallet applications and explorers recognize them.
+A wallet that supports TON DNS can [look up the payment address](/web3/dns/resolve) in the `wallet` record for `example.ton`. The `site` record can point to a website. After [registering the domain](/web3/dns/register), the owner can [update either record](/web3/dns/manage) independently.
 
-TON Domains can be assigned to any ADNL address, meaning that it is possible to assign names to TON Storage files (bags).
+```mermaid
+graph TD
+  name[example.ton] -->|wallet| address[Payment address]
+  name -->|site| website[Website]
+```
 
-## TON Payments
+## TON Storage
 
-TON Payments platform enables "instant payments" - a way to transfer monetary values without the need to commit all transactions to the blockchain. This protocol is built on top of TON Blockchain, using a system of smart contracts.
+[TON Storage](/web3/storage/overview) uses a peer-to-peer file sharing protocol similar to BitTorrent. A storage client [packages a file or directory](/web3/storage/create) into a _bag_ and splits the data into pieces. Clients that share the same bag are _peers_.
 
-The core idea for such a "lightning network" is point-to-point **payment channels**. Two parties create a shared "money pool" and then update the balance inside it.
+Each bag has a unique identifier called a [bag ID](/web3/storage/reference#bag-id). A client uses a key derived from that ID to find peers in TON's [DHT](/foundations/network/dht). It can [download and verify pieces](/web3/storage/download) from several peers without a blockchain transaction.
 
-The overall overhead of such instant payments is so small that one can use them for micro-payments. For example, a TON file-storing service might charge the user for every 128 KiB of downloaded data, or a paid TON Proxy might require some tiny micro-payment for every 128 KiB of traffic relayed.
+```mermaid
+graph TD
+  client[Storage client] -->|1. Find peers| dht[TON DHT]
+  client -->|2. Request pieces| peers[Storage peers]
+```
+
+A client can download the whole bag as long as it can reach a source for every piece. The publisher can keep sharing the files or [hire a storage provider](/web3/storage/rent) to keep a copy online. A smart contract pays the provider for submitting periodic [proofs](/web3/storage/overview#storage-providers) that each cover one piece.
+
+## TON Proxy
+
+[TON Proxy](/web3/proxy/overview) connects a visitor's browser to [TON Sites](#ton-sites): a browser sends HTTP requests to a [local proxy](/web3/proxy/run) on the visitor's machine, and the proxy communicates with peers over [ADNL](/foundations/network/adnl), which is the TON's peer-to-peer network protocol.
+
+The proxy can contact peers directly or send traffic through other nodes called _relays_. Some relays forward traffic for free, while others charge per packet, and the proxy could [prepay for traffic](/web3/proxy/tunnel#check-payment-compatibility-and-costs) through the [TON Payment Network](#ton-payments).
+
+```mermaid
+graph TD
+  dns[TON DNS] ---|Domain name| sites[TON Sites]
+  storage[TON Storage] ---|Static files| sites
+  sites ---|Browser access| proxy[TON Proxy]
+  proxy ---|Optional relay payments| payments[TON Payment Network]
+```
+
+For `http://example.ton/`, the proxy looks up the [`site` record](#ton-dns) in TON DNS. If the [record contains a bag ID](/web3/proxy/reference#domain-name-lookup), the proxy retrieves the requested file from [storage peers](#ton-storage).
+
+If the record contains an [ADNL address](/foundations/network/adnl#adnl-address), the proxy uses the DHT to find the network address of the site's [reverse proxy](/web3/proxy/overview#reverse-proxy). The local proxy sends the request to that address. The reverse proxy forwards it to the web server.
+
+In either case, the proxy can use [TON Tunnel](/web3/proxy/tunnel) to send ADNL traffic through one or more relays. The destination only sees the last relay's network address, while the site can still recognize visitors through cookies or a signed-in account.
+
+```mermaid
+graph TD
+  proxy[TON Proxy] -->|Direct| destination[Destination]
+  proxy -->|Tunnel| relay[Relay]
+  relay --> destination
+```
+
+## TON Sites
+
+A [TON Site](/web3/sites/overview) can serve static files from a [bag](#ton-storage). For example, a blog can store each post as an HTML file.
+
+For a site that generates pages on request, such as a discussion forum, the publisher can [run a web server](/web3/sites/web-server). The publisher runs a [reverse proxy](/web3/sites/reference#http-routing) in front of the server to accept requests from the TON network.
+
+The site owner can [connect a domain name](/web3/sites/domain) to either kind of site. For a static blog, the publisher packages the updated files into a new bag with a different ID. The owner can [point the same domain name to the new bag](/web3/sites/update).
+
+```mermaid
+graph TD
+  blog[example.ton] -->|Before the update| old[Bag A]
+  blog -->|After the update| current[Bag B]
+```
+
+## TON Payment Network \[#ton-payments]
+
+A _payment channel_ lets two participants make a series of payments without a separate [blockchain transaction](/foundations/messages/ordinary-tx) for each one. Each participant [deposits funds](/web3/payments/fund) into a [separate smart contract](/web3/payments/reference#contract-versions-and-addresses). The participants then exchange signed balance updates.
+
+```mermaid
+graph TD
+  a[Alice] -->|Deposit| ca[Alice's contract]
+  b[Bob] -->|Deposit| cb[Bob's contract]
+  a <-->|Signed updates| b
+```
+
+The [TON Payment Network](/web3/payments/overview) connects these channels. A sender can [route a payment](/web3/payments/send) through other participants if each channel along the route has [enough capacity](/web3/payments/overview#capacity-and-relay-fees) for the payment and any remaining relay fees.
+
+For example, a service can charge for each megabyte an application downloads. The application and service can open a [virtual channel](/web3/payments/repeated-payments) to keep a running total over the route. The application signs a new total after each megabyte. The service can collect the latest total in one operation.
