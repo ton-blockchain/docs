@@ -50,6 +50,14 @@ Peers tell one another which [pieces](#pieces-and-verification) they have. They 
 
 For a complete download, every piece must be available from at least one [peer](#peer-discovery). If the last peer sharing a piece goes offline, the bag ID remains valid, but clients missing that piece cannot finish the download.
 
+```mermaid
+graph TD
+  a[Peer A] --> p1[Piece 0]
+  b[Peer B] --> p2[Piece 1]
+  p1 --> client[Storage client]
+  p2 --> client
+```
+
 A publisher can keep a storage client online or pay a [storage provider](#storage-providers) to keep another copy available.
 
 ## Storage clients

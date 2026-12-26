@@ -37,6 +37,14 @@ To [look up `example.ton`](/web3/dns/resolve), a client calls the [`dnsresolve` 
 
 A [category](/web3/dns/reference#record-categories) tells the resolver which record to return. For example, a payment app asks for `wallet` and TON Proxy asks for `site`. Category `0` requests all records.
 
+```mermaid
+graph TD
+  root[Root resolver] --> zone[.ton collection]
+  zone --> name[example.ton]
+  name --> wallet[wallet]
+  name --> site[site]
+```
+
 ### DNS record types
 
 The [record type](/web3/dns/reference#dns-record-types) tells the application how to read the value. A `site` record can hold either an [ADNL address](/foundations/network/adnl#adnl-address) for a server or a [bag ID](/web3/storage/overview#bags) for a set of files.
