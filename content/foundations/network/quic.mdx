@@ -45,8 +45,8 @@ The sender serializes the object and writes it to a [stream](https://www.rfc-edi
 
 A TON node that knows a [block's ID](/foundations/proofs/overview#more-about-blocks) can request the block and its [proof](/foundations/proofs/overview) from a peer in the [shard's public overlay](#peer-selection).
 
-1. The node serializes the full downloaded block with the block ID.
-1. The request is prefixed with `overlay.query`, which contains the overlay ID. The node sends the result in [`quic.query`](#messages-and-streams).
+1. The node serializes a [`tonNode.downloadBlockFull` request](https://github.com/ton-blockchain/ton/blob/v2026.12/validator/net/download-block-new.cpp#L131-L134) with the block ID.
+1. The [overlay manager](https://github.com/ton-blockchain/ton/blob/v2026.12/overlay/overlay-manager.cpp#L379-L384) prefixes the request with `overlay.query`, which contains the overlay ID. The node sends the result in [`quic.query`](#messages-and-streams).
 1. The peer uses the overlay ID to route the request to the shard's handler, which looks up the block and proof.
 1. The peer returns [`quic.answer`](#messages-and-streams) on the same stream. If the block or proof is unavailable, the payload is `tonNode.dataFullEmpty`.
 
