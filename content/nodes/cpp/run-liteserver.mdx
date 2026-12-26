@@ -18,9 +18,11 @@ Unlike the archive liteserver, a regular liteserver node does not store the enti
 
 - 16-core CPU
 - 64 GB RAM
-- At least 1 TB of NVMe Gen4+ SSD storage (Enterprise grade preferred), sustaining at least 64,000 provisioned IOPS
-- 1 Gbit/s symmetric connectivity (both inbound and outbound), ~16 TB/month at peak load
+- At least 1 TB of NVMe Gen4 or later SSD storage with at least 64,000 provisioned input/output operations per second (IOPS). Enterprise SSDs are preferred.
+- 1 Gbit/s for both uploads and downloads
 - Fixed (static) public IP address
+
+At peak load, a liteserver transfers about 16 TB of data per month.
 
 <Callout type="caution">
   If non-Enterprise SSDs are used, Autonomous Power State Transition (APST) must be disabled on the SSD and the `performance` PCIe ASPM policy enabled at the system level:
@@ -94,7 +96,11 @@ ping beacon-apac-01.toncenter.com -c 6
 
 #### 1.6.2 Disk IOPS
 
-Install `fio` and run a random read/write benchmark:
+Run the `fio` benchmark on the filesystem intended for `/var/ton-work`.
+
+<Callout type="caution">
+  The commands overwrite and delete `/tmp/ton-testfile`. If the file exists or `/tmp` is on a different filesystem, replace the path in both commands with an unused path on the target filesystem.
+</Callout>
 
 ```bash
 sudo apt install -y fio
@@ -102,18 +108,16 @@ fio --randrepeat=1 --ioengine=psync --direct=1 --gtod_reduce=1 --name=tlstest --
 rm /tmp/ton-testfile
 ```
 
-The minimum acceptable result is 10,000 IOPS for both read and write operations. If disk performance falls below these thresholds, the liteserver may fail to keep up with network traffic. Upgrade storage before proceeding.
+Reads and writes must each reach 10,000 IOPS. This threshold is specific to the `fio` workload and differs from the [provisioned IOPS requirement](#11-minimal-hardware-requirements). If either result is lower, upgrade storage before proceeding to prevent the liteserver from falling behind.
 
 #### 1.6.3 Network bandwidth
 
-Verify network throughput with `speedtest-cli`:
+Use `speedtest-cli` to check that both download and upload speeds meet the [liteserver network minimum](#11-minimal-hardware-requirements).
 
 ```bash
 sudo apt install -y speedtest-cli
 speedtest-cli
 ```
-
-Ensure download and upload speeds meet the [1 Gbit/s requirement](#11-minimal-hardware-requirements).
 
 ### 1.7 Harden server security
 

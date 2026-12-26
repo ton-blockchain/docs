@@ -14,20 +14,15 @@ description: "Provision hardware, install MyTonCtrl, and follow runbooks for val
 
 ### Supported operating systems
 
-MyTonCtrl is highly recommended to install on the following distributions:
-
-- Ubuntu 22.04 LTS
-- Ubuntu 24.04 LTS
+The recommended distributions are Ubuntu 22.04 LTS and 24.04 LTS.
 
 ### Hardware sizing by role
 
-| Role               | CPU                                       | RAM    | Storage                                  | Network         | Traffic                             | Notes                                                            |
-| ------------------ | ----------------------------------------- | ------ | ---------------------------------------- | --------------- | ----------------------------------- | ---------------------------------------------------------------- |
-| Validator node     | 16 dedicated cores (32 threads preferred) | 128 GB | ≥1 TB NVMe SSD or provisioned 64k+ IOPS  | ≥1 Gbps up/down | 64 TB/month typical (peaks ~100 TB) | Leave headroom for elections and snapshots.                      |
-| Liteserver         | 16 cores                                  | 128 GB | ≥1 TB NVMe SSD                           | ≥1 Gbps         | \~16 TB/month peaks                 | Hetzner/OVH are acceptable for liteservers (not for validators). |
-| Archive liteserver | 16 cores                                  | 128 GB | ≥20 TB NVMe or ZFS pool with compression | ≥1 Gbps         | ≥16 TB/month                        | Plan for continuous growth; monitor ZFS capacity.                |
+MyTonCtrl's CPU and RAM checks depend on the network. Before installation, check the requirements and run the benchmarks for the node's role.
 
-> Disk latency is the common bottleneck. Benchmark storage before going live (`MyTonCtrl> benchmark`).
+- [Validator requirements](/nodes/cpp/run-validator#12-minimal-hardware-requirements) and [benchmarks](/nodes/cpp/run-validator#17-benchmark-server-performance). Allow extra capacity for elections and snapshots.
+- [Liteserver requirements](/nodes/cpp/run-liteserver#11-minimal-hardware-requirements) and [benchmarks](/nodes/cpp/run-liteserver#16-benchmark-server-performance). Hetzner and OVH are suitable for liteservers. Avoid both providers for validators.
+- [Archive liteserver requirements](/nodes/cpp/run-archive-liteserver#11-minimal-hardware-requirements) and [benchmarks](/nodes/cpp/run-archive-liteserver#16-benchmark-server-performance). Storage needs depend on compression and grow with the block history.
 
 ### Network and ports
 
@@ -142,9 +137,13 @@ The command writes a `/usr/bin/ton/local.config.json` file with the full network
 
 ## Archive liteserver quickstart
 
-**You need:** liteserver mode enabled, ≥12 TB of fast storage, and ZFS installed for handling compressed dumps.
-
 ### Prepare storage with ZFS
+
+Use a dedicated SSD pool that meets the [archive storage requirements with `lz4` compression](/nodes/cpp/run-archive-liteserver#11-minimal-hardware-requirements).
+
+<Callout type="caution">
+  Creating a pool can erase data on `<disk>`. Verify the device name and back up any data on the disk before running `zpool create`.
+</Callout>
 
 ```bash
 sudo apt install -y zfsutils-linux
@@ -154,7 +153,7 @@ sudo zfs create data/ton-work
 sudo zfs set mountpoint=/var/ton-work data/ton-work
 ```
 
-Use a dedicated SSD-backed pool and monitor free space—archive size grows continually (check the [archive dump index](https://archival-dump.ton.org/)).
+Monitor free space as the archive grows.
 
 ### Install and download archive data
 
@@ -189,6 +188,7 @@ If you see repeated `Importing archive ... from net` messages, investigate stora
 
 - Use ZFS snapshots (`zfs snapshot data/ton-work@<label>`) for fast rollbacks.
 - To restore, stop services before `zfs rollback`: `sudo systemctl stop validator`.
+- Before restoring an [archive dump](https://archival-dump.ton.org/), check its `fs_size` file for the required space in bytes.
 - Keep off-site backups of `/var/ton-work/keys` and `create_backup` archives.
 
 ## Monitoring and support

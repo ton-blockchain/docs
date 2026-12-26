@@ -317,7 +317,8 @@ upgrade --btc-teleport [<branch>] [-u <user>]
 
 **Behavior**
 
-- By default, upgrades the TON sources located in `/usr/src/ton` to the specified branch (or the currently checked-out branch when none is provided). The command fixes legacy file paths, updates lite-client and validator-console settings, checks your installed Clang version, and warns if it is older than 16 before continuing.
+- If Clang is older than 21 or MyTonCtrl cannot detect its version, MyTonCtrl warns that the build may fail and asks `Continue with upgrade anyway? [Y/n]`. Enter `n` to cancel and [check the compiler](/nodes/cpp/run-validator#13-software-requirements). Entering `y` or pressing Enter continues the upgrade.
+- By default, `upgrate` builds the TON sources located in `/usr/src/ton` for the specified branch or the currently checked-out branch when none is provided.
 - After the TON build completes, validator nodes automatically refresh the BTC Teleport service unless you disabled it through settings.
 - The `--btc-teleport` variant reinstalls or updates only the BTC Teleport service. You can optionally provide a branch to fetch (defaults to `master`) and `-u <user>` to control which system user owns the service.
 - All operations run through the `upgrade.sh` helper with elevated privileges. The command prints `Upgrade - OK` or `Upgrade - Error` based on the exit status.
