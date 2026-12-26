@@ -18,7 +18,7 @@ import { Tooltip } from '@/components/mdx/tooltip';
 // Page-specific components
 import { CatchainVisualizer } from '@/snippets/catchain-visualizer';
 import { TvmInstructionTable } from '@/snippets/tvm-instruction-table';
-import { ParamField, ResponseField } from '@/snippets/stub-components';
+import { Param } from '@/components/mdx/param';
 
 export function getMDXComponents(components?: MDXComponents): MDXComponents {
   return {
@@ -60,13 +60,11 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     Icon,
     Badge,
     Tooltip,
+    Param,
     // Page-specific components that require complex React state management or imports.
     // Other page-specific components should be placed in /snippets and imported directly on the target page.
     CatchainVisualizer,
     TvmInstructionTable,
-    // NOTE: dummy or shim components
-    ParamField,
-    ResponseField,
     ...components,
   } satisfies MDXComponents;
 }

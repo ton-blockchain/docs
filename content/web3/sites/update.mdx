@@ -1,0 +1,70 @@
+---
+title: "How to update a TON Site"
+sidebarTitle: "Update a site"
+pageKind: "how-to"
+---
+
+A new version of a static site in TON Storage has a new [bag ID](/web3/storage/overview#bags). A web server can serve new content at the same address as long as its reverse proxy keeps the same key.
+
+## Prerequisites
+
+Save the current site files and the [direct address](/web3/sites/overview#domain-name-resolution). If the site has a TON DNS name, [record the current destination](/web3/sites/domain#prerequisites) before changing the record. An update to the record requires the owner's wallet.
+
+Choose a page with a visible change, such as a new version number. Use it to distinguish the two releases.
+
+## Replace a static site
+
+<Callout type="caution">
+  Editing files that a [storage client](/web3/storage/reference#client) is sharing can leave the original bag incomplete. Prepare the new version in a separate directory and keep the original files unchanged.
+</Callout>
+
+### Publish and test the new bag
+
+1. Put `index.html` at the top of the new directory. Check that every file in it is safe to publish.
+1. [Create a bag](/web3/storage/create#create-the-bag) from that directory and copy the new bag ID.
+1. [Open the new `.bag` URL](/web3/proxy/run#request-a-file-by-bag-id) and check the changed page, its images, and its links.
+
+### Switch the domain or share the new address
+
+For a site with a domain, [change the `site` record](/web3/sites/domain#set-the-site-record) to the new bag ID. Visitors can keep using the same domain name.
+
+For a site without a domain, share the new `.bag` URL. Existing links still point to the old version.
+
+### Keep the previous version available
+
+[Keep the original bag online](/web3/storage/create#keep-the-bag-available) as long as visitors need the old address or a rollback is possible. Other peers can continue distributing copies after the publisher stops.
+
+## Update a site on a web server
+
+The reverse proxy identifies the site by its [ADNL address](/web3/sites/reference#site-identity-and-discovery). The server that answers the proxy's requests can change independently.
+
+### Change the content or application
+
+Deploy the update to the server and [test the local page](/web3/sites/web-server#check-the-local-web-server). If the server moves to a different URL, set [`PROXY_PASS`](/web3/sites/reference#env-proxy-pass) to that URL in the startup command. To apply the change, keep the other overrides and [restart the proxy](/web3/sites/web-server#restart-the-proxy-with-the-same-settings).
+
+### Move the reverse proxy to another host
+
+<Callout type="caution">
+  A new private key gives the site a different address. Keep the [original key](/web3/sites/reference#private-key) private during the move. Two proxies using the same key can publish conflicting addresses.
+</Callout>
+
+1. [Check the new server](/web3/sites/web-server#check-the-local-web-server) and [install the proxy](/web3/sites/web-server#install-the-reverse-proxy) on the new host. Leave the new proxy stopped.
+1. Transfer `config.json` securely to the proxy's private directory. If [`PRIVATE_KEY`](/web3/sites/reference#env-private-key) overrides the saved key, transfer that secret separately.
+1. Update the [public address and UDP port](/web3/sites/web-server#set-the-public-address-and-port) for the new host. On restart the proxy reuses the saved address unless an environment variable overrides it.
+1. Stop the old proxy, [start the new one](/web3/sites/web-server#start-the-proxy), and compare [`ADNL_address`](/web3/sites/reference#adnl_address) with the saved value.
+
+The proxy [publishes the new network address](/web3/sites/reference#address-publication-and-refresh). If the ADNL address is unchanged, the existing [domain record](/web3/dns/manage#point-the-domain-to-a-website) still points to the site.
+
+## Check the live site
+
+From a different network, [open the direct address](/web3/sites/domain#check-the-site-before-changing-the-domain). Look for the [expected change](#prerequisites).
+
+For a site with a domain, [check the name separately](/web3/sites/domain#verify-the-record-and-open-the-domain). A [local proxy](/web3/proxy/reference#connection-reuse-and-timeouts) can keep using the old destination until restarted.
+
+## Roll back an update
+
+For a [static site](#replace-a-static-site), [restore the previous record](/web3/sites/domain#restore-the-previous-destination) or share the old `.bag` URL. If [pieces are missing](/web3/storage/create#keep-the-bag-available), resume sharing the bag from the original directory.
+
+For a [web server](#update-a-site-on-a-web-server), restore the previous release and server URL. To move back to the original host, stop the new reverse proxy before restarting the old one.
+
+[Check the live site](#check-the-live-site) for the previous version.

@@ -1,0 +1,78 @@
+---
+title: "TON Payment Network"
+sidebarTitle: "Overview"
+pageKind: "overview"
+description: "Off-chain payments on TON over a single payment channel or a route through several channels"
+---
+
+A _payment channel_ lets two participants make repeated payments without a separate [blockchain transaction](/foundations/messages/ordinary-tx) for each one. The TON Payment Network connects these channels so participants can route payments through one another.
+
+For example, an application can pay a service for every megabyte it downloads. If both have a channel with the same intermediary, the application can pay through that intermediary.
+
+## How a payment channel works
+
+Each participant runs a _payment node_, a program that connects to the other participant's node. The two nodes, called _peers_, agree on the [channel terms](/web3/payments/reference#channel-parameters) and keep a copy of the channel state.
+
+### Funds in a wallet and in a channel
+
+Each node has a [wallet](/foundations/glossary#wallet). A channel has [two smart contracts](/web3/payments/reference#contract-versions-and-addresses), one for each participant. A deposit moves funds from a participant's wallet to that participant's contract.
+
+Each participant can use the available channel balance to pay the other. The wallet still needs [Gram](/foundations/glossary#gram) to pay [transaction fees](/foundations/fees) for operations on the blockchain.
+
+### Signed balance updates
+
+The nodes exchange signed updates that change how much each participant can claim. For example, after a direct payment of 1 Gram, the sender can claim 1 Gram less and the recipient can claim 1 Gram more. The funds stay in the contracts.
+
+Both participants sign each new [channel state](/web3/payments/reference#balances-and-signed-states). The signatures show that both participants accepted the state. Each new state has a higher sequence number.
+
+## Direct and routed payments
+
+A _direct payment_ uses a single [channel](#how-a-payment-channel-works) between the sender and the recipient. The sender can also choose a _route_ through other payment nodes. Each pair of neighboring nodes shares a channel.
+
+A node that forwards a payment is a _relay_. In the download example, the intermediary's node acts as a relay between the application and the service.
+
+### Capacity and relay fees
+
+A channel's _capacity_ in one direction is the amount a participant can send to the other side. The two directions can have different capacities. Each step along a route needs enough capacity for the payment and any remaining [relay fees](/web3/payments/reference#relay-limits-and-fees).
+
+For a payment of 1 Gram through a relay charging 0.01 Gram, the sender needs 1.01 Gram available in the channel to the relay. The relay needs 1 Gram available in its channel to the recipient.
+
+```mermaid
+graph TD
+  s[Sender] -->|1.01 Gram| m[Relay]
+  m -->|1 Gram| r[Recipient]
+```
+
+### One payment or a running total
+
+A _virtual channel_ reserves capacity along the route for a limited time. It can span one channel or several without creating new smart contracts.
+
+For [one payment](/web3/payments/send), the sender signs the full amount at the start. For [repeated payments](/web3/payments/repeated-payments), the sender signs a running total.
+
+For example, at 0.1 Gram per megabyte, the application signs for 0.1 Gram after the first megabyte and 0.2 Gram after the second. The service can collect the latest total of 0.2 Gram in one operation.
+
+## Payment confirmation
+
+A payment node can receive a payment for a service or [relay it](#direct-and-routed-payments) to another node. A [payment notification](/web3/payments/http-api#webhooks) alone cannot tell the service whether it received the money.
+
+To [confirm receipt](/web3/payments/receive), the service matches the payment to the order and checks how much its own [channel balance](#funds-in-a-wallet-and-in-a-channel) increased.
+
+## Settlement and disputes
+
+Participants can [withdraw funds](/web3/payments/withdraw) to their wallets and keep using the channel. To end the channel, they can agree on the final balances and [close it together](/web3/payments/close).
+
+When both contracts are active on the blockchain, either participant can start [forced closure](/web3/payments/close#start-a-forced-closure-if-needed) without the other's cooperation. If one participant submits an outdated [signed state](#signed-balance-updates), the other participant can challenge it with a newer state signed by both sides. After the challenge period, the contracts allow time to [settle outstanding payments](/web3/payments/reference#settlement-period).
+
+<Callout type="caution">
+  A participant who misses the [challenge deadline](/web3/payments/reference#challenge-period) can lose funds. Keep the [node](/web3/payments/run-node#restart-the-node-safely) online with its latest channel data. Leave enough Gram in the [local contract](/web3/payments/close#prerequisites) to pay for a challenge.
+</Callout>
+
+## Getting started
+
+To try a payment on [testnet](/start-here#mainnet-and-testnet), [run a payment node](/web3/payments/run-node), [fund a channel](/web3/payments/fund) with a peer, and [send a payment](/web3/payments/send).
+
+## See also
+
+- [Payment node reference](/web3/payments/reference#node)
+- [Payment HTTP API](/web3/payments/http-api)
+- [Overview of payment processing on TON](/applications/payments/overview)

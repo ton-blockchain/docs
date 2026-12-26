@@ -1,0 +1,39 @@
+---
+title: "How to renew a `.ton` domain"
+sidebarTitle: "Renew a domain"
+pageKind: "how-to"
+---
+
+The [owner](/web3/dns/overview#domain-ownership) can renew a `.ton` domain on [dns.ton.org](https://dns.ton.org/). Renewal is still possible after the [expiration date](/web3/dns/reference#eligibility-for-a-new-auction) until someone starts a new auction.
+
+## Prerequisites
+
+Use the wallet that owns the domain. Keep enough Gram for the [renewal](/web3/dns/reference#actions-that-renew-a-domain) and [transaction fees](/foundations/fees).
+
+## 1. Check the owner and expiration date \[#check-the-owner-and-expiration-date]
+
+1. [Find the domain contract](/web3/dns/expired#find-the-domain-contract) and open it in [Actonscan](/onboarding/explorers#actonscan).
+1. Check the owner in [`get_nft_data`](/web3/dns/reference#get_nft_data). If the owner field is empty, stop and check the [auction status](/web3/dns/reference#ownership-after-bidding-ends). During bidding, the contract can treat a transfer as a bid.
+1. Continue only if the owner's address matches the address of the wallet that will send the renewal. Save the Unix timestamp from [`get_last_fill_up_time`](/web3/dns/reference#get_last_fill_up_time). Add 366 days to get the expiration date.
+
+## 2. Choose how to renew \[#choose-how-to-renew]
+
+<Callout type="caution">
+  For a [label](/web3/dns/reference#length-and-allowed-characters) longer than 87 characters or a domain with custom [record keys](/web3/dns/reference#record-categories), renew directly through the domain contract. Longer labels exceed the space in the website's [renewal message](https://github.com/ton-blockchain/dns/blob/429f58774b05d8f3cfa05bd22f0e18df615daa01/src/utils.js#L528-L539). That message also [deletes the record](/web3/dns/reference#record-and-content-changes) with a key of 28 zero bytes followed by the first four bytes of the label, if such a record exists.
+</Callout>
+
+### Use dns.ton.org
+
+1. Connect the owner's wallet to dns.ton.org and search for the name.
+1. Select <kbd>Renew this domain</kbd>. The site shows this button when fewer than 181 days remain or the domain has [expired](/web3/dns/reference#renewal-and-expiration).
+1. Select <kbd>Pay</kbd> and check the [network](/start-here#mainnet-and-testnet) and domain contract address in the wallet. Confirm the request for 0.015 Gram.
+
+### Send a renewal directly to the domain contract
+
+The [payment address](/web3/dns/overview#wallet-and-website-integration) that the name resolves to can belong to a different account. In the owner's wallet, select the domain's network and paste the domain contract address.
+
+Send Gram with an [empty message body](/web3/dns/reference#bids-and-renewals) by leaving the comment blank. The contract sets no fixed renewal amount, but the balance must cover fees. This method works even before the website offers renewal.
+
+## 3. Verify the new expiration date \[#verify-the-new-expiration-date]
+
+[Check the receiving transaction](/onboarding/explorers#check-a-transfer) and read `get_last_fill_up_time` again. It should show the time of the successful renewal. The new 366-day period starts at that time, even for an early renewal.

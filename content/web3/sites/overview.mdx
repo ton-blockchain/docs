@@ -1,0 +1,67 @@
+---
+title: "TON Sites"
+sidebarTitle: "Overview"
+pageKind: "overview"
+description: "Web hosting on TON through TON Storage or a web server behind a reverse proxy"
+---
+
+A _TON Site_ is a website on the [TON network](/foundations/network/overview). Visitors open the site in an ordinary web browser by sending HTTP requests through [TON Proxy](/web3/proxy/overview).
+
+A site's direct address identifies either a collection of files in [TON Storage](/web3/storage/overview) or a [reverse proxy](/web3/proxy/overview#reverse-proxy) that forwards requests to a web server. If the host's IP address changes, the publisher can keep the same URL.
+
+## Hosting options \[#host-a-ton-site]
+
+### Static files in TON Storage
+
+A publisher can host a documentation site by [sharing a directory](/web3/storage/create) of HTML files, images, and stylesheets through TON Storage. The site needs no web server.
+
+A [storage client](/web3/storage/overview#storage-clients) shares the files with other clients, called _peers_. If the publisher goes offline, visitors can still retrieve a file while peers [share all its pieces](/web3/storage/overview#file-availability).
+
+### Web server behind a reverse proxy \[#use-tonutils-reverse-proxy]
+
+A discussion forum needs to look up posts and accept replies. A web server runs the application and generates pages as visitors request them.
+
+The publisher can run [`tonutils-reverse-proxy`](/web3/sites/web-server) to receive requests over the TON network while the web server listens on a local port. Both the server and the reverse proxy must stay online.
+
+## Site addresses \[#domain-name-resolution]
+
+Each hosting option has a direct address that visitors can open through [TON Proxy](/web3/proxy/run). A domain name is optional.
+
+### Bag IDs
+
+TON Storage packages the site's files into a [bag](/web3/storage/overview#bags). The bag ID identifies that version of the site. Its 64 hexadecimal digits form the first part of the hostname in `http://<bag-id>.bag/`.
+
+[Publishing an update](/web3/sites/update#replace-a-static-site) creates a new bag with a different ID. The old URL still points to the previous version.
+
+### ADNL address \[#adnl-address-as-identity]
+
+For a site on a web server, the [ADNL address](/foundations/network/adnl#adnl-address) identifies the site's reverse proxy. On first run, `tonutils-reverse-proxy` generates a [key pair](/web3/sites/web-server#save-the-sites-address-and-key). The public key determines the [256-bit address](/web3/sites/reference#site-identity-and-discovery).
+
+In the direct URL `http://<address>.adnl/`, `<address>` is the [user-friendly form](/web3/sites/reference#hexadecimal-and-user-friendly-addresses) of the ADNL address.
+
+[Updating the application](/web3/sites/update#update-a-site-on-a-web-server) leaves the ADNL address unchanged. To keep the address when [moving the proxy to another host](/web3/sites/update#move-the-reverse-proxy-to-another-host), the publisher needs the same private key.
+
+### TON DNS
+
+The owner of `example.ton` can [connect the domain](/web3/sites/domain) to either kind of site. The [`site` record](/web3/dns/reference#dns-record-types) in TON DNS holds the bag ID or ADNL address. Visitors can keep using `http://example.ton/` when the owner updates the record.
+
+## How TON Sites work
+
+A visitor opens `http://example.ton/topics` to read a discussion forum. The visitor's [local proxy](/web3/proxy/run) connects to the site for the first time.
+
+1. The browser sends the HTTP request to the local proxy.
+1. The local proxy looks up `example.ton` in [TON DNS](/web3/dns/overview#resolver-contracts). The `site` record gives it the [ADNL address](#adnl-address-as-identity) of the forum's reverse proxy.
+1. The local proxy uses that address to look up the reverse proxy's public key, IP address, and UDP port in the [distributed hash table (DHT)](/foundations/network/dht).
+1. The local proxy sends the request to the reverse proxy over [RLDP2](/web3/proxy/reference#http-over-rldp2), which delivers data reliably over [ADNL](/foundations/network/adnl).
+1. The reverse proxy forwards the request for `/topics` to the web server, including [headers that identify the connecting peer](/web3/sites/reference#request-and-response-headers). The server generates a list of topics and returns it to the reverse proxy.
+1. The reverse proxy sends the response back to the local proxy over RLDP2.
+1. The local proxy returns the HTTP response to the browser. The browser displays the list of topics.
+
+If the `site` record holds a [bag ID](#bag-ids), the local proxy [retrieves the requested file](/web3/proxy/overview#static-files-in-ton-storage) from storage peers instead. No request goes to a web server.
+
+## See also
+
+- [Publish a static site on TON](/web3/publish-a-site)
+- [TON Proxy](/web3/proxy/overview)
+- [TON Storage](/web3/storage/overview)
+- [TON DNS](/web3/dns/overview)

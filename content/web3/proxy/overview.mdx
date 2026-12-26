@@ -1,0 +1,75 @@
+---
+title: "TON Proxy"
+sidebarTitle: "Overview"
+pageKind: "overview"
+description: "HTTP access to TON Sites hosted in TON Storage or behind a reverse proxy"
+---
+
+TON Proxy is a bridge between HTTP and [ADNL](/foundations/network/adnl), TON's peer-to-peer network protocol. It lets ordinary web browsers access [TON Sites](/web3/sites/overview) without implementing ADNL.
+
+## How TON Proxy works
+
+The browser sends its HTTP request to the configured proxy, which can [run on the same computer](/web3/proxy/run). Depending on how the site is hosted, the proxy retrieves a file from [TON Storage](/web3/storage/overview) or forwards the request to the site's reverse proxy. In both cases, the proxy returns an HTTP response to the browser.
+
+### Forward proxy
+
+A _forward proxy_ acts on behalf of the visitor. The [`tonutils-proxy` client](/web3/proxy/reference) listens for HTTP requests on `127.0.0.1:8080` by default. The [browser settings](/web3/proxy/run#configure-the-browsers-http-proxy) determine which requests reach it.
+
+By default, the client also forwards [ordinary HTTP requests](/web3/proxy/reference#ordinary-http-requests-and-connect) outside TON. The [`-no-http` option](/web3/proxy/reference#no-http) blocks those requests.
+
+### Domain names and direct addresses
+
+For `http://example.ton/docs/`, the forward proxy looks up the [`site` record](/web3/dns/manage#point-the-domain-to-a-website) for `example.ton` in [TON DNS](/web3/dns/overview). The record contains either a bag ID for a collection of files in TON Storage or an ADNL address for a reverse proxy in front of a web server.
+
+A publisher can also share a [direct address](/web3/proxy/reference#direct-addresses). The suffix `.bag` identifies a bag and `.adnl` identifies a server, yet both would work without a domain name.
+
+```mermaid
+graph TD
+  browser[Browser] -->|HTTP| forward[Forward proxy]
+  forward -->|Bag ID| storage[TON Storage peers]
+  forward -->|ADNL address| reverse[Reverse proxy]
+  reverse -->|HTTP| server[Web server]
+```
+
+### Static files in TON Storage
+
+The forward proxy's built-in storage client retrieves the [pieces](/web3/storage/overview#pieces-and-verification) needed for the requested file from peers that share the [bag](/web3/storage/overview#bags). The publisher needs no web server.
+
+The [file path](/web3/proxy/reference#paths-and-content-types) matters. The proxy serves `index.html` for `/`, but `/docs/` **does not** open `/docs/index.html` — a link to that file must include its name.
+
+### Reverse proxy
+
+A _reverse proxy_ accepts requests on behalf of a web server. The publisher runs [`tonutils-reverse-proxy`](/web3/sites/reference) in front of the [web server](/web3/sites/web-server). The domain owner can then [point the domain to that site](/web3/sites/domain).
+
+The forward proxy uses the reverse proxy's [ADNL address](/foundations/network/adnl#adnl-address) to look up its network endpoints in the [distributed hash table (DHT)](/foundations/network/dht). It sends the HTTP request over [RLDP2](/foundations/network/rldp#rldp-http), which delivers data reliably over ADNL.
+
+The reverse proxy forwards the request to the web server and sends the response back. For example, the server can generate the page for `/docs/` when the request arrives.
+
+## Security and privacy
+
+ADNL encrypts traffic between peers. The [forward proxy](#forward-proxy) checks the reverse proxy's public key against its ADNL address. This check identifies the peer, but it **does not** reveal the site owner.
+
+### What the proxy and the site can see
+
+The browser sends HTTP requests to the forward proxy in plain text. A remote proxy operator can read the URL, headers, and body. A local proxy keeps this part of the connection on the visitor's computer.
+
+The proxy adds the connecting client's IP address to [`X-Forwarded-For`](/web3/proxy/reference#request-headers). For a local connection, this is usually `127.0.0.1`. The [reverse proxy](#reverse-proxy) also passes its peer's network address and ADNL identity to the web server in [request headers](/web3/sites/reference#request-and-response-headers).
+
+The reverse proxy [publishes its network endpoints](/web3/sites/reference#address-publication-and-refresh) in the DHT. The [response headers](/web3/proxy/reference#response-headers) can identify its software build.
+
+### TON Tunnel
+
+[TON Tunnel](/web3/proxy/tunnel) routes the forward proxy's ADNL traffic through one or more _relays_. The last relay, or _exit_, contacts the destination. The destination sees the exit's network address.
+
+The tunnel leaves the HTTP headers and contents intact. A site can still recognize a visitor from cookies or a signed-in account.
+
+<Callout type="note">
+  Some relays [charge for traffic](/web3/proxy/reference#relay-payment-terms).
+</Callout>
+
+## See also
+
+- [TON DNS](/web3/dns/overview)
+- [TON Storage](/web3/storage/overview)
+- [TON Sites](/web3/sites/overview)
+- [TON Payment Network](/web3/payments/overview)

@@ -100,10 +100,9 @@ export const Image = ({
   const widthPx = Number(width);
 
   // Typecast string | boolean values to boolean-only
-  const shouldCenter = center === 'true' || center === true ? true : false;
-  const shouldNotZoom =
-    noZoom === 'true' || noZoom === true || shouldCreateLink || shouldInvert ? true : false;
-  const shouldUseFullWidth = fullWidth === 'true' || fullWidth === true ? true : false;
+  const shouldCenter = center === 'true' || center === true;
+  const shouldNotZoom = noZoom === 'true' || noZoom === true || shouldCreateLink || shouldInvert;
+  const shouldUseFullWidth = fullWidth === 'true' || fullWidth === true;
   const extraImageClasses = cn(
     shouldUseFullWidth && 'w-full h-auto',
     shouldNotZoom && 'cursor-default',

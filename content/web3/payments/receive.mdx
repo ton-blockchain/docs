@@ -1,0 +1,100 @@
+---
+title: "How to verify an incoming channel payment"
+sidebarTitle: "Verify a payment"
+pageKind: "how-to"
+---
+
+A [payment node](/web3/payments/run-node) can collect a payment for a service or forward it to another node. Before crediting an order, the service needs to match the payment to the order and confirm how much its own channel balance increased.
+
+## Prerequisites
+
+This example uses a testnet node with a [funded channel](/web3/payments/fund) and [Node.js LTS](https://nodejs.org/en) 24 or later. The service needs a private order database and access to the payment node's [execution logs](/web3/payments/reference#logging).
+
+<Callout type="caution">
+  Anyone with access to the [payment API](/web3/payments/http-api#access-and-authentication) can request transfers. Bind it to `127.0.0.1` on a trusted host and set both [`-api-login`](/web3/payments/reference#api-login) and [`-api-password`](/web3/payments/reference#api-password). Other users on the host may see command-line arguments.
+</Callout>
+
+Use a single active channel to a known customer with one outstanding order. For this test, disable [forwarding](/web3/payments/reference#relay-limits-and-fees) on the receiving node. Set `ChannelConfig.SupportedCoins.Ton.VirtualTunnelConfig.AllowTunneling` to `false` before startup.
+
+## Record the expected payment
+
+Record these details before accepting a payment.
+
+- The order ID and the authenticated customer.
+- The [network](/start-here#mainnet-and-testnet) and [currency](/web3/payments/reference#supported-currencies-and-precision).
+- The total due in the currency's smallest units. For 1 Gram, record `1000000000`.
+- The [local channel address](/web3/payments/fund#check-the-two-contract-addresses) and its available balance before the payment.
+
+Each [virtual channel](/web3/payments/overview#one-payment-or-a-running-total) has its own public key. Use a separate virtual channel for each order. Confirm the key with the customer through an authenticated connection.
+
+For [repeated payments](/web3/payments/repeated-payments#open-a-virtual-channel), both participants can see the key in [`show`](/web3/payments/reference#show) before signing. For a [single payment](/web3/payments/send#verify-the-result-with-the-recipient), the sender's terminal shows the key only after execution. The key is public, so possession alone cannot identify the payer.
+
+## Collect payment notifications
+
+A _webhook_ is an HTTP request that the node sends to the service when a channel changes. Before accepting payments, [start the node](/web3/payments/run-node#start-the-node) with [`-api 127.0.0.1:8096`](/web3/payments/reference#api) and [`-webhook`](/web3/payments/reference#webhook) followed by the receiving endpoint URL. The endpoint needs the raw request body.
+
+For balance and status checks, use authenticated requests to `http://127.0.0.1:8096`. Percent-encode query values, including `+` in base64 keys.
+
+| Request                           | Query     | Purpose                                    |
+| --------------------------------- | --------- | ------------------------------------------ |
+| `GET /api/v1/channel/onchain`     | `address` | Get the channel by local contract address. |
+| `GET /api/v1/channel/conditional` | `key`     | Get the virtual channel by public key.     |
+
+### Authenticate the request
+
+Verify the [`Signature` header](/web3/payments/http-api#signature-and-acknowledgment) before parsing JSON. Use the literal [`WebhooksSignatureHMACSHA256Key`](/web3/payments/reference#webhooks-signature-hmacsha256-key) string from the node configuration. The following TypeScript function computes an [HMAC](https://nodejs.org/docs/latest-v24.x/api/crypto.html#cryptocreatehmacalgorithm-key-options) over every byte, including the final newline.
+
+```ts
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+export function verifyNotification(body: Buffer, signature: unknown, key: string) {
+    if (!key) return false;
+    if (typeof signature !== 'string') return false;
+
+    const digest = createHmac('sha256', key).update(body).digest('base64');
+    const expected = Buffer.from(digest);
+    const actual = Buffer.from(signature);
+    if (actual.length !== expected.length) return false;
+    return timingSafeEqual(actual, expected);
+}
+```
+
+Reject requests that fail the check. For authenticated requests, validate the [notification fields](/web3/payments/http-api#webhooks) before storing them. Keep the webhook key private.
+
+### Handle repeated deliveries
+
+Save each authenticated notification under its `id` in a durable queue. Once the notification is safely stored, return HTTP 200 with `{"success":true}`. Acknowledge an [already stored notification](/web3/payments/http-api#retries-and-duplicate-deliveries) the same way, without queuing it again.
+
+## Match the payment to the order
+
+For a [notification](#collect-payment-notifications) with `type` set to `virtual-channel-event`, compare `data.virtual_channel.key` with the [key for the order](#record-the-expected-payment). Each event describes one change. Several events can refer to the same payment.
+
+### Check the direction and currency
+
+For an [open event](/web3/payments/http-api#virtual-channel-events), inspect `incoming` and `outgoing` under `data.virtual_channel`. A final recipient has an incoming side and no outgoing side. A relay has both.
+
+A single payment can reach the recipient without an open event. A close event hides both sides, even at a relay.
+
+Check the node's log for `their conditional executed, amounts received` with the same `key`. Match `channel` to the recorded address and the credited currency to the order. The symbol for Gram is `TON`.
+
+A relay can also log an incoming amount. On a node that forwards payments, check the earlier open event for an outgoing side. If the direction is unclear, leave the order pending.
+
+### Check the amount received
+
+Compare the amount under `TON` in the log with the amount due. The log shows Gram. Convert the decimal string to [nanograms](/foundations/glossary#gram) using integer arithmetic.
+
+[Get the channel](#collect-payment-notifications) and compare `our.balances.TON` with the balance before payment. For example, an increase from `3` to `4` on an otherwise idle channel confirms a gain of 1 Gram. For [a running total](/web3/payments/repeated-payments), count only the final total to avoid double counting.
+
+## Credit the order once
+
+<Callout type="caution">
+  Crediting a [forwarded payment](#check-the-direction-and-currency) or a duplicate can release goods without payment. Keep the order pending if the evidence is incomplete.
+</Callout>
+
+In one database transaction, associate the verified payment key with the order and mark the order paid. Enforce uniqueness for both the payment key and the order ID. If the service retries delivery, use the order ID to prevent duplicate fulfillment.
+
+## Reconcile missing or ambiguous payments
+
+If a notification is missing, [look up the virtual channel](#collect-payment-notifications) by key and [check the execution log](#check-the-direction-and-currency). A `closed` status alone cannot identify the recipient or the amount received.
+
+If several transfers changed the balance, reconcile the other credits and debits against the service's records. If the service cannot tie one credit to one order, leave it pending for manual review. Do not request a second payment while the first one can still complete.

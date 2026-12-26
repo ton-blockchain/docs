@@ -1,5 +1,90 @@
 'use client';
 import * as React from 'react';
+import { Check, LinkIcon } from 'lucide-react';
+
+async function copyPlainText(value) {
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(value);
+
+  const textarea = document.createElement('textarea');
+  textarea.value = value;
+  textarea.readOnly = true;
+  textarea.style.position = 'absolute';
+  textarea.style.left = '-9999px';
+  document.body.appendChild(textarea);
+  try {
+    textarea.select();
+    if (!document.execCommand('copy')) throw new Error('Copy failed');
+  } finally {
+    textarea.remove();
+  }
+}
+
+function useCopy() {
+  const pending = React.useRef(false);
+  const [result, setResult] = React.useState(null);
+
+  React.useEffect(() => {
+    if (!result?.copied) return;
+    const timer = setTimeout(() => setResult(null), 1500);
+    return () => clearTimeout(timer);
+  }, [result]);
+
+  async function copy(text) {
+    if (pending.current) return;
+    pending.current = true;
+    setResult(null);
+    try {
+      await copyPlainText(text);
+      setResult({ copied: true });
+    } catch {
+      setResult({ copied: false });
+    } finally {
+      pending.current = false;
+    }
+  }
+
+  return [result, copy];
+}
+
+function CopyLinkButton({ anchorId }) {
+  const [result, copy] = useCopy();
+  const copied = result?.copied;
+  return (
+    <>
+      <button
+        type="button"
+        className={`tvm-copy-link ${copied ? 'is-copied' : ''}`}
+        aria-label={copied ? 'Copied' : 'Copy link to instruction'}
+        onClick={(event) => {
+          event.stopPropagation();
+          const { origin, pathname } = window.location;
+          copy(`${origin}${pathname}#${anchorId}`);
+        }}
+        title={copied ? 'Copied' : 'Copy link'}
+      >
+        {copied ? <Check aria-hidden="true" /> : <LinkIcon aria-hidden="true" />}
+      </button>
+      {result?.copied === false && <span role="alert">Copy failed</span>}
+    </>
+  );
+}
+
+function CopyJsonButton({ text }) {
+  const [result, copy] = useCopy();
+  return (
+    <>
+      <button
+        type="button"
+        className="tvm-button tvm-button--ghost"
+        onClick={() => copy(text)}
+        aria-live="polite"
+      >
+        {result?.copied ? 'Copied' : 'Copy JSON'}
+      </button>
+      {result?.copied === false && <span role="alert">Copy failed</span>}
+    </>
+  );
+}
 
 export const TvmInstructionTable = () => {
   const { useCallback, useEffect, useMemo, useRef, useState } = React;
@@ -283,23 +368,10 @@ export const TvmInstructionTable = () => {
   }
 
   function computeFieldMatchScore(field, token) {
-    if (!token) return null;
-    if (!field) return null;
-    if (field === token) return 0; // exact
-    if (field.startsWith(token)) return 3; // prefix
-    if (field.includes(token)) return 7; // substring
-    return null; // no match
-  }
-
-  function computeBestAliasMatchScore(aliases, token) {
-    if (!Array.isArray(aliases) || aliases.length === 0) return null;
-    let best = null;
-    for (const a of aliases) {
-      const s = computeFieldMatchScore(a, token);
-      if (s === 0) return 1; // alias exact slightly worse than mnemonic exact
-      if (s !== null) best = best === null ? s + 1 : Math.min(best, s + 1);
-    }
-    return best;
+    if (!field || !token) return Infinity;
+    if (field === token) return 0;
+    if (field.startsWith(token)) return 3;
+    return field.includes(token) ? 7 : Infinity;
   }
 
   function itemRelevanceScore(item, tokens) {
@@ -307,19 +379,17 @@ export const TvmInstructionTable = () => {
     const { mnemonic, opcode, fift, aliases } = getItemSearchFields(item);
     let total = 0;
     for (const token of tokens) {
-      // try fields in priority order
-      const scores = [
+      // Prefer mnemonics, then aliases, opcodes and Fift for equally close matches.
+      let score = Math.min(
         computeFieldMatchScore(mnemonic, token),
-        computeBestAliasMatchScore(aliases, token),
-        computeFieldMatchScore(opcode, token) !== null
-          ? computeFieldMatchScore(opcode, token) + 2 // de-prioritize opcode a bit
-          : null,
-        computeFieldMatchScore(fift, token) !== null
-          ? computeFieldMatchScore(fift, token) + 5 // fift is weakest signal
-          : null,
-      ].filter((s) => s !== null);
-      if (scores.length === 0) return Infinity; // token didn't match any field
-      total += Math.min(...scores);
+        computeFieldMatchScore(opcode, token) + 2,
+        computeFieldMatchScore(fift, token) + 5,
+      );
+      for (const alias of aliases) {
+        score = Math.min(score, computeFieldMatchScore(alias, token) + 1);
+      }
+      if (score === Infinity) return Infinity;
+      total += score;
     }
     return total;
   }
@@ -336,50 +406,6 @@ export const TvmInstructionTable = () => {
       .replace(/-+/g, '-')
       .replace(/^-+|-+$/g, '');
     return encodeURIComponent(slug);
-  }
-
-  function copyAnchorUrl(anchorId) {
-    try {
-      const { location, navigator } = window;
-      const base = location ? `${location.origin}${location.pathname}` : '';
-      const url = `${base}#${anchorId}`;
-      if (navigator && navigator.clipboard && navigator.clipboard.writeText) {
-        return navigator.clipboard.writeText(url);
-      }
-      const ta = document.createElement('textarea');
-      ta.value = url;
-      ta.setAttribute('readonly', '');
-      ta.style.position = 'absolute';
-      ta.style.left = '-9999px';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-      return Promise.resolve();
-    } catch (err) {
-      return Promise.reject(err);
-    }
-  }
-
-  function copyPlainText(value) {
-    try {
-      const { navigator, document } = window;
-      if (navigator?.clipboard?.writeText) {
-        return navigator.clipboard.writeText(value);
-      }
-      const ta = document.createElement('textarea');
-      ta.value = value;
-      ta.setAttribute('readonly', '');
-      ta.style.position = 'absolute';
-      ta.style.left = '-9999px';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-      return Promise.resolve();
-    } catch (err) {
-      return Promise.reject(err);
-    }
   }
 
   function formatAliasOperands(operands) {
@@ -1115,71 +1141,7 @@ export const TvmInstructionTable = () => {
           <div className="tvm-detail-heading">
             <div className="tvm-detail-header-main">
               <h4 className="tvm-detail-title">{instruction.mnemonic}</h4>
-              <button
-                type="button"
-                className={`tvm-copy-link ${copied[instruction.uid] ? 'is-copied' : ''}`}
-                aria-label={copied[instruction.uid] ? 'Copied' : 'Copy link to instruction'}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  const anchorId = instruction.anchorId || buildAnchorId(instruction);
-                  copyAnchorUrl(anchorId)
-                    .then(() => {
-                      setCopied((prev) => ({
-                        ...prev,
-                        [instruction.uid]: true,
-                      }));
-                      setTimeout(() => {
-                        setCopied((prev) => {
-                          const { [instruction.uid]: _omit, ...rest } = prev;
-                          return rest;
-                        });
-                      }, 1500);
-                    })
-                    .catch(() => {
-                      // ignore
-                    });
-                }}
-                title={copied[instruction.uid] ? 'Copied' : 'Copy link'}
-              >
-                {copied[instruction.uid] ? (
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M20 6L9 17l-5-5"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                ) : (
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M10.59 13.41a1.996 1.996 0 0 0 2.82 0l3.59-3.59a2 2 0 0 0-2.83-2.83l-1.17 1.17"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                    <path
-                      d="M13.41 10.59a1.996 1.996 0 0 0-2.82 0L7 14.18a2 2 0 1 0 2.83 2.83l1.17-1.17"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                )}
-              </button>
+              <CopyLinkButton anchorId={instruction.anchorId || buildAnchorId(instruction)} />
             </div>
           </div>
           <div className="tvm-detail-actions">
@@ -1398,12 +1360,9 @@ export const TvmInstructionTable = () => {
   const [subcategory, setSubcategory] = useState('All');
   const [sortMode, setSortMode] = useState('opcode');
   const [expanded, setExpanded] = useState({});
-  const [copied, setCopied] = useState({});
   const [activeAnchorId, setActiveAnchorId] = useState(null);
   const [rawModalInstruction, setRawModalInstruction] = useState(null);
-  const [rawModalCopied, setRawModalCopied] = useState(false);
   const searchInputRef = useRef(null);
-  const rawModalCopyTimeoutRef = useRef(null);
   const tableStyles = useMemo(
     () => `
 .tvm-instruction-app {
@@ -3641,41 +3600,14 @@ export const TvmInstructionTable = () => {
     const payload = {
       mnemonic: instruction.mnemonic,
       opcode: instruction.opcode,
-      anchorId: instruction.anchorId,
+      uid: instruction.uid,
       raw: instruction.rawSpec || instruction,
     };
     setRawModalInstruction(payload);
-    setRawModalCopied(false);
-    if (rawModalCopyTimeoutRef.current) {
-      clearTimeout(rawModalCopyTimeoutRef.current);
-      rawModalCopyTimeoutRef.current = null;
-    }
   }, []);
 
   const closeRawJsonModal = useCallback(() => {
     setRawModalInstruction(null);
-    setRawModalCopied(false);
-    if (rawModalCopyTimeoutRef.current) {
-      clearTimeout(rawModalCopyTimeoutRef.current);
-      rawModalCopyTimeoutRef.current = null;
-    }
-  }, []);
-
-  const handleCopyRawJson = useCallback((jsonText) => {
-    copyPlainText(jsonText)
-      .then(() => {
-        setRawModalCopied(true);
-        if (rawModalCopyTimeoutRef.current) {
-          clearTimeout(rawModalCopyTimeoutRef.current);
-        }
-        rawModalCopyTimeoutRef.current = setTimeout(() => {
-          setRawModalCopied(false);
-          rawModalCopyTimeoutRef.current = null;
-        }, 1500);
-      })
-      .catch(() => {
-        // ignore clipboard failures
-      });
   }, []);
 
   useEffect(() => {
@@ -3700,15 +3632,6 @@ export const TvmInstructionTable = () => {
       return '// Failed to serialize instruction';
     }
   }, [rawModalInstruction]);
-
-  useEffect(() => {
-    return () => {
-      if (rawModalCopyTimeoutRef.current) {
-        clearTimeout(rawModalCopyTimeoutRef.current);
-        rawModalCopyTimeoutRef.current = null;
-      }
-    };
-  }, []);
 
   return (
     <div className="tvm-instruction-app not-prose w-full max-w-none">
@@ -4026,13 +3949,7 @@ export const TvmInstructionTable = () => {
                 </p>
               </div>
               <div className="tvm-modal-actions">
-                <button
-                  type="button"
-                  className="tvm-button tvm-button--ghost"
-                  onClick={() => handleCopyRawJson(rawModalJson)}
-                >
-                  {rawModalCopied ? 'Copied' : 'Copy JSON'}
-                </button>
+                <CopyJsonButton key={rawModalInstruction.uid} text={rawModalJson} />
                 <button type="button" className="tvm-button" onClick={closeRawJsonModal}>
                   Close
                 </button>

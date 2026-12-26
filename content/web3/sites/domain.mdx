@@ -1,0 +1,71 @@
+---
+title: "How to connect a .ton domain to a TON Site"
+sidebarTitle: "Connect a domain"
+pageKind: "how-to"
+---
+
+A [TON DNS](/web3/dns/overview) domain can point to a TON Site and a payment address at the same time. Setting the [`site` record](/web3/dns/manage#point-the-domain-to-a-website) gives visitors a URL such as `http://example.ton/` and leaves the payment address unchanged.
+
+## Prerequisites
+
+Use the domain owner's wallet. Keep enough Gram for the update and [transaction fees](/foundations/fees). The website uses [TON Connect](/applications/ton-connect/overview).
+
+[Open the domain settings](/web3/dns/manage#open-the-domain-settings). Save the current <kbd>TON Site</kbd> value and whether <kbd>Hosting in TON Storage</kbd> is checked. Keep the previous site online until the new destination works.
+
+## 1. Check the site before changing the domain \[#check-the-site-before-changing-the-domain]
+
+Test the direct address through a [local TON Proxy](/web3/proxy/run). If the expected page does not load, fix the hosting problem first.
+
+### Open a static site by bag ID
+
+[Open the `.bag` URL](/web3/proxy/run#request-a-file-by-bag-id) for the directory containing `index.html`. Copy the 64 hexadecimal digits before `.bag`. These digits are the [bag ID](/web3/storage/reference#bag-id).
+
+### Open a web server by ADNL address
+
+[Test the `.adnl` URL](/web3/sites/web-server#test-the-site-from-another-network) with [`ADNL_address`](/web3/sites/reference#adnl_address) from the [reverse proxy's log](/web3/sites/web-server#save-the-sites-address-and-key). For the domain, copy [`hex_address`](/web3/sites/reference#hex_address) from the same log. Both values represent the same address.
+
+On the host, [check the web server](/web3/sites/web-server#check-the-servers-response) with the domain in the `Host` header, such as `Host: example.ton`. The server must accept that name too.
+
+## 2. Set the site record \[#set-the-site-record]
+
+<Callout type="caution">
+  Changing the [`site` record](/web3/dns/reference#dns-record-types) redirects visitors to the new destination. Compare the value with the [tested address](#check-the-site-before-changing-the-domain) and check the [network](/start-here#mainnet-and-testnet) before signing.
+</Callout>
+
+The TON DNS website works with both hosting options. For a web server, the [reverse proxy](/web3/sites/web-server) can also prepare the change. Choose one method.
+
+### Use the TON DNS website
+
+In <kbd>TON Site</kbd>, enter the bag ID for a static site and check <kbd>Hosting in TON Storage</kbd>. For a web server, enter `hex_address` and leave the box unchecked. The separate <kbd>TON Storage</kbd> field sets a [different record](/web3/dns/manage#link-to-stored-files).
+
+[Check and save the change](/web3/dns/manage#check-and-save-the-change). The website requests 0.05 Gram for this update.
+
+### Use the reverse proxy's QR code
+
+The proxy waits for the update before it starts serving requests. To keep an existing server online during the change, use the website instead.
+
+1. [Restart the proxy](/web3/sites/web-server#restart-the-proxy-with-the-same-settings) with the same settings. Append [`-domain example.ton`](/web3/sites/reference#domain) to the command, replacing `example.ton` with the domain.
+1. Check that `hex_address` matches the [new site's address](#open-a-web-server-by-adnl-address). If the record already points to it, the proxy starts without a QR code.
+
+<Callout type="caution">
+  The QR code requests a payment. A successful update sends visitors to this server even if the domain previously pointed to a bag. If the log shows `Failed to download TON config, using static cache`, the proxy switched to mainnet. Stop if the intended network differs.
+</Callout>
+
+If the proxy displays a QR code, scan it with the owner's wallet. Check that the request sends 0.02 Gram to the [domain contract](/web3/dns/expired#find-the-domain-contract) and sets the intended [ADNL address](/web3/sites/reference#hexadecimal-and-user-friendly-addresses). If the wallet cannot display the address, cancel the request, restart without `-domain`, and [use the website](#use-the-ton-dns-website).
+
+The proxy [checks the record repeatedly](/web3/sites/reference#wallet-request-and-confirmation) while the QR code is visible. If it keeps waiting after approval, check the transaction before trying again.
+
+## 3. Verify the record and open the domain \[#verify-the-record-and-open-the-domain]
+
+1. If the owner signed an update, [check the transaction](/onboarding/explorers#check-a-transfer).
+1. Reopen the domain settings. Compare the value and hosting option with the new destination.
+1. For a web server, check that the [reverse proxy](/web3/sites/web-server#start-the-proxy) is running and accepts the [domain in the `Host` header](/web3/sites/reference#server-url-and-host-header).
+1. [Restart the local TON Proxy](/web3/proxy/run#check-the-local-connection) on the visitor's computer. Replace `example.ton` in `http://example.ton/` with the domain, open the URL, and check the page contents.
+
+Restarting clears the [cached destination](/web3/proxy/reference#connection-reuse-and-timeouts). It also lets the proxy use the domain without reusing the connection to the server's direct address.
+
+## Restore the previous destination
+
+To undo the change, [set the record](#set-the-site-record) to the [saved value and hosting option](#prerequisites). If the field was empty, [remove the record](/web3/dns/manage#remove-a-record). Either change requires another transaction.
+
+[Check the record again](#verify-the-record-and-open-the-domain). If it was removed, the name no longer points to a site. The direct address still works while the site is online.

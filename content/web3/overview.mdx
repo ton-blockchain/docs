@@ -1,0 +1,99 @@
+---
+title: "Web3 services"
+sidebarTitle: "Overview"
+pageKind: "overview"
+description: "Domain names, file storage, web access, hosting, and payment channels on TON"
+---
+
+_The Open Network_ (TON) combines a blockchain with a [peer-to-peer network](/foundations/network/overview):
+
+- Blockchain [nodes](/nodes/overview) use this network to exchange blocks.
+- Applications use the same network to find one another through TON's [distributed hash table (DHT)](/foundations/network/dht) and exchange data directly.
+
+For example, a publisher can share a website's files over the network and register a domain name for the site on the blockchain. Visitors can browse the same domain name even when different machines supply the files.
+
+<Callout type="tip">
+  Learn how to [publish a static site on TON](/web3/publish-a-site).
+</Callout>
+
+## TON DNS
+
+[TON DNS](/web3/dns/overview) is TON's domain name system. It works independently of the Internet's public DNS. A [smart contract](/start-here#smart-contracts) stores the [records](/web3/dns/reference#dns-record-types) for each registered `.ton` domain.
+
+A wallet that supports TON DNS can [look up the payment address](/web3/dns/resolve) in the `wallet` record for `example.ton`. The `site` record can point to a website. After [registering the domain](/web3/dns/register), the owner can [update either record](/web3/dns/manage) independently.
+
+```mermaid
+graph TD
+  name[example.ton] -->|wallet| address[Payment address]
+  name -->|site| website[Website]
+```
+
+## TON Storage
+
+[TON Storage](/web3/storage/overview) uses a peer-to-peer file sharing protocol similar to BitTorrent. A storage client [packages a file or directory](/web3/storage/create) into a _bag_ and splits the data into pieces. Clients that share the same bag are _peers_.
+
+Each bag has a unique identifier called a [bag ID](/web3/storage/reference#bag-id). A client uses a key derived from that ID to find peers in TON's [DHT](/foundations/network/dht). It can [download and verify pieces](/web3/storage/download) from several peers without a blockchain transaction.
+
+```mermaid
+graph TD
+  client[Storage client] -->|1. Find peers| dht[TON DHT]
+  client -->|2. Request pieces| peers[Storage peers]
+```
+
+A client can download the whole bag as long as it can reach a source for every piece. The publisher can keep sharing the files or [hire a storage provider](/web3/storage/rent) to keep a copy online. A smart contract pays the provider for submitting periodic [proofs](/web3/storage/overview#storage-providers) that each cover one piece.
+
+## TON Proxy
+
+[TON Proxy](/web3/proxy/overview) connects a visitor's browser to [TON Sites](#ton-sites): a browser sends HTTP requests to a [local proxy](/web3/proxy/run) on the visitor's machine, and the proxy communicates with peers over [ADNL](/foundations/network/adnl), which is the TON's peer-to-peer network protocol.
+
+The proxy can contact peers directly or send traffic through other nodes called _relays_. Some relays forward traffic for free, while others charge per packet, and the proxy could [prepay for traffic](/web3/proxy/tunnel#check-payment-compatibility-and-costs) through the [TON Payment Network](#ton-payments).
+
+```mermaid
+graph TD
+  dns[TON DNS] ---|Domain name| sites[TON Sites]
+  storage[TON Storage] ---|Static files| sites
+  sites ---|Browser access| proxy[TON Proxy]
+  proxy ---|Optional relay payments| payments[TON Payment Network]
+```
+
+For `http://example.ton/`, the proxy looks up the [`site` record](#ton-dns) in TON DNS. If the [record contains a bag ID](/web3/proxy/reference#domain-name-lookup), the proxy retrieves the requested file from [storage peers](#ton-storage).
+
+If the record contains an [ADNL address](/foundations/network/adnl#adnl-address), the proxy uses the DHT to find the network address of the site's [reverse proxy](/web3/proxy/overview#reverse-proxy). The local proxy sends the request to that address. The reverse proxy forwards it to the web server.
+
+In either case, the proxy can use [TON Tunnel](/web3/proxy/tunnel) to send ADNL traffic through one or more relays. The destination only sees the last relay's network address, while the site can still recognize visitors through cookies or a signed-in account.
+
+```mermaid
+graph TD
+  proxy[TON Proxy] -->|Direct| destination[Destination]
+  proxy -->|Tunnel| relay[Relay]
+  relay --> destination
+```
+
+## TON Sites
+
+A [TON Site](/web3/sites/overview) can serve static files from a [bag](#ton-storage). For example, a blog can store each post as an HTML file.
+
+For a site that generates pages on request, such as a discussion forum, the publisher can [run a web server](/web3/sites/web-server). The publisher runs a [reverse proxy](/web3/sites/reference#http-routing) in front of the server to accept requests from the TON network.
+
+The site owner can [connect a domain name](/web3/sites/domain) to either kind of site. For a static blog, the publisher packages the updated files into a new bag with a different ID. The owner can [point the same domain name to the new bag](/web3/sites/update).
+
+```mermaid
+graph TD
+  blog[example.ton] -->|Before the update| old[Bag A]
+  blog -->|After the update| current[Bag B]
+```
+
+## TON Payment Network \[#ton-payments]
+
+A _payment channel_ lets two participants make a series of payments without a separate [blockchain transaction](/foundations/messages/ordinary-tx) for each one. Each participant [deposits funds](/web3/payments/fund) into a [separate smart contract](/web3/payments/reference#contract-versions-and-addresses). The participants then exchange signed balance updates.
+
+```mermaid
+graph TD
+  a[Alice] -->|Deposit| ca[Alice's contract]
+  b[Bob] -->|Deposit| cb[Bob's contract]
+  a <-->|Signed updates| b
+```
+
+The [TON Payment Network](/web3/payments/overview) connects these channels. A sender can [route a payment](/web3/payments/send) through other participants if each channel along the route has [enough capacity](/web3/payments/overview#capacity-and-relay-fees) for the payment and any remaining relay fees.
+
+For example, a service can charge for each megabyte an application downloads. The application and service can open a [virtual channel](/web3/payments/repeated-payments) to keep a running total over the route. The application signs a new total after each megabyte. The service can collect the latest total in one operation.

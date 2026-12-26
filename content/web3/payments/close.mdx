@@ -1,0 +1,119 @@
+---
+title: "How to close a payment channel and handle disputes"
+sidebarTitle: "Close a channel"
+pageKind: "how-to"
+---
+
+When both participants agree on the latest [channel state](/web3/payments/overview#signed-balance-updates), they can close the channel together. If a peer stops responding, the other participant can start an on-chain closure that gives both sides time to challenge an outdated state.
+
+## Prerequisites
+
+This guide uses a [testnet node](/web3/payments/run-node) and a [funded channel](/web3/payments/fund). To [check a disputed state](#verify-the-nodes-response-to-an-outdated-state), prepare a Go client with testnet access before closing. Keep the original [keys and database](/web3/payments/reference#keys-and-database) available. Run [`list`](/web3/payments/reference#list) in the node terminal and save [both contract addresses](/web3/payments/fund#check-the-two-contract-addresses).
+
+```text noCopy
+list
+```
+
+<Callout type="caution">
+  A missed [challenge deadline](/web3/payments/reference#challenge-period) can cost real funds on [mainnet](/start-here#mainnet-and-testnet). Keep the node online and check that it is processing new blocks. Do not restore an older copy of the channel state.
+</Callout>
+
+[Check the local contract balance](/onboarding/explorers#accounts-and-assets) and leave room for [fees](/foundations/fees) at every step. The node needs at least 0.15 Gram there to start closure or submit a challenge. [Forwarding a balance change](/web3/payments/reference#action-execution-and-finalization) later in the dispute requires more than 0.2 Gram with the default settings.
+
+## Check for unfinished payments
+
+Enter [`show`](/web3/payments/reference#show) and supply the [local contract address](#prerequisites).
+
+```text noCopy
+show
+<LOCAL_ADDRESS>
+```
+
+Record `Seqno`, the sequence number of the latest signed state, and the [balances](/web3/payments/fund#verify-both-sides-of-the-channel).
+
+Before closing together, check the following sections.
+
+- `Conditionals` lists virtual channels. The recipient can [collect the final amount](/web3/payments/repeated-payments#collect-the-final-amount) or [release unused capacity](/web3/payments/repeated-payments#release-unused-capacity).
+- `Pending on-chain transfers` lists transfers in progress. Wait for them to finish.
+- `Action states` shows balance changes. A payment can already appear in both nodes' balances while the contracts still need a [commit](/web3/payments/withdraw#settle-outstanding-payments).
+
+If the peer has stopped responding, check the [payment deadlines](/web3/payments/repeated-payments#agree-on-a-limit-and-a-deadline) immediately. Waiting for the peer can leave too little time to settle on the blockchain.
+
+## Request cooperative closure
+
+<Callout type="caution">
+  An accepted request stops new payments and schedules [forced closure](/web3/payments/reference#forced-closure-and-challenges) after five minutes if the channel stays active. Compare the [signed state and balances](#check-for-unfinished-payments) with the peer before proceeding.
+</Callout>
+
+On one node, run [`destroy`](/web3/payments/reference#destroy) with that node's local contract address.
+
+```text noCopy
+destroy
+<LOCAL_ADDRESS>
+```
+
+Look for `cooperative channel closure attempt has been started`.
+
+If the command fails with `state requires commit`, an action still needs settlement. A small withdrawal may leave the action unsettled. The [`virtual-commit-all`](/web3/payments/reference#virtual-commit-all) command does not settle these actions.
+
+If the participant owed funds already plans to [withdraw](/web3/payments/withdraw#withdraw-from-an-active-channel), the node can request a commit when the withdrawal plus fees exceeds the local on-chain balance. Leave enough available for fees and disputes.
+
+After settlement, check both nodes before retrying `destroy`. If the action remains unsettled, use [forced closure](#start-a-forced-closure-if-needed).
+
+If the request succeeded, check both contract states. When both are `0`, closure is complete.
+
+## Start a forced closure if needed
+
+If a [cooperative request](#request-cooperative-closure) is already pending, enter [`debug-tasks`](/web3/payments/reference#debug-tasks) and use the prefix `uncooperative-close-`. Check `after` for the local address. Entering [`kill`](/web3/payments/reference#kill) again does not bring that task forward.
+
+<Callout type="caution">
+  Forced closure stops payments and can take hours. Check the latest state and confirm that `show` reports `On-chain: our=true their=true`. The node skips the request if either contract is inactive.
+</Callout>
+
+If cooperative closure is impossible and no fallback is pending, enter `kill` and supply the local address.
+
+```text noCopy
+kill
+<LOCAL_ADDRESS>
+```
+
+The message `uncooperative channel closure has been started` confirms that the node accepted the request.
+
+Look for `uncooperative close transaction sent`. If it is missing, check `last_error` with `debug-tasks` and the same prefix.
+
+## Monitor both contracts
+
+[Call](/onboarding/explorers#call-a-get-method) [`get_channel_state`](/web3/payments/reference#get_channel_state) without arguments at each address. During forced closure, both contracts should enter state `2`, the challenge period.
+
+### Verify the node's response to an outdated state
+
+The get method returns only the state number. To check for an outdated state, use the [Go client](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/pkg/payments/channel.go#L111-L170) from `ton-payment-network` v1.3.2 with a testnet connection.
+
+1. For each contract address, call `GetChannel` on the client returned by `payments.NewPaymentChannelClient`. Pass the context, address, `true` for verification, and the time of the latest observed closure transaction.
+1. Check for an error or a missing `Storage.Quarantine` before reading the [quarantine data](/web3/payments/reference#balances-and-signed-states). If either occurs, check the address, block freshness, and contract state immediately.
+1. Compare `Storage.Quarantine.Seqno` with `Seqno` on the node. If the peer submitted an older state, the node queues a challenge with its newer signed state.
+
+<Callout type="caution">
+  Both contracts must receive the newer state before the deadline. By default, the window lasts six hours from the original start of closure. A challenge does not restart the clock.
+</Callout>
+
+Check for `challenge channel state transaction completed` and verify the new sequence number on both contracts. If either lags, check the [transaction trace](/onboarding/explorers#read-a-trace) and the `challenge-` task in `debug-tasks` immediately. Correct any balance or connection problem while there is still time to retry.
+
+### Track outstanding payments
+
+With a signed state to settle, the contracts move through two more periods by default.
+
+- In state `3`, the node has [three hours](/web3/payments/reference#settlement-period) to settle payment conditions.
+- In state `4`, the node has two hours to execute the resulting balance changes before finalization can begin.
+
+Check `debug-tasks` with prefix `settle-` for failures. The node schedules these steps automatically.
+
+### Verify finalization
+
+State `5` means the contract is waiting for finalization. Without a peer state to settle, it can reach this stage directly after the challenge period. With default settings the node schedules finalization just over eleven hours after closure started in either case.
+
+After the node reports `onchain channel closed`, confirm that both contracts return `0`. If one still reports `5`, inspect the `finalize-` task and the latest transaction at that address.
+
+## Withdraw the remaining funds
+
+The [closed contracts](#verify-finalization) can still hold funds. Each participant [withdraws their balance](/web3/payments/withdraw#withdraw-after-closure) separately. Confirm receipt in each wallet before retiring the node.

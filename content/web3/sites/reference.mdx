@@ -1,0 +1,311 @@
+---
+title: "TON Sites reverse proxy reference"
+sidebarTitle: "Reference"
+pageKind: "reference"
+---
+
+This page describes the command-line options, configuration, and HTTP behavior of [`tonutils-reverse-proxy`](https://github.com/tonutils/reverse-proxy/tree/v0.6.0) (v0.6.0).
+
+## Command-line options
+
+<Param
+  name="-domain"
+  type="string"
+  default=""
+>
+  Checks the [TON DNS](#domain-setup) name and prepares a record update if needed. The default is an empty string, which skips domain setup.
+</Param>
+
+<Param
+  name="-tx-url"
+  type="boolean"
+  default={false}
+>
+  Prints the update as a [wallet link](/onboarding/wallet-apps/deep-links#transfer-links) in place of a QR code. Defaults to `false`.
+</Param>
+
+<Param
+  name="-enable-tunnel"
+  type="boolean"
+  default={false}
+>
+  Accepts connections through [TON Tunnel](/web3/proxy/tunnel). Defaults to `false`.
+</Param>
+
+<Param
+  name="-max-concurrent-requests"
+  type="integer"
+  default={20000}
+>
+  Limits concurrent requests across all peers. Defaults to `20000`. Startup fails for zero or a negative integer.
+</Param>
+
+<Callout type="caution">
+  Debug logs can contain credentials. Disabling certificate verification lets a different server impersonate the intended one. Keep both options off for public traffic.
+</Callout>
+
+<Param
+  name="-debug"
+  type="boolean"
+  default={false}
+>
+  Enables detailed logs, including [HTTP request headers and bodies](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/cmd/proxy/main.go#L104-L113). Defaults to `false`.
+</Param>
+
+<Param
+  name="-allow-insecure-https"
+  type="boolean"
+  default={false}
+>
+  Disables certificate verification for HTTPS connections to the web server. Defaults to `false`.
+</Param>
+
+## Configuration file
+
+The proxy reads `config.json` from its working directory. Separate sites need separate directories to avoid sharing the same [identity](#site-identity-and-discovery).
+
+### First startup and upgrades
+
+If the file is absent, the proxy requests the public IP address from `api.ipify.org`. This lookup has a 10-second timeout. Failure stops startup even when `EXTERNAL_IP` is set.
+
+The proxy generates keys and writes the file with `version` set to `1`. The file permissions are `0600` before the system applies the file creation mask. Startup continues with the new settings.
+
+<Callout type="caution">
+  A missing `version` or a value below `1` triggers an [in-place upgrade](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/cmd/proxy/main.go#L459-L482) without a backup. It replaces the tunnel configuration, including its wallet key, but keeps the site's key. Back up the entire file securely before upgrading.
+</Callout>
+
+<Param
+  name="version"
+  type="integer"
+  default={1}
+>
+  Identifies the configuration format. The proxy sets it to `1` in new files.
+</Param>
+
+### Site key and network settings
+
+<Callout type="caution">
+  Anyone with the site's private key can use its address. Keep `config.json` private and back it up securely.
+</Callout>
+
+<Param
+  name="private_key"
+  type="string"
+>
+  The site's 32-byte [Ed25519](/foundations/network/adnl#adnl-address) seed in base64.
+</Param>
+
+<Param
+  name="external_ip"
+  type="string"
+>
+  The public IP address advertised to other peers for direct connections.
+</Param>
+
+<Param
+  name="listen_ip"
+  type="string"
+  default="0.0.0.0"
+>
+  The local address for direct connections. The default, `0.0.0.0`, accepts traffic on all IPv4 interfaces.
+</Param>
+
+<Param
+  name="port"
+  type="integer"
+>
+  The UDP port for incoming traffic. The generated value is `9000` plus the CRC16-XMODEM checksum of the public IP string modulo `5000`.
+</Param>
+
+<Callout type="caution">
+  If the download fails, the proxy falls back to mainnet, even for a testnet URL. On `Failed to download TON config, using static cache`, stop if another network was intended. Do not sign a domain update.
+</Callout>
+
+<Param
+  name="network_config_url"
+  type="string"
+  default="https://ton-blockchain.github.io/global.config.json"
+>
+  Defaults to the [mainnet configuration](https://ton-blockchain.github.io/global.config.json). The proxy uses it to connect to liteservers and discover peers.
+</Param>
+
+### Web server and tunnel settings
+
+<Param
+  name="proxy_pass"
+  type="string"
+  default="http://127.0.0.1:80/"
+>
+  Specifies the web server's base URL. The default is `http://127.0.0.1:80/`. The proxy uses the same server for every requested hostname.
+</Param>
+
+The following fields apply when [`-enable-tunnel`](#enable-tunnel) is set.
+
+<Param
+  name="tunnel_config"
+  type="object"
+>
+  Contains the settings for [`adnl-tunnel` v0.2.1](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/go.mod). Its `NodesPoolConfigPath` must point to a readable [relay pool](/web3/proxy/reference#relay-pool-file). The defaults select one relay and disable payments.
+</Param>
+
+<Param
+  name="custom_tunnel_network_config_url"
+  type="string"
+  default=""
+>
+  Defaults to an empty string, so the tunnel uses the site's network configuration. If set, a failed download stops startup.
+</Param>
+
+## Environment variables
+
+Nonempty environment variables override the corresponding [configuration fields](#configuration-file) after file creation or upgrade. These values apply to the current process. The proxy does not save them to `config.json`.
+
+<Callout type="caution">
+  A malformed base64 seed or a port outside the unsigned 16-bit range stops startup. The decoded seed must be exactly 32 bytes. When `PRIVATE_KEY` is set, a backup of `config.json` alone cannot restore the active identity. Back up the active seed securely and keep the same overrides across restarts.
+</Callout>
+
+<Param
+  name="PROXY_PASS"
+  id="env-proxy-pass"
+  type="string"
+>
+  Web server URL for [`proxy_pass`](#proxy-pass).
+</Param>
+
+<Param
+  name="EXTERNAL_IP"
+  id="env-external-ip"
+  type="string"
+>
+  Public IP address for [`external_ip`](#external-ip).
+</Param>
+
+<Param
+  name="LISTEN_IP"
+  id="env-listen-ip"
+  type="string"
+>
+  Local IP address for [`listen_ip`](#listen-ip).
+</Param>
+
+<Param
+  name="LISTEN_PORT"
+  type="string"
+>
+  Decimal UDP port for [`port`](#port).
+</Param>
+
+<Param
+  name="NETWORK_CONFIG_URL"
+  id="env-network-config-url"
+  type="string"
+>
+  TON configuration URL for [`network_config_url`](#network-config-url).
+</Param>
+
+<Param
+  name="PRIVATE_KEY"
+  id="env-private-key"
+  type="string"
+>
+  Base64-encoded site seed for [`private_key`](#private-key).
+</Param>
+
+## Site identity and discovery
+
+The [ADNL address](/foundations/network/adnl#adnl-address) identifies the site's reverse proxy. The proxy derives it from the public key for the active [site seed](#private-key).
+
+### Hexadecimal and user-friendly addresses
+
+The startup log prints the address in two forms.
+
+#### `hex_address`
+
+Represents the 32-byte ID as 64 hexadecimal digits. The [TON DNS website](/web3/dns/manage#point-the-domain-to-a-website) accepts this form.
+
+#### `ADNL_address`
+
+Encodes the 32-byte ID as 55 lowercase characters. The direct URL is `http://<ADNL_address>.adnl/`.
+
+The [encoder](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/rldphttp/address.go#L14-L44) prefixes the ID with byte `0x2d`. It appends a two-byte CRC16-XMODEM checksum of the prefix and ID in big-endian order. It then encodes the result in base32, drops the leading `F`, and converts the rest to lowercase.
+
+### Address publication and refresh
+
+The proxy [publishes a signed address list](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/rldphttp/server.go#L515-L543) in TON's [distributed hash table (DHT)](/foundations/network/dht). Each entry lasts 15 minutes. In tunnel mode, the proxy advertises the exit relay's address.
+
+The first publication attempt starts after one second. Each attempt allows 100 seconds for the update and lookup, including up to 80 seconds to store the record. The next attempt starts one minute after success or five seconds after failure.
+
+A successful lookup confirms that the address is discoverable. Only a [request from another network](/web3/sites/web-server#test-the-site-from-another-network) checks the full path to the web server.
+
+## Domain setup
+
+With [`-domain`](#domain), domain setup runs before the proxy starts serving requests.
+
+### Record lookup
+
+The proxy reads the [root resolver](/web3/dns/reference#root-resolver) and resolves the domain through TON DNS. If the [`site` record](/web3/dns/reference#dns-record-types) matches the [ADNL address](#site-identity-and-discovery), startup continues without a transaction.
+
+A missing record, a different address, or a [bag ID](/web3/storage/reference#bag-id) triggers an [update request](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/cmd/proxy/main.go#L498-L537). An initial error reading the root, name, or [domain contract](/web3/dns/reference#domain-index-and-address) can leave the record unchanged even if the proxy starts.
+
+### Wallet request and confirmation
+
+<Callout type="caution">
+  Signing a [domain update](/web3/sites/domain#use-the-reverse-proxys-qr-code) can redirect visitors and spend funds. Check the network, contract, and new address first. If the wallet hides the new value, cancel and use the manual settings.
+</Callout>
+
+The QR code and [`-tx-url`](#tx-url) encode the same `ton://transfer/` request to the [domain contract](/web3/dns/expired#find-the-domain-contract). The `amount` is `20000000` nanograms, or 0.02 Gram. The `bin` parameter contains the serialized [record change](/web3/dns/reference#record-and-content-changes) for `site`.
+
+The confirmation loop waits two seconds before each lookup. Each lookup has a 10-second timeout. There is no overall timeout.
+
+## HTTP routing
+
+The proxy forwards [HTTP requests over RLDP2](/web3/proxy/reference#http-over-rldp2) to one web server.
+
+### Server URL and Host header
+
+The target URL in [`proxy_pass`](#proxy-pass) sets the scheme, destination, and base path. For example, with `http://127.0.0.1:8081/forum/`, a request for `/topics?page=2` reaches `/forum/topics?page=2`.
+
+The server receives the requested site's `Host`. A nonempty `Host` header takes precedence over the hostname in the incoming URL. A request to a direct `.adnl` address and one to a `.ton` domain can therefore reach different virtual hosts on the same server.
+
+### Request and response headers
+
+The proxy [replaces two request headers](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/rldphttp/server.go#L722-L731) with information about the connecting [ADNL peer](/foundations/network/adnl#peer-identity).
+
+- `X-Adnl-Ip` contains the peer's IP address.
+- `X-Adnl-Id` contains its user-friendly ADNL address.
+
+Neither header authenticates a person or a wallet. The peer can be a visitor's [forward proxy](/web3/proxy/run).
+
+The proxy sets `Ton-Reverse-Proxy` on responses. For each [`Set-Cookie` header](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/cmd/proxy/main.go#L309-L316), it logs the cookie name, server URL, and status code.
+
+### Redirects and HTTPS
+
+The proxy preserves redirects, including the `Location` header. An absolute URL pointing to a private server can send the browser to the wrong host. Relative redirects keep the site's hostname.
+
+HTTPS in `proxy_pass` protects the connection from the reverse proxy to the web server. The browser still uses HTTP with the [local proxy](/web3/proxy/run).
+
+## Request limits and errors
+
+### Concurrent requests
+
+The request limit applies across all RLDP2 connections. At capacity, a new request fails with `ErrTooManyConcurrentRequests`. The caller cannot rely on receiving an HTTP `429` response.
+
+[Requests for later body parts](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/rldphttp/server.go#L638-L665) reuse the original slot. An unknown request ID or a second simultaneous request for the same stream fails.
+
+### Header validation
+
+A malformed URL or invalid request headers result in HTTP `400`. The server accepts up to 256 headers.
+
+- Names must be nonempty and contain no spaces, tabs, line breaks, or colons.
+- Values cannot contain carriage returns or line feeds.
+- `Host` can appear at most once.
+- `Content-Length` must be a nonnegative decimal integer. Repeated values must agree.
+- `Transfer-Encoding` and `Content-Length` cannot appear together.
+
+### Body transfers and timeouts
+
+The proxy requests a body for `CONNECT` or when `Content-Length` or `Transfer-Encoding` is present. It allows 30 seconds for retrieval.
+
+The initial response has a 15-second send timeout. [Body parts](https://github.com/tonutils/reverse-proxy/blob/v0.6.0/rldphttp/client.go#L82-L122) use consecutive sequence numbers starting at zero. Requested sizes must be positive and each part is limited to 1 [MiB](/web3/storage/reference#piece-size).
+
+An idle response stream expires after 30 seconds. Each continuation refreshes that deadline. The cleanup loop checks every five seconds. These timers do not limit how long the web server can take to generate the page.
