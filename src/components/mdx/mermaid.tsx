@@ -19,6 +19,7 @@ const MermaidRenderer = dynamic<MermaidProps>(
       markdownAlwaysOn: true,
       fontFamily: 'inherit',
       themeVariables: { clusterBkg: 'transparent', fontSize: '13px' },
+      block: { padding: 10 },
       flowchart: {
         diagramPadding: 2,
         padding: 8,

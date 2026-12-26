@@ -88,10 +88,15 @@ graph TD
 A _payment channel_ lets two participants make a series of payments without a separate [blockchain transaction](/foundations/messages/ordinary-tx) for each one. Each participant [deposits funds](/web3/payments/fund) into a [separate smart contract](/web3/payments/reference#contract-versions-and-addresses). The participants then exchange signed balance updates.
 
 ```mermaid
-graph TD
-  a[Alice] -->|Deposit| ca[Alice's contract]
-  b[Bob] -->|Deposit| cb[Bob's contract]
-  a <-->|Signed updates| b
+block
+  columns 3
+  Alice space Bob
+  space:3
+  aliceContract["Alice's contract"] space bobContract["Bob's contract"]
+
+  Alice -- "Signed updates" <--> Bob
+  Alice -- "Deposit" --> aliceContract
+  Bob -- "Deposit" --> bobContract
 ```
 
 The [TON Payment Network](/web3/payments/overview) connects these channels. A sender can [route a payment](/web3/payments/send) through other participants if each channel along the route has [enough capacity](/web3/payments/overview#capacity-and-relay-fees) for the payment and any remaining relay fees.
