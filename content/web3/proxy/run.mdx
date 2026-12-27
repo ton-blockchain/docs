@@ -8,7 +8,7 @@ A local [forward proxy](/web3/proxy/overview#forward-proxy) handles requests fro
 
 ## Prerequisites
 
-This guide uses [`tonutils-proxy` v1.8.3](https://github.com/xssnick/Tonutils-Proxy/releases/tag/v1.8.3) and Firefox, both on the 64-bit x86 Linux machine with [`curl`](https://curl.se/) and `sha256sum` accessible.
+This guide uses [`tonutils-proxy` v{{ tonutils_proxy_version }}](https://github.com/xssnick/Tonutils-Proxy/releases/tag/v\{\{tonutils_proxy_version}}) and Firefox, both on the 64-bit x86 Linux machine with [`curl`](https://curl.se/) and `sha256sum` accessible.
 
 Get a link and the expected page contents from the publisher. The proxy needs outbound access to TON liteservers at startup and UDP access to peers.
 
@@ -23,7 +23,7 @@ Download and check the Linux binary. The last command starts the proxy only if t
 ```bash
 umask 077
 mkdir ton-proxy && cd ton-proxy &&
-  curl -fL 'https://github.com/xssnick/Tonutils-Proxy/releases/download/v1.8.3/tonutils-proxy-cli-linux-amd64' -o tonutils-proxy &&
+  curl -fL 'https://github.com/xssnick/Tonutils-Proxy/releases/download/v{{tonutils_proxy_version}}/tonutils-proxy-cli-linux-amd64' -o tonutils-proxy &&
   echo '8df4974e198db5c7de5883b6ec9b0d3e8e6fda90c0d42c8f6bc0164b9f94aa32  tonutils-proxy' | sha256sum --check - &&
   chmod +x tonutils-proxy &&
   ./tonutils-proxy -no-http

@@ -8,7 +8,7 @@ This tutorial shows how to publish an HTML page with [TON Storage](/web3/storage
 
 ## Prerequisites
 
-The example assumes a 64-bit x86 Linux machine, and the steps link to the tools as needed.
+The examples use `tonutils-storage` v{{ tonutils_storage_version }} and `tonutils-proxy` v{{ tonutils_proxy_version }} on a 64-bit x86 Linux machine.
 
 The host must be reachable over UDP at a [public IPv4 address](/web3/storage/reference#client-and-server-modes), either directly or through a router that supports port forwarding.
 
@@ -32,7 +32,7 @@ Allow incoming UDP traffic on port `17555` so peers can reach the client. If the
 
 At startup, the client automatically connects to [liteservers](/nodes/overview#full-node-modes), which supply data from the TON blockchain. If the firewall restricts outgoing traffic, allow connections to liteservers.
 
-Download [`tonutils-storage-linux-amd64` v1.5.5](https://github.com/xssnick/tonutils-storage/releases/tag/v1.5.5). Save it as `tonutils-storage` next to the `site` directory.
+Download [`tonutils-storage-linux-amd64`](https://github.com/xssnick/tonutils-storage/releases/latest). Save it as `tonutils-storage` next to the `site` directory.
 
 <Callout type="caution">
   The client writes private keys to [`storage-db/config.json`](/web3/storage/reference#startup-and-data-directory). Keep `storage-db` outside `site` to avoid publishing the keys.
@@ -88,7 +88,7 @@ For a local test, run both programs on the machine sharing the page. If the stor
 
 Like the storage client, TON Proxy needs outbound access to liteservers at startup and UDP access to storage peers.
 
-Download [`tonutils-proxy-cli-linux-amd64` v1.8.3](https://github.com/xssnick/Tonutils-Proxy/releases/tag/v1.8.3). Save it as `tonutils-proxy` in a new private directory for the proxy and its [keys](/web3/proxy/reference#configuration-file).
+Download [`tonutils-proxy-cli-linux-amd64`](https://github.com/xssnick/Tonutils-Proxy/releases/latest). Save it as `tonutils-proxy` in a new private directory for the proxy and its [keys](/web3/proxy/reference#configuration-file).
 
 From that directory, start the proxy with [`-no-http`](/web3/proxy/reference#no-http). This option blocks requests to ordinary websites but still allows HTTP requests to TON Sites.
 

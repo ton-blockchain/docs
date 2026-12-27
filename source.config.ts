@@ -25,6 +25,7 @@ import remarkMath from 'remark-math';
 import type { LanguageInput } from 'shiki';
 import stringWidth from 'string-width';
 import { visitParents } from 'unist-util-visit-parents';
+import { remarkDocsVariables } from './src/lib/remark-docs-variables';
 import fiftGrammar from './src/grammars/fift.tmLanguage.json';
 import funcGrammar from './src/grammars/func.tmLanguage.json';
 import mytonctrlGrammar from './src/grammars/mytonctrl.tmLanguage.json';
@@ -154,6 +155,9 @@ export default defineConfig({
       ],
     },
     remarkPlugins: (v) => [
+      // NOTE: pre-processing the {{}} variable versions of things,
+      //       which should be placed before default plugins!
+      remarkDocsVariables,
       // NOTE: `title=` → `tab=` meta pre-processing in CodeGroup components,
       //       which should be placed before default plugins!
       function remarkCodeGroup() {

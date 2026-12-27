@@ -8,21 +8,28 @@ When both participants agree on the latest [channel state](/web3/payments/overvi
 
 ## Prerequisites
 
-This guide uses a [testnet node](/web3/payments/run-node) and a [funded channel](/web3/payments/fund). To [check a disputed state](#verify-the-nodes-response-to-an-outdated-state), prepare a Go client with testnet access before closing. Keep the original [keys and database](/web3/payments/reference#keys-and-database) available. Run [`list`](/web3/payments/reference#list) in the node terminal and save [both contract addresses](/web3/payments/fund#check-the-two-contract-addresses).
+This guide uses a [testnet node](/web3/payments/run-node) and a [funded channel](/web3/payments/fund).
 
-```text noCopy
-list
-```
+To [check a disputed state](#verify-the-nodes-response-to-an-outdated-state):
+
+1. Prepare a Go client with testnet access before closing.
+1. Keep the original [keys and database](/web3/payments/reference#keys-and-database) available.
+1. Run [`list`](/web3/payments/reference#list) in the node terminal and save [both contract addresses](/web3/payments/fund#check-the-two-contract-addresses):
+   ```text noCopy
+   list
+   ```
 
 <Callout type="caution">
   A missed [challenge deadline](/web3/payments/reference#challenge-period) can cost real funds on [mainnet](/start-here#mainnet-and-testnet). Keep the node online and check that it is processing new blocks. Do not restore an older copy of the channel state.
 </Callout>
 
-[Check the local contract balance](/onboarding/explorers#accounts-and-assets) and leave room for [fees](/foundations/fees) at every step. The node needs at least 0.15 Gram there to start closure or submit a challenge. [Forwarding a balance change](/web3/payments/reference#action-execution-and-finalization) later in the dispute requires more than 0.2 Gram with the default settings.
+Check the [local contract balance](/onboarding/explorers#accounts-and-assets) and leave room for [fees](/foundations/fees) at every step. The node needs at least 0.15 Gram there to start closure or submit a challenge.
+
+Forwarding a [balance change](/web3/payments/reference#action-execution-and-finalization) later in the dispute requires more than 0.2 Gram with the default settings.
 
 ## Check for unfinished payments
 
-Enter [`show`](/web3/payments/reference#show) and supply the [local contract address](#prerequisites).
+Enter [`show`](/web3/payments/reference#show) and supply the [local contract address](#prerequisites):
 
 ```text noCopy
 show
@@ -31,7 +38,7 @@ show
 
 Record `Seqno`, the sequence number of the latest signed state, and the [balances](/web3/payments/fund#verify-both-sides-of-the-channel).
 
-Before closing together, check the following sections.
+Before closing, check the following sections:
 
 - `Conditionals` lists virtual channels. The recipient can [collect the final amount](/web3/payments/repeated-payments#collect-the-final-amount) or [release unused capacity](/web3/payments/repeated-payments#release-unused-capacity).
 - `Pending on-chain transfers` lists transfers in progress. Wait for them to finish.
@@ -45,7 +52,7 @@ If the peer has stopped responding, check the [payment deadlines](/web3/payments
   An accepted request stops new payments and schedules [forced closure](/web3/payments/reference#forced-closure-and-challenges) after five minutes if the channel stays active. Compare the [signed state and balances](#check-for-unfinished-payments) with the peer before proceeding.
 </Callout>
 
-On one node, run [`destroy`](/web3/payments/reference#destroy) with that node's local contract address.
+On one node, run [`destroy`](/web3/payments/reference#destroy) with that node's local contract address:
 
 ```text noCopy
 destroy

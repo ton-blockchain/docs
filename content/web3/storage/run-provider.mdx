@@ -8,13 +8,15 @@ A [storage provider](/web3/storage/overview#storage-providers) keeps copies of o
 
 ## Prerequisites
 
-Use a Linux host with a public IPv4 address, incoming UDP on ports `17555` and `18555`, and outbound access to TON liteservers. If the host is behind a router, forward both UDP ports to the host. Open two Bash terminals in the same private directory and save these files there.
+Use a Linux host with a public IPv4 address, incoming UDP on ports `17555` and `18555`, and outbound access to TON liteservers. If the host is behind a router, forward both UDP ports to the host.
 
-- The [storage client v1.5.5](https://github.com/xssnick/tonutils-storage/releases/tag/v1.5.5) as `tonutils-storage`.
-- The [provider v0.4.5](https://github.com/xssnick/tonutils-storage-provider/releases/tag/v0.4.5) as `tonutils-storage-provider`.
+The examples use `tonutils-storage` v{{ tonutils_storage_version }}, `tonutils-storage-provider` v{{ tonutils_storage_provider_version }}, [test coins](/onboarding/wallet-apps/get-coins), and [`curl`](https://curl.se/download.html).
+
+Open a Bash terminal in a private directory and save these files there.
+
+- The [storage client](https://github.com/xssnick/tonutils-storage/releases/latest) as `tonutils-storage`.
+- The [provider](https://github.com/xssnick/tonutils-storage-provider/releases/latest) as `tonutils-storage-provider`.
 - The [testnet configuration](https://ton-blockchain.github.io/testnet-global.config.json) as `testnet.json`.
-
-The examples use [test coins](/onboarding/wallet-apps/get-coins) and [curl](https://curl.se/download.html).
 
 ## 1. Prepare a dedicated storage directory \[#prepare-a-dedicated-storage-directory]
 
@@ -45,7 +47,7 @@ read -rs -p 'API password: ' storage_password && test -n "$storage_password" &&
 
 If the client cannot connect to a liteserver, check the [network configuration](#prerequisites) and outbound access.
 
-[Check the advertised address and server mode](/web3/storage/create#start-the-storage-client). In the second terminal, [check the API](/web3/storage/http-api#list-local-bags) with the same password. A fresh client returns `{"bags":null}`.
+[Check the advertised address and server mode](/web3/storage/create#start-the-storage-client). Open a second Bash terminal in the same directory and [check the API](/web3/storage/http-api#list-local-bags) with the same password. A fresh client returns `{"bags":null}`.
 
 ```bash
 curl -fsS --user provider http://127.0.0.1:9955/api/v1/list
