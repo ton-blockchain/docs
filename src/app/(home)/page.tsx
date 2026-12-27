@@ -237,7 +237,11 @@ const foundationLinks: QuickLink[] = [
   { title: 'Messages and transactions', href: '/foundations/messages/overview' },
   { title: 'Execution phases', href: '/foundations/phases' },
   { title: 'Transaction fees', href: '/foundations/fees' },
-  { title: 'Blockchain configuration', href: '/foundations/config' },
+  { title: 'Traces', href: '/foundations/traces' },
+  { title: 'Blockchain sharding', href: '/foundations/shards' },
+  { title: 'Limits', href: '/foundations/limits' },
+  { title: 'Configuration', href: '/foundations/config' },
+  { title: 'Network protocols', href: '/foundations/network/overview' },
 ];
 
 const support: Support[] = [
@@ -450,7 +454,7 @@ export default function HomePage() {
               <p className="mt-3 text-sm text-fd-muted-foreground sm:mt-0 sm:self-center">
                 Learn how the TON blockchain works.
               </p>
-              <ul className="mt-4 flex flex-col gap-0.5 sm:col-span-2 sm:grid sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-4 sm:gap-x-16.5">
+              <ul className="mt-4 flex flex-col gap-0.5 sm:col-span-2 sm:grid sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-6 sm:gap-x-16.5 lg:grid-cols-3 lg:grid-rows-4">
                 {foundationLinks.map(renderQuickLink)}
               </ul>
             </div>
