@@ -269,6 +269,10 @@ function isExternal(href: string): boolean {
   return href.startsWith('http');
 }
 
+function extraAttributes(name: string) {
+  return process.env.HOME_SNOW === '1' ? { 'data-snow': name } : {};
+}
+
 function QuickLinkRow({ title, href, external }: QuickLink) {
   const className =
     'group -mx-3 flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground';
@@ -334,12 +338,12 @@ export default function HomePage() {
         className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
       >
         <div
+          id="home-dots"
           className="absolute inset-0"
           style={{
             backgroundImage:
               'radial-gradient(color-mix(in oklab, var(--color-fd-primary), transparent 80%) 1px, transparent 1.4px)',
             backgroundSize: '24px 24px',
-            backdropFilter: 'blur(10px)',
           }}
         />
       </div>
@@ -358,7 +362,7 @@ export default function HomePage() {
               TON is a blockchain platform designed for scalable smart contracts, applications, and
               payments at consumer scale.
             </p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
+            <div {...extraAttributes('prompt')} className="mt-6 flex flex-wrap items-center gap-3">
               {/* <Link
                 href="/start-here"
                 prefetch={false}
@@ -371,7 +375,7 @@ export default function HomePage() {
           </div>
           <nav aria-label="Add payments and wallet features to an existing app">
             <p className="mb-3 text-sm font-semibold text-fd-primary">Payments and integrations</p>
-            <ul className="mb-9 grid gap-3">
+            <ul {...extraAttributes('payments')} className="mb-9 grid gap-3">
               {appActions.map((action) => {
                 const Icon = action.icon;
                 return (
@@ -394,7 +398,7 @@ export default function HomePage() {
               })}
             </ul>
             <p className="mb-3 text-sm font-semibold text-fd-primary">Fungible tokens</p>
-            <ul className="grid gap-3">
+            <ul {...extraAttributes('tokens')} className="grid gap-3">
               {tokenActions.map((action) => {
                 const Icon = action.icon;
                 return (
@@ -419,7 +423,7 @@ export default function HomePage() {
           </nav>
         </header>
 
-        <section className="mt-12 flex flex-col gap-6">
+        <section {...extraAttributes('acton')} className="mt-12 flex flex-col gap-6">
           <h2 className="text-balance text-2xl font-semibold tracking-tight">
             Unified toolchain for smart contracts
           </h2>

@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
-import { HomeLayout } from 'fumadocs-ui/layouts/home';
+import { HomeLayout as DefaultHomeLayout } from 'fumadocs-ui/layouts/home';
 import { gitConfig } from '@/lib/shared';
 import { ThemeLogo, Telegram, XTwitter } from '@/components/ui/logo';
 
 export const dynamic = 'force-static';
 
-export default function Layout({ children }: { children: ReactNode }) {
+export default async function Layout({ children }: { children: ReactNode }) {
+  const HomeLayout =
+    process.env.HOME_SNOW === '1' ? (await import('./snow')).HomeLayout : DefaultHomeLayout;
+
   return (
     <HomeLayout
       nav={{

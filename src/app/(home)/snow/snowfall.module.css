@@ -1,0 +1,94 @@
+.bank {
+  opacity: 0.95;
+}
+
+.bank canvas {
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+}
+
+.bank:focus-visible canvas {
+  visibility: hidden;
+}
+
+.bank:focus-visible {
+  background: var(--color-fd-primary);
+}
+
+.bank,
+.ball {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  scroll-margin-top: 8rem;
+}
+
+.bank:active,
+.ball:active {
+  cursor: grabbing;
+}
+
+.ball,
+.snowman::before {
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 26%, #fff 20%, #f4f8fc 55%, #d7e2ee 85%);
+  box-shadow:
+    inset 0 0 0 1px #92acc44d,
+    0 2px 4px #52687e33;
+}
+
+.ball {
+  z-index: 1;
+}
+
+.snowman > span {
+  position: absolute;
+  inset: 0;
+  background: #007fcb;
+  mask: url('../../../../public/logo/ton-gray.svg') 50% 64% / 46% auto no-repeat;
+}
+
+.snowman::before,
+.snowman::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+}
+
+.snowman::before {
+  width: var(--head-size);
+  height: var(--head-size);
+  bottom: calc(100% - var(--head-size) / 6);
+  animation: settle 240ms ease-out;
+  background:
+    radial-gradient(ellipse 5.67% 5.67% at 38% 40%, #253951 83.33%, transparent),
+    radial-gradient(ellipse 5.67% 5.67% at 73% 40%, #253951 83.33%, transparent),
+    radial-gradient(ellipse 20% 7% at 69% 55%, #fa822a 90%, transparent),
+    radial-gradient(circle at 34% 26%, #fff 24%, #f4f8fc 58%, #d7e2ee 85%);
+}
+
+@keyframes settle {
+  from {
+    transform: translateY(-45%);
+  }
+  65% {
+    transform: translateY(6%);
+  }
+}
+
+.snowman::after {
+  width: min(82%, var(--head-size));
+  aspect-ratio: 1.8;
+  top: 0;
+  background: #0098ea;
+  transform: rotate(6deg);
+  clip-path: polygon(0 0, 100% 0, 100% 35%, 34% 35%, 30% 100%, 8% 93%, 12% 35%, 0 35%);
+}
