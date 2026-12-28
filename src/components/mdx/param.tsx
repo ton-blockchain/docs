@@ -23,7 +23,7 @@ export function Param({ id, name, type, required, default: value, children }: Pa
       <div className="not-prose flex flex-wrap items-center gap-1.5 text-sm">
         <a
           href={`#${id}`}
-          className="me-1 rounded font-mono font-semibold [overflow-wrap:anywhere] underline-offset-4 group-target/param:bg-sky-100 hover:underline focus-visible:outline-2 dark:group-target/param:bg-sky-950"
+          className="me-1 rounded font-mono font-semibold text-fd-primary [overflow-wrap:anywhere] underline-offset-4 group-target/param:bg-sky-100 hover:underline focus-visible:outline-2 dark:group-target/param:bg-sky-950"
         >
           {parts.map((part, index) => (
             <Fragment key={index}>
