@@ -6,7 +6,7 @@ import { cn } from '../../lib/cn';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible';
 
 const itemClass =
-  'flex flex-row items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-fd-accent hover:text-fd-accent-foreground [&_svg]:size-4';
+  'flex flex-row items-center gap-2 rounded-md px-2 py-1.5 text-sm wrap-anywhere hover:bg-fd-accent hover:text-fd-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0';
 
 export function Files({ className, ...props }: HTMLAttributes<HTMLDivElement>): React.ReactElement {
   return (

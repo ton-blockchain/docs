@@ -4,8 +4,6 @@ sidebarTitle: "First smart contract"
 noindex: true
 ---
 
-import { FenceTable } from "@/snippets/fence-table.jsx";
-
 <Callout type="note">
   [Acton](/contracts/acton) is the recommended tool for new smart contract projects. Blueprint remains supported for existing projects.
 </Callout>
@@ -32,22 +30,68 @@ This tutorial covers building, deploying, and interacting with a smart contract 
     npm create ton@latest -- Example --contractName FirstContract --type tolk-empty
     ```
 
-    This command creates a project named "Example", containing a contract named "FirstContract".
+    This command creates the `Example` project and generates these files for `FirstContract`.
 
-    The generated project structure is:
-
-    <FenceTable>
-      Example/
-      ├──contracts/                        # smart contract source code
-      │   └── first_contract.tolk          # main contract file
-      ├── scripts/                         # deployment and on-chain interaction scripts
-      │   └── deployFirstContract.ts       # script to deploy the contract
-      ├── tests/                           # testing specifications
-      │   └── FirstContract.spec.ts        # contract test file
-      ├── wrappers/                        # TypeScript wrappers for contract interaction
-      │   ├── FirstContract.ts             # wrapper class for the smart contract
-      │   └── FirstContract.compile.ts     # configuration for compiling contract
-    </FenceTable>
+    <FileTree
+      items={[
+        {
+          kind: "folder",
+          name: "Example/",
+          items: [
+            {
+              kind: "folder",
+              name: "contracts/",
+              items: [
+                {
+                  kind: "file",
+                  name: "first_contract.tolk",
+                  note: "main contract source file",
+                },
+              ],
+            },
+            {
+              kind: "folder",
+              name: "scripts/",
+              note: "deployment and on-chain interaction scripts",
+              items: [
+                {
+                  kind: "file",
+                  name: "deployFirstContract.ts",
+                  note: "deployment script",
+                },
+              ],
+            },
+            {
+              kind: "folder",
+              name: "tests/",
+              items: [
+                {
+                  kind: "file",
+                  name: "FirstContract.spec.ts",
+                  note: "contract tests",
+                },
+              ],
+            },
+            {
+              kind: "folder",
+              name: "wrappers/",
+              items: [
+                {
+                  kind: "file",
+                  name: "FirstContract.ts",
+                  note: "TypeScript wrapper for interacting with the contract",
+                },
+                {
+                  kind: "file",
+                  name: "FirstContract.compile.ts",
+                  note: "compiler configuration",
+                },
+              ],
+            },
+          ],
+        },
+      ]}
+    />
   </Step>
 
   <Step>
@@ -308,26 +352,39 @@ Next, deploy the contract to the TON blockchain and interact with it using scrip
     Open the `./wrappers/FirstContract.ts` file and replace its content with the following code:
 
     ```typescript title="./wrappers/FirstContract.ts"
-    import { Address, beginCell, Cell, Contract, contractAddress, ContractProvider, Sender, SendMode } from '@ton/core';
+    import {
+      Address,
+      beginCell,
+      Cell,
+      Contract,
+      contractAddress,
+      ContractProvider,
+      Sender,
+      SendMode,
+    } from '@ton/core';
 
     export class FirstContract implements Contract {
-        constructor(
-            readonly address: Address,
-            readonly init?: { code: Cell; data: Cell },
-        ) {}
+      constructor(
+        readonly address: Address,
+        readonly init?: { code: Cell; data: Cell },
+      ) {}
 
-        static createFromConfig(config: { counter: number }, code: Cell, workchain = 0) {
-            const data = beginCell().storeUint(config.counter, 64).endCell();
-            const init = { code, data };
-            return new FirstContract(contractAddress(workchain, init), init);
-        }
+      static createFromConfig(
+        config: { counter: number },
+        code: Cell,
+        workchain = 0,
+      ) {
+        const data = beginCell().storeUint(config.counter, 64).endCell();
+        const init = { code, data };
+        return new FirstContract(contractAddress(workchain, init), init);
+      }
 
-        async sendDeploy(provider: ContractProvider, via: Sender, value: bigint) {
-            await provider.internal(via, {
-                value,
-                sendMode: SendMode.PAY_GAS_SEPARATELY,
-            });
-        }
+      async sendDeploy(provider: ContractProvider, via: Sender, value: bigint) {
+        await provider.internal(via, {
+          value,
+          sendMode: SendMode.PAY_GAS_SEPARATELY,
+        });
+      }
     }
     ```
 
@@ -353,16 +410,16 @@ Next, deploy the contract to the TON blockchain and interact with it using scrip
     import { compile, NetworkProvider } from '@ton/blueprint';
 
     export async function run(provider: NetworkProvider) {
-        const firstContract = provider.open(
-            FirstContract.createFromConfig(
-                { counter: Math.floor(Math.random() * 10000000) },
-                await compile('FirstContract')
-            )
-        );
+      const firstContract = provider.open(
+        FirstContract.createFromConfig(
+          { counter: Math.floor(Math.random() * 10000000) },
+          await compile('FirstContract'),
+        ),
+      );
 
-        await firstContract.sendDeploy(provider.sender(), toNano('0.05'));
+      await firstContract.sendDeploy(provider.sender(), toNano('0.05'));
 
-        await provider.waitForDeploy(firstContract.address);
+      await provider.waitForDeploy(firstContract.address);
     }
     ```
 
@@ -439,61 +496,77 @@ Deployment also counts as a message sent to the contract. The next step is to se
     Update the wrapper class with three methods: `sendIncrease`, `sendReset`, and `getCounter`:
 
     ```typescript title="./wrappers/FirstContract.ts" expandable
-    import { Address, beginCell, Cell, Contract, contractAddress, ContractProvider, Sender, SendMode } from '@ton/core';
+    import {
+      Address,
+      beginCell,
+      Cell,
+      Contract,
+      contractAddress,
+      ContractProvider,
+      Sender,
+      SendMode,
+    } from '@ton/core';
 
     export class FirstContract implements Contract {
-        constructor(
-            readonly address: Address,
-            readonly init?: { code: Cell; data: Cell },
-        ) {}
+      constructor(
+        readonly address: Address,
+        readonly init?: { code: Cell; data: Cell },
+      ) {}
 
-        static createFromConfig(config: { counter: number }, code: Cell, workchain = 0) {
-            const data = beginCell().storeUint(config.counter, 64).endCell();
-            const init = { code, data };
-            return new FirstContract(contractAddress(workchain, init), init);
-        }
+      static createFromConfig(
+        config: { counter: number },
+        code: Cell,
+        workchain = 0,
+      ) {
+        const data = beginCell().storeUint(config.counter, 64).endCell();
+        const init = { code, data };
+        return new FirstContract(contractAddress(workchain, init), init);
+      }
 
-        async sendDeploy(provider: ContractProvider, via: Sender, value: bigint) {
-            await provider.internal(via, {
-                value,
-                sendMode: SendMode.PAY_GAS_SEPARATELY,
-                body: beginCell().endCell(),
-            });
-        }
+      async sendDeploy(provider: ContractProvider, via: Sender, value: bigint) {
+        await provider.internal(via, {
+          value,
+          sendMode: SendMode.PAY_GAS_SEPARATELY,
+          body: beginCell().endCell(),
+        });
+      }
 
-        async sendIncrease(
-            provider: ContractProvider,
-            via: Sender,
-            opts: {
-                increaseBy: number;
-                value: bigint;
-                },
-            ) {
-            await provider.internal(via, {
-                value: opts.value,
-                sendMode: SendMode.PAY_GAS_SEPARATELY,
-                body: beginCell().storeUint(0x7e8764ef, 32).storeUint(opts.increaseBy, 32).endCell(),
-            });
-        }
+      async sendIncrease(
+        provider: ContractProvider,
+        via: Sender,
+        opts: {
+          increaseBy: number;
+          value: bigint;
+        },
+      ) {
+        await provider.internal(via, {
+          value: opts.value,
+          sendMode: SendMode.PAY_GAS_SEPARATELY,
+          body: beginCell()
+            .storeUint(0x7e8764ef, 32)
+            .storeUint(opts.increaseBy, 32)
+            .endCell(),
+        });
+      }
 
-        async sendReset(
-            provider: ContractProvider,
-            via: Sender,
-            opts: {
-                value: bigint;
-                },
-            ) {
-            await provider.internal(via, {
-                value: opts.value,
-                sendMode: SendMode.PAY_GAS_SEPARATELY,
-                body: beginCell().storeUint(0x3a752f06, 32).endCell(),
-            });
-        }
+      async sendReset(
+        provider: ContractProvider,
+        via: Sender,
+        opts: {
+          value: bigint;
+        },
+      ) {
+        await provider.internal(via, {
+          value: opts.value,
+          sendMode: SendMode.PAY_GAS_SEPARATELY,
+          body: beginCell().storeUint(0x3a752f06, 32).endCell(),
+        });
+      }
 
-        async getCounter(provider: ContractProvider) {
-            const result = await provider.get('currentCounter', []);
-            return result.stack.readNumber();
-        }
+      async getCounter(provider: ContractProvider) {
+        const result = await provider.get('currentCounter', []);
+        return result.stack.readNumber();
+      }
     }
     ```
 
@@ -535,7 +608,10 @@ Deployment also counts as a message sent to the contract. The next step is to se
       const firstContract = provider.open(new FirstContract(contractAddress));
       // `toNano('0.05')` converts 0.05 GRAM to nanograms
       // `increaseBy: 42` tells the contract to increase the counter by 42
-      await firstContract.sendIncrease(provider.sender(), { value: toNano('0.05'), increaseBy: 42 });
+      await firstContract.sendIncrease(provider.sender(), {
+        value: toNano('0.05'),
+        increaseBy: 42,
+      });
       // `waitForLastTransaction()` waits for the transaction to be processed on-chain
       await provider.waitForLastTransaction();
     }
@@ -640,12 +716,12 @@ Deployment also counts as a message sent to the contract. The next step is to se
 
     const contractAddress = Address.parse('<CONTRACT_ADDRESS>');
 
-      export async function run(provider: NetworkProvider) {
-        const firstContract = provider.open(new FirstContract(contractAddress));
-        //  `getCounter()` сalls the contract's `currentCounter` getter
-        const counter = await firstContract.getCounter(); // returns instantly
-        console.log('Counter: ', counter); // wrapper parses stack into JS number
-      }
+    export async function run(provider: NetworkProvider) {
+      const firstContract = provider.open(new FirstContract(contractAddress));
+      //  `getCounter()` сalls the contract's `currentCounter` getter
+      const counter = await firstContract.getCounter(); // returns instantly
+      console.log('Counter: ', counter); // wrapper parses stack into JS number
+    }
     ```
 
     <Callout>
