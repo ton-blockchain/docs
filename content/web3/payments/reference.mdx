@@ -600,65 +600,53 @@ Addresses use [user-friendly format](/foundations/addresses/formats). Public key
 
 #### `wallet-ton-balance`
 
-Shows the node's wallet balance in Gram.
-
-No prompts.
+- **Action:** Shows the node's wallet balance in Gram.
+- **Prompts for:** None.
 
 #### `wallet-ton-transfer`
 
-Sends Gram from the wallet after a three-second delay.
-
-**Prompts** Destination, amount, single-word comment.
+- **Action:** Sends Gram from the wallet after a three-second delay.
+- **Prompts for:** Destination, amount, and single-word comment.
 
 #### `list`
 
-Lists active payment channels.
-
-No prompts.
-
-`address` is the local contract and `their_address` is the peer's contract. The local address is the input to channel commands.
+- **Action:** Lists active payment channels.
+- **Prompts for:** None.
+- **Output:** `address` is the local contract address. `their_address` is the peer's contract address. Channel commands take the local address.
 
 #### `list_all`
 
-Lists active, inactive, and closing channels.
-
-No prompts.
+- **Action:** Lists active, inactive, and closing channels.
+- **Prompts for:** None.
 
 #### `show`
 
-Shows both sides, the latest signed state number, balances, and pending operations.
-
-**Prompts** Local contract address.
-
-`Balances to THEM` shows what this node can send. `Balances from THEM` shows the reverse direction. The available balance, `avail`, includes signed changes and excludes holds and reserved outgoing payments.
+- **Action:** Shows both sides, the latest signed state number, balances, and pending operations.
+- **Prompts for:** Local contract address.
+- **Output:** `Balances to THEM` shows what this node can send. `Balances from THEM` shows the reverse direction. The available balance, `avail`, includes signed changes and excludes holds and reserved outgoing payments.
 
 #### `debug-tasks`
 
-Lists planned tasks and the last error.
-
-**Prompts** Task ID prefix.
+- **Action:** Lists planned tasks and the last error.
+- **Prompts for:** Task ID prefix.
 
 #### `debug-tasks-all`
 
-Lists planned, completed, and expired tasks.
-
-**Prompts** Task ID prefix.
+- **Action:** Lists planned, completed, and expired tasks.
+- **Prompts for:** Task ID prefix.
 
 ### Opening and funding channels
 
 #### `init`
 
-Negotiates a new channel with the peer.
-
-**Prompts** Peer payment public key.
-
-`init` can return a local address before either side has deposited funds. In `show`, `On-chain: our=true their=true` indicates that both contracts are active on the blockchain.
+- **Action:** Negotiates a new channel with the peer.
+- **Prompts for:** Peer payment public key.
+- **Status:** `init` can return a local address before either side has deposited funds. In `show`, `On-chain: our=true their=true` indicates that both contracts are active on the blockchain.
 
 #### `topup`
 
-Queues a [deposit](#activation-and-wallet-reserves) from the node's wallet.
-
-**Prompts** Local contract address, currency, amount.
+- **Action:** Queues a [deposit](#activation-and-wallet-reserves) from the node's wallet.
+- **Prompts for:** Local contract address, currency, and amount.
 
 ### Sending and collecting payments
 
@@ -670,43 +658,36 @@ A route is a comma-separated list of payment public keys, without spaces. The re
 
 #### `send`
 
-Signs the entire amount for collection.
-
-**Prompts** Route, currency, amount, fee per relay.
-
-For a route with several relays, `total_amount` [counts some fees more than once](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/cmd/node/main.go#L882-L920). The sender needs the payment amount plus the agreed fee for each relay, counted once.
+- **Action:** Signs the entire amount for collection.
+- **Prompts for:** Route, currency, amount, and fee per relay.
+- **Fees:** For a route with several relays, `total_amount` [counts some fees more than once](https://github.com/xssnick/ton-payment-network/blob/v1.3.2/cmd/node/main.go#L882-L920). The sender needs the payment amount plus the agreed fee for each relay, counted once.
 
 #### `open`
 
-Reserves capacity and prints `private_key`.
-
-**Prompts** Route, currency, capacity, fee per relay.
+- **Action:** Reserves capacity and prints `private_key`.
+- **Prompts for:** Route, currency, capacity, and fee per relay.
 
 #### `sign`
 
-Returns the encrypted `signed_state` for the recipient.
-
-**Prompts** Virtual channel private key, currency, cumulative amount.
+- **Action:** Returns the encrypted `signed_state` for the recipient.
+- **Prompts for:** Virtual channel private key, currency, and cumulative amount.
 
 #### `close`
 
-Requests collection of the signed total at the recipient.
-
-**Prompts** `signed_state`.
+- **Action:** Requests collection of the signed total at the recipient.
+- **Prompts for:** `signed_state`.
 
 #### `ask-remove`
 
-Requests release of an unused reservation from the receiving side.
-
-**Prompts** Virtual channel public key.
-
-With webhooks enabled, `ask-remove` can stall. For an unused reservation, the recipient can collect a signed total of `0` instead. Relays still collect their fees.
+- **Action:** Requests release of an unused reservation from the receiving side.
+- **Prompts for:** Virtual channel public key.
+- **Recovery:** With webhooks enabled, `ask-remove` can stall. For an unused reservation, the recipient can collect a signed total of `0` instead. Relays still collect their fees.
 
 #### `virtual-commit-all`
 
-Tries to commit outgoing virtual channel updates and waits up to 30 seconds. Check the log for individual failures.
-
-No prompts.
+- **Action:** Tries to commit outgoing virtual channel updates and waits up to 30 seconds.
+- **Prompts for:** None.
+- **Failures:** Check the log for individual failures.
 
 ### Withdrawals and closure
 
@@ -714,21 +695,19 @@ Closing a virtual channel collects a payment. Closing the funded channel stops f
 
 #### `withdraw`
 
-Requests a transfer from the local contract to a wallet.
-
-**Prompts** Local contract address, destination, currency, amount.
+- **Action:** Requests a transfer from the local contract to a wallet.
+- **Prompts for:** Local contract address, destination, currency, and amount.
 
 #### `destroy`
 
-Requests [cooperative closure](#cooperative-closure) and schedules forced closure after five minutes if the channel stays active.
-
-**Prompts** Local contract address.
+- **Action:** Requests [cooperative closure](#cooperative-closure) and schedules forced closure after five minutes if the channel stays active.
+- **Prompts for:** Local contract address.
 
 #### `kill`
 
-Requests [forced closure](#forced-closure-and-challenges). An existing fallback keeps its original time.
-
-**Prompts** Local contract address.
+- **Action:** Requests [forced closure](#forced-closure-and-challenges).
+- **Prompts for:** Local contract address.
+- **Fallback:** An existing fallback keeps its original time.
 
 ## Channel contracts
 
