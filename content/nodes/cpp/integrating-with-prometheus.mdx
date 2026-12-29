@@ -1,5 +1,6 @@
 ---
-title: "Integrate MyTonCtrl with Prometheus"
+title: "How to integrate MyTonCtrl with Prometheus"
+sidebarTitle: "Integrate MyTonCtrl with Prometheus"
 pageKind: "how-to"
 ---
 
@@ -7,10 +8,11 @@ pageKind: "how-to"
 
 ## Prerequisites
 
-- [Docker](https://www.docker.com/) and [Docker Compose](https://docs.docker.com/compose/) are installed on the host that runs Prometheus.
-- MyTonCtrl installed and running on the node that emits metrics.
+On the Prometheus host, [`docker`](https://docs.docker.com/engine/install/) with [Docker Compose](https://docs.docker.com/compose/install/linux/) on `PATH`.
 
-## Deploy Prometheus and Pushgateway
+On the node that emits metrics, [`mytonctrl`](/nodes/cpp/setup-mytonctrl#install-mytonctrl) on the operator's `PATH`.
+
+## 1. Deploy Prometheus and Pushgateway
 
 1. In an empty directory, create `docker-compose.yml`:
 
@@ -52,7 +54,7 @@ docker compose up -d
 docker compose ps
 ```
 
-## Configure MyTonCtrl to push metrics
+## 2. Configure MyTonCtrl to push metrics
 
 1. Open the MyTonCtrl console:
 
@@ -82,7 +84,7 @@ MyTonCtrl> set prometheus_url http://<PUSHGATEWAY_HOST>:9091/metrics/job/<JOB_NA
   Do not reuse the same `JOB_NAME` across nodes when scraped by one Prometheus instance, or metrics collide.
 </Callout>
 
-## Verify metrics
+## 3. Verify metrics
 
 - Pushgateway: open `http://<PUSHGATEWAY_HOST>:9091` and confirm metrics appear under `<JOB_NAME>`.
 - Prometheus targets: open `http://<PROMETHEUS_HOST>:9090/targets` and check that `mytonctrl_pushgateway` shows `UP`.

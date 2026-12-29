@@ -15,15 +15,10 @@ Host metrics alone **do not** establish node synchronization or validation effic
 
 - A running C++ node, such as a [MyTonCtrl installation](/nodes/cpp/setup-mytonctrl#install-mytonctrl). The following guide assumes host running Ubuntu 22.04 or 24.04 LTS.
 - An account with `sudo` access on the node host.
+- The [`sysstat` package](https://packages.ubuntu.com/search?keywords=sysstat) with `sar`, `sadf`, `mpstat`, and `iostat` on `PATH`.
+- For compressed history, `xz` (from `xz-utils`) for `.xz` files or `gzip` for `.gz` files.
 
-## Install and enable collection
-
-Install the package:
-
-```bash
-sudo apt-get update
-sudo apt-get install -y sysstat
-```
+## 1. Enable collection
 
 Enable collection through the package configuration:
 
@@ -83,7 +78,7 @@ sar -q CPU,IO,MEM
 
 If PSI is unavailable, replace subsequent PSI selections with `-q LOAD` for load statistics. Missing activities in existing files cannot be recovered retroactively.
 
-## Configure collection history
+## 2. Configure collection history
 
 The `sysstat-collect.timer` runs `sa1`, which invokes `sadc` to store periodic host samples.
 

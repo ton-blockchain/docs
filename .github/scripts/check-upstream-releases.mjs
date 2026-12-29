@@ -90,6 +90,7 @@ function notification(tool, latest, pages, issue) {
   return {
     title: `Update ${name} documentation to ${latest.tag}`,
     labels: [label],
+    assignees: ['novusnota'],
     body: lines.join('\n'),
   };
 }

@@ -12,6 +12,25 @@ This guide explains how to run a validator TON node with [MyTonCtrl](/nodes/cpp/
   alt="Architecture"
 />
 
+## Prerequisites
+
+The server needs the following software before setup:
+
+- [Ubuntu](https://ubuntu.com/download/server) 22.04 or 24.04 LTS with Python 3.10 or later and `python3` on `PATH`.
+- `curl` and `wget` on `PATH` to download the MyTonCtrl installer.
+- For the hardware checks, `ping` (`iputils-ping`), `fio`, and `speedtest-cli` on the operator's `PATH`.
+- For the firewall and SSH protection steps, the `ufw` and `fail2ban` packages.
+- For a manual database download, `aria2c` (from `aria2`) and `plzip` on `PATH`.
+
+Full list of required dependencies:
+
+```bash
+sudo apt update && \
+sudo apt install -y \
+  curl wget git ca-certificates python3-pip iputils-ping \
+  fio speedtest-cli ufw fail2ban aria2 plzip
+```
+
 ## Step 1: Prepare environment
 
 ### 1.1 Maintain costs and expenses
@@ -147,7 +166,6 @@ Run the `fio` benchmark on the filesystem intended for `/var/ton-work`.
 </Callout>
 
 ```bash
-sudo apt install -y fio
 fio --randrepeat=1 --ioengine=libaio --max-jobs=16 --direct=1 --gtod_reduce=1 --name=test --bs=4k --iodepth=64 --readwrite=randrw --rwmixread=75 --size=10G --filename=/tmp/bench
 rm /tmp/bench
 ```
@@ -168,7 +186,6 @@ Minimum acceptable results:
 Use `speedtest-cli` to check that both download and upload speeds meet the [validator network minimum](#12-minimal-hardware-requirements).
 
 ```bash
-sudo apt install -y speedtest-cli
 speedtest-cli
 ```
 
@@ -238,7 +255,6 @@ sudo ufw status
 - Enable Fail2ban for SSH brute-force protection:
 
   ```bash
-  sudo apt install -y fail2ban
   sudo systemctl enable fail2ban
   sudo systemctl start fail2ban
   ```
@@ -294,12 +310,6 @@ Run the validator installation. Installation takes approximately 20 minutes:
     title="Speed up initial sync with a database dump..."
   >
     To reduce synchronization time from hours to minutes, download a pre-built database dump instead of syncing from peers. Check the [dump index](https://dump.ton.org/) for available snapshots.
-
-    1. Install `aria2` and `plzip` if not already present:
-
-       ```bash
-       sudo apt install -y aria2 plzip
-       ```
 
     1. Stop the validator and MyTonCore services:
 

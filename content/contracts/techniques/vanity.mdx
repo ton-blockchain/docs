@@ -11,9 +11,10 @@ The contract code and data are included in the vanity deploy message. The vanity
 ## Prerequisites
 
 - OpenCL-capable GPU
-- [Python 3](https://www.python.org/downloads/)
+- [`python3`](https://www.python.org/downloads/) on `PATH`
 - [`pyopencl`](https://pypi.org/project/pyopencl/)
-- [Blueprint](/contracts/blueprint/overview)
+- [Blueprint](/contracts/blueprint/overview) and its dependencies, such as `Node.js`
+- The [`src/generator` directory of the `vanity-contract`](https://github.com/ton-community/vanity-contract/tree/6baeb39500de0fee79bd241047699ca65ee71f55/src/generator) containing `run.py` and the `vanity.cl` OpenCL kernel
 
 ## How it works
 
@@ -57,17 +58,17 @@ Because a contract address is derived from the `StateInit` hash, changing the `s
 
 ## Generate salt
 
-To generate the `salt`, copy the code from [`src/generator`](https://github.com/ton-community/vanity-contract/tree/6baeb39500de0fee79bd241047699ca65ee71f55/src/generator) in the same [repository](https://github.com/ton-community/vanity-contract). It includes the `run.py` script and the `vanity.cl` OpenCL kernel.
+Open a terminal in `src/generator`, and run the command with the desired search parameters, including `-w` for the [workchain](/foundations/addresses/overview#workchain-id) and the owner address allowed to perform the deployment.
 
-Run the command with the desired search parameters, including `-w` for the [workchain](/foundations/addresses/overview#workchain-id) and the owner address allowed to perform the deployment. The example below searches on the basechain for the specified suffix.
+The example below searches on the basechain for the specified suffix:
 
 ```bash
 python3 run.py -w 0 --end '<SUFFIX>' --case-sensitive <OWNER_ADDR>
 ```
 
-Where:
+There:
 
-- `<SUFFIX>` – desired address suffix; case sensitive when `--case-sensitive` is set.
+- `<SUFFIX>` – desired address suffix; case-sensitive when `--case-sensitive` is set.
 - `<OWNER_ADDR>` – address allowed to deploy via the vanity contract.
 
 After running, the script prints logs and starts the search, printing every found `salt`. It also writes found `salt` to the `found.txt` file. The search continues until it is stopped or exits after the first match when `--only-one` is set.

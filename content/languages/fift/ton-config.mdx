@@ -10,7 +10,8 @@ The guide assumes familiarity with [Fift](/languages/fift/overview), the [Lite C
 
 ## Prerequisites
 
-- The [`fift`](/languages/fift/overview#installation) and [`lite-client`](https://github.com/ton-blockchain/ton/releases/latest) binaries from the latest TON release.
+- The full [TON release archive](https://github.com/ton-blockchain/ton/releases/latest) for the host platform, with `fift`, `lite-client`, and `create-state` from the archive on `PATH`. For example, on x86-64 Linux, use [`ton-linux-x86_64.zip`](https://github.com/ton-blockchain/ton/releases/latest/download/ton-linux-x86_64.zip).
+- The [Fift libraries](/languages/fift/overview#interpreter-and-libraries) and proposal scripts from the same archive, with `FIFTPATH` set to the extracted `lib` and `smartcont` directories.
 - A masterchain wallet holding at least 4 Gram to cover the proposal fee.
 
 ## Create a configuration proposal
@@ -36,7 +37,9 @@ bye
 
 The result is a 21-byte file, `config-param-239.boc`, holding the serialization.
 
-Non-negative parameter indices need more care, since validators reject values that do not parse against the expected TL-B type. For these, prefer `crypto/create-state` from the build directory over plain `fift`, and adapt the relevant fragments from [`gen-zerostate.fif`](https://github.com/ton-blockchain/ton/blob/05bea13375448a401d8e07c6132b7f709f5e3a32/crypto/smartcont/gen-zerostate.fif) and [`CreateState.fif`](https://github.com/ton-blockchain/ton/blob/05bea13375448a401d8e07c6132b7f709f5e3a32/crypto/smartcont/CreateState.fif). Both files build the zero state, TON's equivalent of a genesis block.
+<Callout type="tip">
+  Non-negative parameter indices need more care, since validators reject values that do not parse against the expected TL-B type. For these, prefer `create-state` over plain `fift`, and adapt the relevant fragments from [`gen-zerostate.fif`](https://github.com/ton-blockchain/ton/blob/05bea13375448a401d8e07c6132b7f709f5e3a32/crypto/smartcont/gen-zerostate.fif) and [`CreateState.fif`](https://github.com/ton-blockchain/ton/blob/05bea13375448a401d8e07c6132b7f709f5e3a32/crypto/smartcont/CreateState.fif). Both files build the zero state, TON's equivalent of a genesis block.
+</Callout>
 
 Take parameter `#8`, which encodes the active global blockchain version and capabilities:
 
@@ -69,7 +72,7 @@ x{C400000001000000000000000E} s>c 2 boc+>B "config-param8.boc" B>file
 
 The resulting `config-param8.boc` is 30 bytes long.
 
-Hand-writing the hex is impractical for richer parameters. Reuse the relevant fragments of [`gen-zerostate.fif`](https://github.com/ton-blockchain/ton/blob/05bea13375448a401d8e07c6132b7f709f5e3a32/crypto/smartcont/gen-zerostate.fif) and [`CreateState.fif`](https://github.com/ton-blockchain/ton/blob/05bea13375448a401d8e07c6132b7f709f5e3a32/crypto/smartcont/CreateState.fif):
+Hand-writing the hex is impractical for richer parameters. Reuse the relevant fragments of `gen-zerostate.fif` and `CreateState.fif`:
 
 ```fift
 // version capabilities --
@@ -88,10 +91,12 @@ and
 1 capCreateStats capBounceMsgBody or capReportVersion or config.version!
 ```
 
-Dropping the trailing `8 config!` from `config.version!` leaves exactly the builder needed for the BoC. Save the following as `create-param8.fif`:
+Dropping the trailing `8 config!` from `config.version!` leaves exactly the builder needed for the BoC.
+
+Save the following as `create-param8.fif`:
 
 ```fift
-#!/usr/bin/fift -s
+#!/usr/bin/env -S create-state -s
 // https://github.com/ton-blockchain/ton/blob/05bea13375448a401d8e07c6132b7f709f5e3a32/crypto/fift/lib/TonUtil.fif
 "TonUtil.fif" include
 
@@ -116,7 +121,7 @@ dup ."Serialized value = " <s csr.
 Run it with `create-state`, a Fift variant that performs extra blockchain validity checks:
 
 ```bash
-crypto/create-state -s create-param8.fif config-param8.boc
+create-state -s create-param8.fif config-param8.boc
 ```
 
 Expected output:
@@ -128,10 +133,10 @@ Serialized value = x{C400000001000000000000000E}
 
 The file is again 30 bytes long and holds the same bits as the hand-written version.
 
-With the value file ready, build the proposal by running [`create-config-proposal.fif`](https://github.com/ton-blockchain/ton/blob/05bea13375448a401d8e07c6132b7f709f5e3a32/crypto/smartcont/create-config-proposal.fif) from `crypto/smartcont`:
+With the value file ready, build the proposal by running [`create-config-proposal.fif`](https://github.com/ton-blockchain/ton/blob/05bea13375448a401d8e07c6132b7f709f5e3a32/crypto/smartcont/create-config-proposal.fif) from `smartcont`:
 
 ```bash
-crypto/create-state -s create-config-proposal.fif 8 config-param8.boc -x 1100000
+create-state -s create-config-proposal.fif 8 config-param8.boc -x 1100000
 ```
 
 Expected output:
@@ -322,7 +327,7 @@ Only validators listed in parameter `#34` may vote, identified there by their pe
 
 - Look up `val-idx`, the zero-based index of the validator inside parameter `#34`.
 
-- Run [`config-proposal-vote-req.fif`](https://github.com/ton-blockchain/ton/blob/05bea13375448a401d8e07c6132b7f709f5e3a32/crypto/smartcont/config-proposal-vote-req.fif) from `crypto/smartcont`, passing `val-idx` and `config-proposal-id`:
+- Run [`config-proposal-vote-req.fif`](https://github.com/ton-blockchain/ton/blob/05bea13375448a401d8e07c6132b7f709f5e3a32/crypto/smartcont/config-proposal-vote-req.fif) from `smartcont`, passing `val-idx` and `config-proposal-id`:
 
   ```bash
   fift -s config-proposal-vote-req.fif -i 0 64654898543692093106630260209820256598623953458404398631153796624848083036321

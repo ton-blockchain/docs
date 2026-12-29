@@ -11,11 +11,22 @@ description: "Provision hardware, install MyTonCtrl, and follow runbooks for val
   Keep recovery phrases offline, restrict shell access, and rehearse new procedures on testnet before touching wallets that hold real stake.
 </Callout>
 
-## Plan the environment
+## Prerequisites
 
 ### Supported operating systems
 
-The recommended distributions are Ubuntu 22.04 LTS and 24.04 LTS.
+The recommended distributions are Ubuntu 22.04 LTS and 24.04 LTS, with the following packages installed:
+
+- For the MyTonCtrl installer, `wget` and `git` on `PATH`, plus the `ca-certificates` and `python3-pip` packages.
+- For a bare-metal firewall, `ufw`.
+- For archive storage, `zfsutils-linux`, which provides `zpool` and `zfs`.
+
+Full list of required dependencies:
+
+```bash
+sudo apt update && \
+sudo apt install -y wget git ca-certificates python3-pip ufw zfsutils-linux
+```
 
 ### Hardware sizing by role
 
@@ -123,7 +134,6 @@ The command writes a `/usr/bin/ton/local.config.json` file with the full network
 1. Update security groups or configure `ufw` on bare-metal hosts:
 
    ```bash
-   sudo apt install -y ufw
    sudo ufw allow ssh
    sudo ufw allow <port>
    sudo ufw enable
@@ -147,7 +157,6 @@ Use a dedicated SSD pool that meets the [archive storage requirements with `lz4`
 </Callout>
 
 ```bash
-sudo apt install -y zfsutils-linux
 sudo zpool create data <disk>
 sudo zfs set compression=lz4 data
 sudo zfs create data/ton-work

@@ -33,26 +33,31 @@ Based on the original multisig contract code and updates by akifoq:
 - How to deploy a multisig wallet using a Lite client.
 - How to sign a request and send it in a message to the blockchain.
 
-## Set up your environment
+## Prerequisites
 
-Before we begin our journey, check and prepare your environment.
+- [`git`](https://git-scm.com/downloads) on `PATH`.
+- The [TON release](https://github.com/ton-blockchain/ton/releases) binaries for the host platform, installed as `func`, `fift`, and `lite-client` on `PATH`. For instance, on x86-64 Linux the files are: `func-linux-x86_64`, `fift-linux-x86_64`, and `lite-client-linux-x86_64`, respectively.
+- The [Fift libraries](/languages/fift/overview#interpreter-and-libraries) from `smartcont_lib.zip`, with `FIFTPATH` set to the extracted `lib` directory.
+- The network configuration for [mainnet](https://ton.org/global-config.json) or [testnet](https://ton.org/testnet-global.config.json), saved as `global.config.json`.
 
-- Install `func`, `fift`, `lite-client` binaries, and `fiftlib` from the [latest GitHub release](https://github.com/ton-blockchain/ton/releases/latest).
-- Clone the [repository](https://github.com/akifoq/multisig) and open its directory in CLI.
+## Plan
+
+1. Get the multisig scripts.
+1. Compile the code to Fift.
+1. Prepare multisig owner's keys.
+1. Deploy your contract.
+1. Interact with the deployed multisig wallet in the blockchain.
+
+### 1. Get the multisig scripts
+
+Clone the [multisig repository](https://github.com/akifoq/multisig) and open its directory.
 
 ```shell
 git clone https://github.com/akifoq/multisig.git
 cd ./multisig
 ```
 
-## Get started
-
-1. Compile the code to Fift.
-1. Prepare multisig owner's keys.
-1. Deploy your contract.
-1. Interact with the deployed multisig wallet in the blockchain.
-
-### Compile the contract
+### 2. Compile the contract
 
 Compile the contract to Fift with:
 
@@ -60,7 +65,7 @@ Compile the contract to Fift with:
 func -o multisig-code.fif -SPA stdlib.fc multisig-code.fc
 ```
 
-### Prepare multisig owner's keys
+### 3. Prepare multisig owner's keys
 
 #### Create participant's keys
 
@@ -92,7 +97,7 @@ Anything after `Public key = ` needs to be saved somewhere!
 
 Let's store it in a file called `keys.txt`. It's essential to have one public key per line.
 
-### Deploy your contract
+### 4. Deploy your contract
 
 #### Deploy via `lite-client`
 
@@ -144,17 +149,11 @@ Keep the bounceable address — this is the wallet address we will be using.
 
 You need to send some GRAM to the newly generated wallet. For example, 0.5 GRAM. You can send testnet coins via [`@testgiver_ton_bot`](https://t.me/testgiver_ton_bot).
 
-After that, run `lite-client`:
+Place `global.config.json` for the selected network in the `multisig` directory and start `lite-client`.
 
 ```shell
 lite-client -C global.config.json
 ```
-
-<Callout
-  title="Where to get global.config.json?"
->
-  You can get a fresh config file `global.config.json` for [Mainnet](https://ton.org/global-config.json) or [Testnet](https://ton.org/testnet-global.config.json).
-</Callout>
 
 After starting a Lite client, it's best to run the `time` command in the `lite-client` console to make sure the connection was successful:
 
@@ -172,7 +171,7 @@ sendfile ./wallet-create.boc
 
 After that, the wallet will be ready to work within a minute.
 
-### Interact with a multisig wallet
+### 5. Interact with a multisig wallet
 
 #### Create a request
 
@@ -267,16 +266,14 @@ After that, start `lite-client` again:
 lite-client -C global.config.json
 ```
 
-And finally, we want to send our sign! Just run:
+Run the following to send the signed message:
 
 ```shell
 sendfile wallet-query.boc
 ```
 
-If everyone else signed the request, it would be completed!
-
-You did it!
+If everyone else signed the request, it would be completed.
 
 ## See also
 
-- [Multisignature wallet v2](https://github.com/ton-blockchain/multisig-contract-v2)
+- [Multi-signature (multisig) wallet v2](https://github.com/ton-blockchain/multisig-contract-v2)

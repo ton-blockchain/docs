@@ -12,9 +12,7 @@ Mintless jettons represent a revolutionary approach to token distribution on the
   Before deploying a mintless jetton, ensure you understand the [basic concepts](/contracts/standard/tokens/jettons/mintless/overview) and have experience with standard jetton deployment.
 </Callout>
 
-**Prerequisites**
-
-Before starting the deployment process, ensure you have:
+## Prerequisites
 
 - A TON wallet with sufficient funds for deployment
 - Understanding of Merkle trees and cryptographic proofs
@@ -22,21 +20,25 @@ Before starting the deployment process, ensure you have:
 - List of airdrop recipients with their allocated amounts
 - Development environment set up for TON smart contracts
 
-## Step-by-Step Deployment Guide
+The optional [development tools](#development-tools-and-utilities) require [`git`](https://git-scm.com/downloads) and [`make`](https://www.gnu.org/software/make/) on `PATH`.
+
+The proof generator also needs [`cmake`](https://cmake.org/download/) and a C++ toolchain, while the toolbox needs [`go`](https://go.dev/dl/).
+
+## Step-by-step deployment guide
 
 Deploying a mintless jetton involves several critical steps:
 
-### 1. Prepare the Merkle Tree
+### 1. Prepare the Merkle tree
 
 The foundation of any mintless jetton is a properly constructed Merkle tree containing all airdrop data.
 
-#### Data Collection
+#### Data collection
 
 - **Compile recipient list**: Gather all wallet addresses eligible for the airdrop
 - **Determine allocations**: Assign token amounts to each recipient based on your distribution criteria
 - **Set time constraints**: Define `start_from` and `expired_at` timestamps for claim availability
 
-#### Tree Generation Process
+#### Tree generation process
 
 ```
 AirdropItem Structure:
@@ -49,24 +51,24 @@ AirdropItem Structure:
 - Each leaf contains an `AirdropItem` with amount, start time, and expiry
 - Compute the root `merkle_hash` that will be stored on-chain
 
-#### Best Practices
+#### Best practices
 
 - **Validate addresses**: Ensure all recipient addresses are valid TON addresses
 - **Check allocations**: Verify total allocation doesn't exceed intended supply
 - **Test tree generation**: Use small datasets first to validate your tree construction process
 
-### 2. Deploy the Jetton Master Contract
+### 2. Deploy the jetton master contract
 
 The jetton master contract must be extended to support mintless functionality.
 
-#### Contract Requirements
+#### Contract requirements
 
 - Include the `merkle_hash` in the contract's storage
 - Implement the `get_mintless_airdrop_hashmap_root` get-method
 - Ensure compatibility with [TEP-177](https://github.com/ton-blockchain/TEPs/pull/177) standard
 - Use the [mintless jetton standard implementation](https://github.com/ton-community/mintless-jetton) as a reference
 
-#### Storage Extensions
+#### Storage extensions
 
 ```
 Standard jetton storage + {
@@ -74,7 +76,7 @@ Standard jetton storage + {
 }
 ```
 
-#### Deployment Checklist
+#### Deployment checklist
 
 - [ ] Contract includes merkle_hash in storage
 - [ ] All standard jetton methods are implemented
@@ -82,18 +84,18 @@ Standard jetton storage + {
 - [ ] Contract has been thoroughly tested
 - [ ] Deployment transaction has sufficient gas
 
-### 3. Set Up Off-Chain Infrastructure
+### 3. Set up off-chain infrastructure
 
 Mintless jettons require robust off-chain infrastructure to serve Merkle proofs and tree data.
 
-#### Merkle Tree Hosting
+#### Merkle tree hosting
 
 - **Storage options**: TON Storage, IPFS, AWS S3, or other reliable hosting
 - **File format**: Store complete tree as BoC (Bag of Cells) file
 - **Accessibility**: Ensure high availability and fast access times
 - **Redundancy**: Consider multiple hosting locations for reliability
 
-#### Custom Payload API Implementation
+#### Custom payload API implementation
 
 Implement an API endpoint that provides:
 
@@ -114,17 +116,17 @@ Response: {
 }
 ```
 
-#### Performance Considerations
+#### Performance considerations
 
 - **Caching**: Implement aggressive caching for frequently requested proofs
 - **Load balancing**: Use CDN or load balancers for high-traffic scenarios
 - **Rate limiting**: Protect against abuse while ensuring legitimate access
 
-### 4. Configure Metadata
+### 4. Configure metadata
 
 Update your jetton's metadata to include mintless-specific fields.
 
-#### Required Metadata Fields
+#### Required metadata fields
 
 According to the [metadata standard](https://github.com/ton-blockchain/TEPs/blob/master/text/0064-token-data-standard.md):
 
@@ -140,42 +142,38 @@ According to the [metadata standard](https://github.com/ton-blockchain/TEPs/blob
 }
 ```
 
-#### Key Considerations
+#### Key considerations
 
 - **mintless_merkle_dump_uri**: Direct link to the complete Merkle tree data
 - **custom_payload_api_uri**: Base URL for the custom payload API
 - **Hosting reliability**: Ensure these URIs remain accessible long-term
 - **HTTPS requirement**: Use secure connections for all external resources
 
-## Development Tools and Utilities
+## Development tools and utilities
 
 Several specialized tools can assist with mintless jetton development and auditing.
 
-### mintless-proof-generator (TON Core)
+### `mintless-proof-generator` (TON Core)
 
 Official utility from the TON blockchain core team for Merkle proof generation and verification.
 
 #### Installation
 
-1. **Clone and build**:
+Clone the TON repository and build the proof generator to `build/crypto/mintless-proof-generator`:
 
 ```bash
-git clone https://github.com/ton-blockchain/ton
+git clone --branch testnet --recurse-submodules https://github.com/ton-blockchain/ton
 cd ton
-git checkout testnet
-mkdir build && cd build
-cmake ../
-make mintless-proof-generator
+cmake -S . -B build -G "Unix Makefiles"
+make -C build mintless-proof-generator
 ```
-
-The compiled utility is located at `build/crypto/mintless-proof-generator`.
 
 #### Usage
 
 **Parse and verify Merkle tree:**
 
 ```bash
-build/crypto/mintless-proof-generator parse <input-boc> <output-file>
+./build/crypto/mintless-proof-generator parse <input-boc> <output-file>
 ```
 
 This command:
@@ -187,12 +185,12 @@ This command:
 **Generate all Merkle proofs:**
 
 ```bash
-build/crypto/mintless-proof-generator make_all_proofs <input-boc> <output-file>
+./build/crypto/mintless-proof-generator make_all_proofs <input-boc> <output-file>
 ```
 
 Use this for creating the complete proof set needed for `custom_payload_api_uri`.
 
-### mintless-toolbox
+### `mintless-toolbox`
 
 Community-developed utility with additional features.
 

@@ -22,31 +22,23 @@ A new jetton (FT) with custom metadata deployed to TON mainnet or testnet.
 
 ## Prerequisites
 
-- Linux or macOS environment. On Windows, use [Windows Subsystem for Linux (WSL)](https://learn.microsoft.com/windows/wsl/install); otherwise, refer to a [more involved, manual approach](#windows).
-- (optional) To use [web UI](#web-ui), install [Node.js](https://nodejs.org/en/download/) 22 or later LTS.
-- (optional) To instruct AI agents, set up [Acton development skills](https://ton-blockchain.github.io/acton/docs/agent-skills/overview).
+### Development tools
 
-For deployment on testnet or mainnet, prepare a funded wallet with 0.5 Gram. The testnet wallet can be created by Acton and funded via the Acton faucet, as shown in the guide below.
+On Linux, macOS, or [Windows Subsystem for Linux (WSL)](https://learn.microsoft.com/windows/wsl/install):
 
-## 1. Install Acton toolchain
+- Install [Acton](https://ton-blockchain.github.io/acton/docs/installation) 1.2.0 or later with `acton` on `PATH`.
+- For optional AI agent instructions, install [Acton development skills](https://ton-blockchain.github.io/acton/docs/agent-skills/overview).
 
-Use the official installer script:
+For Windows **without** [WSL](https://learn.microsoft.com/windows/wsl/install) or for the optional [web UI](#web-ui):
 
-```bash
-curl -LsSf https://github.com/ton-blockchain/acton/releases/latest/download/acton-installer.sh | sh
-```
+- Install [`git`](https://git-scm.com/downloads) and [Node.js](https://nodejs.org/en/download/) 22 or later on `PATH`.
+- Refer to a [more involved, manual Windows approach](#windows).
 
-Open a new shell, then check the installed version:
+### Deployment wallet
 
-```bash
-acton --version
-```
+For deployment on testnet or mainnet, prepare a funded wallet with 0.5 Gram. The testnet wallet can be created by Acton and funded via its faucet, as shown in the guide below.
 
-Use Acton 1.2.0 or later for the commands in this guide.
-
-For alternative installation methods or relevant `$PATH` configuration, see the main [Acton installation page](https://ton-blockchain.github.io/acton/docs/installation).
-
-## 2. Create a new jetton project
+## 1. Create a new jetton project
 
 <Callout type="note">
   The following setup assumes CLI-only configuration and usage. To deploy and manage a jetton from a [web UI](#web-ui), provide `--app` when creating the project.
@@ -75,7 +67,7 @@ The most important project files for this guide are:
   Read more about the project layout in the Acton documentation: [Default project layout](https://ton-blockchain.github.io/acton/docs/projects#default-project-layout).
 </Callout>
 
-## 3. Configure metadata
+## 2. Configure metadata
 
 <Callout type="note">
   In a [web UI](#web-ui) setup, deployment metadata is entered directly into the dApp.
@@ -134,7 +126,7 @@ TONCENTER_TESTNET_API_KEY=...
 
 Acton loads `.env` variables automatically.
 
-## 4. Build contracts and run tests
+## 3. Build contracts and run tests
 
 Compile the jetton minter and wallet contracts:
 
@@ -150,7 +142,7 @@ acton test
 
 Continue only after all tests pass.
 
-## 5. Deploy the jetton
+## 4. Deploy the jetton
 
 The `scripts/deploy.tolk` allows deploying the jetton minter contract to a local emulator, testnet, and mainnet. Deploy to TON mainnet only after the local and testnet deployments work as expected.
 
@@ -280,7 +272,7 @@ JETTON_MINT_AMOUNT=42000000 \
   acton run jetton-mint --net mainnet --explorer tonscan --tonconnect
 ```
 
-## 6. Run follow-up actions
+## 5. Run follow-up actions
 
 Use the following script aliases to run optional follow-up actions after the initial deployment:
 
@@ -354,7 +346,7 @@ The dApp opens a jetton UI with:
 
 Acton supports Linux and macOS. On Windows, use [Windows Subsystem for Linux (WSL) and the main guide](#prerequisites) when possible.
 
-Use the following steps **only** when WSL is **not** available. Build and deployment scripts require Node.js LTS version 22 or later.
+Use the following steps **only when WSL is unavailable**. Their build and deployment scripts require Node.js version 22 or later.
 
 <Callout
   type="caution"

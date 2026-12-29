@@ -8,19 +8,37 @@ MyLocalTon packages validator nodes, a lite-server, explorer, and optional HTTP 
 
 ## Prerequisites
 
-- Java Development Kit (JDK) 21 or newer in your `PATH`.
-- Python 3.9-3.12 if you plan to enable the optional HTTP API bridge.
-- On Windows, install the Microsoft Visual C++ 2015+ x64 Redistributable.
-- Allocate at least 4 CPU cores, 16 GB RAM, and 20 GB of free disk space for smooth operation.
+General:
 
-## Download and install
+- At least 4 CPU cores, 16 GB of RAM, and 20 GB of free disk space.
+- [JDK 21 or later](https://adoptium.net/temurin/releases/) with `java` on `PATH`.
+- For a source build, [Git](https://git-scm.com/downloads) and [Maven](https://maven.apache.org/install.html) with `git` and `mvn` on `PATH`.
+
+OS-specific:
+
+- On Windows, the [Microsoft Visual C++ 2015 or later x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
+- For the macOS and Linux download commands, [`wget`](https://www.gnu.org/software/wget/) on `PATH`.
+
+TON-specific:
+
+- For the [CLI examples](#3-connect-cli-tools), the TON tools `lite-client` and `validator-engine-console` on `PATH`.
+- For the optional HTTP API bridge, [Python](https://www.python.org/downloads/) 3.9–3.12 (3.11–3.12 on macOS) and [`ton-http-api`](https://github.com/neodix42/MyLocalTon#manual-ton-http-api-installation-optional) on `PATH` installed through `pip3 install --user ton-http-api`.
+
+Full list of required dependencies on Ubuntu:
+
+```bash
+sudo apt update && \
+sudo apt install -y wget openjdk-21-jdk git ant maven python3 python3-pip
+```
+
+## 1. Download and install
 
 ### Windows
 
-1. Install the Visual C++ Redistributable.
-1. Download the JAR that matches your architecture from the [MyLocalTon releases](https://github.com/neodix42/MyLocalTon/releases).
-   - `MyLocalTon-x86-64.jar` for x86-64 systems.
-   - `MyLocalTon-arm64.jar` for ARM64 systems.
+Download the JAR for the host architecture from the [MyLocalTon releases](https://github.com/neodix42/MyLocalTon/releases):
+
+- `MyLocalTon-x86-64.jar` for x86-64.
+- `MyLocalTon-arm64.jar` for ARM64.
 
 ### macOS and Linux
 
@@ -34,7 +52,6 @@ wget https://github.com/neodix42/MyLocalTon/releases/latest/download/MyLocalTon-
 ### Build from source
 
 ```bash
-sudo apt install openjdk-21-jdk ant maven
 git clone https://github.com/neodix42/MyLocalTon.git
 cd MyLocalTon
 mvn clean package assembly:single
@@ -42,7 +59,9 @@ mvn clean package assembly:single
 
 The JAR with all dependencies appears under `target/` when the build finishes.
 
-## Launch the local network
+## 2. Launch the local network
+
+Run the JAR for the host architecture. The following command starts the x86-64 build.
 
 ```bash
 java -jar MyLocalTon-x86-64.jar
@@ -62,7 +81,7 @@ Useful arguments:
 
 The first run creates the `myLocalTon/` workspace alongside the JAR. Validators, liteserver certificates, and logs live in this directory.
 
-## Connect CLI tools
+## 3. Connect CLI tools
 
 MyLocalTon prints the lite-server public key during startup and stores certificates in `./myLocalTon/genesis/bin/certs/`.
 
@@ -74,30 +93,13 @@ validator-engine-console \
   -p $(pwd)/myLocalTon/genesis/bin/certs/server.pub
 ```
 
-## Enable the HTTP API bridge
+## 4. Enable the HTTP API bridge
 
-<Callout type="caution">On Windows, install [OpenSSL v1.1.1](https://slproweb.com/products/Win32OpenSSL.html) first</Callout>
-
-Install Python dependencies on the host system, then restart MyLocalTon with the `ton-http-api` flag or enable the "Start TON Center" toggle in UI.
-
-```bash
-# Linux
-sudo apt install -y python3 python3-pip
-pip3 install --user ton-http-api
-
-# macOS (Homebrew)
-brew install python3
-python3 -m ensurepip --upgrade
-pip3 install --user ton-http-api
-
-# Windows
-py -3 -m ensurepip --upgrade
-py -3 -m pip install --user ton-http-api
-```
+Restart MyLocalTon with the `ton-http-api` flag or enable the "Start TON Center" toggle in the UI.
 
 The bridge exposes REST endpoints that mirror the lite-server APIs for tooling that cannot speak the native ADNL protocol.
 
-## Monitor and maintain
+## 5. Monitor and maintain
 
 - Tail `myLocalTon/MyLocalTon.log` for application-level events.
 - Validator logs reside in `myLocalTon/genesis/db/log`.
@@ -109,7 +111,7 @@ The bridge exposes REST endpoints that mirror the lite-server APIs for tooling t
 | Symptom            | Resolution                                                                                                             |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
 | JAR fails to start | Verify Java 21+ is installed and the file is not quarantined by the OS (macOS: `xattr -d com.apple.quarantine <JAR>`). |
-| HTTP API errors    | Ensure Python 3.9-3.12 and `ton-http-api` are installed.                                                               |
+| HTTP API errors    | Check the [bridge prerequisites](#prerequisites) and restart MyLocalTon.                                               |
 | Need a clean reset | Stop the process, delete the `myLocalTon` folder, and restart the JAR to regenerate the network.                       |
 
 ## Where to go next

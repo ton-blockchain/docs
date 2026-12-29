@@ -32,6 +32,10 @@ While more [metrics are collected](https://github.com/ton-org/sandbox/blob/main/
 
 ## Metrics comparison example
 
+<Callout type="note">
+  This example requires [Node.js](https://nodejs.org/en/download/) 22 or later with `node`, `npm`, and `npx` on `PATH`.
+</Callout>
+
 To see how gas metrics can be collected and compared in practice, let’s walk through a complete example.
 
 Start by creating a new project using `npm create ton@latest`:
@@ -308,11 +312,8 @@ import config from './jest.config';
 
 // use filter tests if needed, see https://jestjs.io/docs/cli#--testnamepatternregex
 // config.testNamePattern = '^Foo should increase counter$'
-config.testEnvironment = '@ton/sandbox/jest-environment'
-config.reporters = [
-    ['@ton/sandbox/jest-reporter', {
-    }],
-]
+config.testEnvironment = '@ton/sandbox/jest-environment';
+config.reporters = [['@ton/sandbox/jest-reporter', {}]];
 export default config;
 ```
 
@@ -329,29 +330,29 @@ You can collect metrics manually using the low-level API from `@ton/sandbox`.
 
 ```typescript title="collect-metrics.ts"
 import {
-    Blockchain,
-    createMetricStore,
-    makeSnapshotMetric,
-    resetMetricStore
+  Blockchain,
+  createMetricStore,
+  makeSnapshotMetric,
+  resetMetricStore,
 } from '@ton/sandbox';
 
 const store = createMetricStore();
 
 async function someDo() {
-    const blockchain = await Blockchain.create();
-    const [alice, bob] = await blockchain.createWallets(2);
-    await alice.send({ to: bob.address, value: 1 });
+  const blockchain = await Blockchain.create();
+  const [alice, bob] = await blockchain.createWallets(2);
+  await alice.send({ to: bob.address, value: 1 });
 }
 
 async function main() {
-    resetMetricStore();
-    await someDo();
-    const metric = makeSnapshotMetric(store);
-    console.log(metric);
+  resetMetricStore();
+  await someDo();
+  const metric = makeSnapshotMetric(store);
+  console.log(metric);
 }
 
 main().catch((error) => {
-    console.log(error.message);
+  console.log(error.message);
 });
 ```
 

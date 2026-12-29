@@ -10,8 +10,27 @@ Unlike the archive liteserver, a regular liteserver node does not store the enti
 
 ## Prerequisites
 
+Required:
+
 - A server meeting the [minimal hardware requirements](#11-minimal-hardware-requirements)
 - An OS meeting the [requirements](#12-os-and-system-requirements)
+- For the MyTonCtrl installer, `curl`, `wget`, and `git` on `PATH`, plus the `ca-certificates` and `python3-pip` packages.
+- For the hardware checks, `ping` (`iputils-ping`), `fio`, and `speedtest-cli` on the operator's `PATH`.
+- For the firewall and SSH protection steps, the `ufw` and `fail2ban` packages.
+- For a manual database download, `aria2c` (from `aria2`) and `plzip` on `PATH`.
+
+Optional:
+
+- For the optional MyTonCtrl benchmark, [`uv`](https://docs.astral.sh/uv/getting-started/installation/) on the operator's `PATH`.
+
+Full list of required dependencies:
+
+```bash
+sudo apt update && \
+sudo apt install -y \
+  curl wget git ca-certificates python3-pip iputils-ping \
+  fio speedtest-cli ufw fail2ban aria2 plzip
+```
 
 ## Step 1: Prepare environment
 
@@ -104,7 +123,6 @@ Run the `fio` benchmark on the filesystem intended for `/var/ton-work`.
 </Callout>
 
 ```bash
-sudo apt install -y fio
 fio --randrepeat=1 --ioengine=psync --direct=1 --gtod_reduce=1 --name=tlstest --bs=4k --iodepth=1 --size=40G  --readwrite=randrw --numjobs=1 --group_reporting --filename=/tmp/ton-testfile --time_based=1 --runtime=60
 rm /tmp/ton-testfile
 ```
@@ -116,7 +134,6 @@ Reads and writes must each reach 10,000 IOPS. This threshold is specific to the 
 Use `speedtest-cli` to check that both download and upload speeds meet the [liteserver network minimum](#11-minimal-hardware-requirements).
 
 ```bash
-sudo apt install -y speedtest-cli
 speedtest-cli
 ```
 
@@ -178,7 +195,6 @@ sudo systemctl restart sshd
 Enable the firewall and allow only the SSH port. The node UDP port and liteserver port are added after installation in [open the node UDP port and the liteserver port](#221-open-the-node-udp-port-and-the-liteserver-port).
 
 ```bash
-sudo apt install -y ufw
 sudo ufw allow <SSH_PORT>
 sudo ufw enable
 sudo ufw status
@@ -193,7 +209,6 @@ sudo ufw status
 - Enable Fail2ban for SSH brute-force protection:
 
   ```bash
-  sudo apt install -y fail2ban
   sudo systemctl enable fail2ban
   sudo systemctl start fail2ban
   ```
@@ -209,11 +224,9 @@ The installation process consists of two stages (in total, this can take up to t
 
 ### 2.1 Download DB dump and install the liteserver
 
-#### 2.1.1 Install prerequisites and download installer (MyTonCtrl)
+#### 2.1.1 Download the MyTonCtrl installer \[#211-install-prerequisites-and-download-installer-mytonctrl]
 
 ```bash
-sudo apt update
-sudo apt install -y curl wget git ca-certificates python3-pip
 wget https://raw.githubusercontent.com/ton-blockchain/mytonctrl/master/scripts/install.sh
 ```
 
@@ -413,12 +426,6 @@ Use [historical host metrics](/nodes/cpp/monitoring-host-performance) to correla
 ### Manual DB dump download
 
 A manual download of the database dump is required if it does not download automatically. Download a pre-built database dump instead of syncing from peers. Check the [dump index](https://dump.ton.org/) for available snapshots.
-
-1. Install `aria2` and `plzip` if not already present:
-
-   ```bash
-   sudo apt install -y aria2 plzip
-   ```
 
 1. Stop the validator and MyTonCore services:
 

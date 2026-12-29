@@ -59,7 +59,7 @@ Anti-patterns (MUST NOT). Vague claims (“blazingly fast”), filler (“simply
 
 Default audience. The primary reader is new to blockchain but experienced in software development. (Why: sets a clear baseline so pages explain TON concepts without re-teaching general programming.) Pages **MUST NOT** re-teach generic developer skills (e.g., basic shell, Git, Python/JS syntax) unless a step is unusual for TON. (Why: keeps pages focused and shorter; duplicating generic skills adds noise and goes stale quickly.)
 
-Declaring prerequisites. Step by step and how-to pages **SHOULD** include a Prerequisites block at the top. Reference pages **SHOULD** include a one-line Summary to orient the reader. (Why: consistent placement improves scanning and lets readers self-select quickly.)
+Declaring prerequisites. How-to guides and tutorials **SHOULD** list prerequisites at the top. Reference pages **SHOULD** include a one-line Summary to orient the reader. (Why: consistent placement improves scanning and lets readers self-select quickly.)
 
 ### 2.1 What belongs in Prerequisites
 
@@ -67,7 +67,8 @@ Prerequisites are entry conditions: things the reader must have or have done bef
 
 Examples of valid prerequisite categories:
 
-- **Software already installed** (not installed during the guide). Specify version and link to download page.
+- **Software already installed**. Specify the version and link to the installation instructions or release.
+- **Required files**. Give the source and the local filename or path the examples expect.
 - **Accounts or access already obtained**: API keys, RPC endpoints, wallet accounts.
 - **Artifacts from prior work**: `"A deployed contract from [Deploy a counter](/path/to/guide)"`, `"A funded testnet wallet"`.
 - **Funds or tokens**: "Testnet GRAM from the [faucet](https://...)".
@@ -75,9 +76,9 @@ Examples of valid prerequisite categories:
 
 ### 2.2 What does not belong in Prerequisites
 
-- **Obvious assumptions**. You **MUST NOT** list: internet connection, an operating system, a keyboard, a terminal/shell, a browser, a text editor, or similar universal tools. (Why: obvious items waste space and insult reader intelligence.) \[HIGH]
+- **Obvious assumptions**. You **MUST NOT** list: internet connection, an operating system, a keyboard, a terminal/shell, a browser, a text editor, or similar universal tools. Omit `curl` for routine HTTP requests. Omit dependencies that are clearly implied, ubuquitous, or installable through a single command already listed on the page first. (Why: obvious items waste space and insult reader intelligence.) \[HIGH]
 
-- **Things installed or created during the guide**. If step 1 is "Install the SDK", the SDK is **NOT** a prerequisite — the prerequisite is what is needed to install it (e.g., Node.js). You **MUST NOT** list items that the guide itself provides. (Why: listing in-guide installations as prerequisites confuses readers about what they need beforehand.) \[HIGH]
+- **Things installed or created during the guide**. If step 1 is "Install the SDK", the SDK and any CLI it brings are **NOT** a prerequisite — the prerequisite is what is needed to install it (e.g., Node.js). You **MUST NOT** list items that the guide itself provides. For example, if the guide creates a project and installs its dependencies, list the package manager in Prerequisites and keep the dependency installation in the project setup. (Why: listing in-guide installations as prerequisites confuses readers about what they need beforehand.) \[HIGH]
 
 - **Skills or knowledge**. "Familiarity with TypeScript" or "Understanding of smart contracts" are audience statements, not prerequisites. Use a separate "Audience" note for these (e.g., "Audience: Intermediate. Assumes working knowledge of TypeScript and async/await."). You **MUST NOT** mix skills into the Prerequisites list. (Why: skills cannot be "installed" or verified the same way; separating them clarifies what readers need to do vs. know.) \[HIGH]
 
@@ -93,16 +94,24 @@ Examples of valid prerequisite categories:
 
 - Each software prerequisite **MUST** link to an official download or installation page, not to the project homepage or documentation root. (Why: readers need to act, not browse; download pages are actionable.) \[HIGH]
 - For tools with OS-specific installers, you **MAY** link to a general downloads page that offers all variants.
-- For TON-ecosystem tools documented in these docs, link to the internal installation guide if one exists.
+- Prefer official installation instructions. For standalone binaries, link to the release used in the examples. Link to a dedicated TON installation guide when it covers required setup missing from the release page.
 
-### 2.5 Prerequisite examples
+### 2.5 Command-line tools
+
+In how-to guides and tutorials, Prerequisites **MUST** list the standalone tools readers need before starting, except for the [common tools covered in §2.2](#22-what-does-not-belong-in-prerequisites). Make each page self-contained. Specify the host, platform, and architecture when they affect the choice of download. Identify tools needed only for an optional task.
+
+- State that commands must be on `PATH`. If a release filename differs from the command, give both names, as in "`tool-linux-amd64` installed as `tool`."
+- Invoke installed tools by command name. Keep working directories, configuration, and private data separate from the executable. Use explicit paths for local build outputs and project scripts.
+- Omit routine download and installation steps unless the guide teaches installation. Preserve integrity checks and any setup specific to the tool.
+
+### 2.6 Prerequisite examples
 
 Good:
 
 ```text
 Prerequisites:
-- [Node.js](https://nodejs.org/en/download/) 20 or later LTS
-- A funded testnet wallet (get testnet GRAM from the [faucet](https://t.me/testgiver_ton_bot))
+- [Node.js](https://nodejs.org/en/download/) 20 or later LTS with `node` and `npm` on `PATH`
+- A funded testnet wallet — get testnet GRAM from the [faucet](https://t.me/testgiver_ton_bot)
 - An RPC endpoint — use a public endpoint or get one from [TON Center](https://toncenter.com/)
 ```
 

@@ -14,16 +14,19 @@ Create, compile, and test a simple [Circom](https://docs.circom.io/) scheme and 
 
 ## Prerequisites
 
-- [Node.js](https://nodejs.org) 18 or a later LTS.
-- [Circom](https://docs.circom.io/getting-started/installation/#installing-circom)
-- [snarkjs](https://docs.circom.io/getting-started/installation/#installing-snarkjs)
-- [Blueprint](/contracts/blueprint/overview)
+- [Node.js](https://nodejs.org/en/download/) 22 or later with `node`, `npm`, and `npx` on `PATH`.
+- [`circom`](https://docs.circom.io/getting-started/installation/#installing-circom) on `PATH`.
+- For the optional [other languages](#other-languages):
+  - [Rust](https://www.rust-lang.org/tools/install) with `cargo` on `PATH` for Arkworks,
+  - or [Go](https://go.dev/dl/) with `go` on `PATH` for gnark.
 
 ## Initialize a project
 
 <Steps>
   <Step>
     ### Create a new project
+
+    Create a [Blueprint](/contracts/blueprint/overview) project and open its directory.
 
     ```bash
     npm create ton@latest ZkSimple && cd ZkSimple
@@ -91,7 +94,7 @@ Create, compile, and test a simple [Circom](https://docs.circom.io/) scheme and 
     ### Check the constraints
 
     ```bash
-    snarkjs r1cs info Multiplier.r1cs
+    npx snarkjs r1cs info Multiplier.r1cs
     ```
 
     ```text title="snarkjs output"
@@ -126,8 +129,8 @@ Choose the "power of tau" parameter (`10`) as low as possible, because it affect
     ### Execute the first phase
 
     ```bash
-      snarkjs powersoftau new bls12-381 10 pot10_0000.ptau -v
-      snarkjs powersoftau contribute pot10_0000.ptau pot10_0001.ptau --name="First contribution" -v -e="some random text"
+      npx snarkjs powersoftau new bls12-381 10 pot10_0000.ptau -v
+      npx snarkjs powersoftau contribute pot10_0000.ptau pot10_0001.ptau --name="First contribution" -v -e="some random text"
     ```
   </Step>
 
@@ -135,9 +138,9 @@ Choose the "power of tau" parameter (`10`) as low as possible, because it affect
     ### Execute the second phase
 
     ```bash
-      snarkjs powersoftau prepare phase2 pot10_0001.ptau pot10_final.ptau -v
-      snarkjs groth16 setup Multiplier.r1cs pot10_final.ptau Multiplier_0000.zkey
-      snarkjs zkey contribute Multiplier_0000.zkey Multiplier_final.zkey --name="1st Contributor" -v -e="some random text"
+      npx snarkjs powersoftau prepare phase2 pot10_0001.ptau pot10_final.ptau -v
+      npx snarkjs groth16 setup Multiplier.r1cs pot10_final.ptau Multiplier_0000.zkey
+      npx snarkjs zkey contribute Multiplier_0000.zkey Multiplier_final.zkey --name="1st Contributor" -v -e="some random text"
     ```
   </Step>
 
@@ -145,7 +148,7 @@ Choose the "power of tau" parameter (`10`) as low as possible, because it affect
     ### Export the verification key
 
     ```bash
-    snarkjs zkey export verificationkey Multiplier_final.zkey verification_key.json
+    npx snarkjs zkey export verificationkey Multiplier_final.zkey verification_key.json
     ```
   </Step>
 
