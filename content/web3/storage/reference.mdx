@@ -8,9 +8,9 @@ This page describes the [storage client](#client), [client commands](#client-com
 
 ## Client
 
-### Startup and data directory
+The [`tonutils-storage`](https://github.com/xssnick/tonutils-storage/releases/tag/v\{\{tonutils_storage_version}}) runs the storage client. It needs a connection to a liteserver **at startup**, even to create a [bag](#bag-contents) from local files.
 
-The [Linux release](https://github.com/xssnick/tonutils-storage/releases/tag/v\{\{tonutils_storage_version}}) of `tonutils-storage` (v{{ tonutils_storage_version }}) includes binaries for x86 and ARM64 machines. The client needs a connection to a liteserver at startup, even to create a [bag](#bag-contents) from local files.
+### Startup and data directory
 
 <Param
   name="-version"
@@ -19,6 +19,10 @@ The [Linux release](https://github.com/xssnick/tonutils-storage/releases/tag/v\{
   default={false}
 >
   Prints the build version and exits. Defaults to `false`.
+
+  <Callout type="caution">
+    If `Version` is missing or `0`, startup replaces the tunnel keys, **including the private key** for the payment wallet.
+  </Callout>
 </Param>
 
 <Param
@@ -28,11 +32,11 @@ The [Linux release](https://github.com/xssnick/tonutils-storage/releases/tag/v\{
   default="tonutils-storage-db"
 >
   Selects the data directory. Defaults to `tonutils-storage-db`. On first start, the client creates `config.json` for settings and `db/` for bag state inside it. Active bags resume on restart.
-</Param>
 
-<Callout type="caution">
-  Keep the `-db` directory outside shared folders and run `umask 077` before starting the client for the first time on Linux. Back up `config.json` securely before upgrading. If `Version` is missing or `0`, startup [replaces the tunnel keys](https://github.com/xssnick/tonutils-storage/blob/v1.5.5/config/config.go#L168-L177), including the private key for the payment wallet.
-</Callout>
+  <Callout type="caution">
+    Keep the `-db` directory outside shared folders and run `umask 077` before starting the client for the first time on Linux. Back up `config.json` securely before upgrading.
+  </Callout>
+</Param>
 
 #### Interactive and daemon modes
 
@@ -544,9 +548,9 @@ The client [verifies the piece](#proofs-and-piece-hashes) against the root hash 
 
 ## Provider
 
-### Provider options
+[`tonutils-storage-provider`](https://github.com/xssnick/tonutils-storage-provider/tree/v\{\{tonutils_storage_provider_version}}) runs as a separate service alongside the [storage client](#client).
 
-[`tonutils-storage-provider`](https://github.com/xssnick/tonutils-storage-provider/tree/v\{\{tonutils_storage_provider_version}}) (v{{ tonutils_storage_provider_version }}) runs as a separate service alongside the storage client.
+### Provider options
 
 <Param
   name="-version"

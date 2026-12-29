@@ -8,11 +8,14 @@ A [reverse proxy](/web3/proxy/overview#reverse-proxy) receives requests from the
 
 ## Prerequisites
 
-This guide uses [`tonutils-reverse-proxy` v{{ tonutils_reverse_proxy_version }}](https://github.com/tonutils/reverse-proxy/releases/tag/v\{\{tonutils_reverse_proxy_version}}) on a 64-bit x86 Linux machine. No domain name or wallet is required.
-
-- The host needs [`curl`](https://curl.se/), `sha256sum`, and a web server. The examples use `http://127.0.0.1:8081/`.
+- The host needs [`tonutils-reverse-proxy-linux-amd64`](https://github.com/tonutils/reverse-proxy/releases/tag/v\{\{tonutils_reverse_proxy_version}}) v{{ tonutils_reverse_proxy_version }} or later, installed as `tonutils-reverse-proxy` on `PATH`, along with [`sha256sum`](https://www.gnu.org/software/coreutils/).
+- The host needs a running web server. The examples use `http://127.0.0.1:8081/`.
 - The reverse proxy needs a [public IPv4 address](/web3/sites/reference#external-ip), an incoming UDP port, and outbound access to TON liteservers.
-- A computer on another network needs a [local TON Proxy](/web3/proxy/run) to check the site.
+- A computer on another network needs a running [local TON Proxy](/web3/proxy/run) to check the site.
+
+<Callout type="note">
+  Neither a domain name nor a wallet are required.
+</Callout>
 
 ## Check the local web server
 
@@ -24,19 +27,17 @@ curl -i --noproxy '*' --max-time 10 http://127.0.0.1:8081/
 
 Check the status and the page contents. If the server redirects the browser, check the [redirect target](/web3/sites/reference#redirects-and-https) before continuing.
 
-## Install the reverse proxy
+## Prepare the working directory \[#install-the-reverse-proxy]
 
-Download the Linux binary into a new private directory outside the web server's public files.
+Create a private directory outside the web server's public files, then verify the installed executable.
 
 ```bash
 umask 077
 mkdir ton-site && cd ton-site &&
-  curl -fL 'https://github.com/tonutils/reverse-proxy/releases/download/v{{tonutils_reverse_proxy_version}}/tonutils-reverse-proxy-linux-amd64' -o tonutils-reverse-proxy &&
-  echo 'e5fd1fb41f89586c534e73bb0414e0b5dac4e8feb3ce5bede92eab6952fa1ae4  tonutils-reverse-proxy' | sha256sum --check - &&
-  chmod +x tonutils-reverse-proxy
+  echo "e5fd1fb41f89586c534e73bb0414e0b5dac4e8feb3ce5bede92eab6952fa1ae4  $(command -v tonutils-reverse-proxy)" | sha256sum --check -
 ```
 
-Continue only if the check prints `tonutils-reverse-proxy: OK` and the last command succeeds.
+Continue only if the check prints the path to `tonutils-reverse-proxy` followed by `: OK`.
 
 ## Configure the reverse proxy
 
@@ -58,10 +59,10 @@ On first startup, the proxy gets the host's public address from [`api.ipify.org`
 
 ## Start the proxy
 
-In the [installation directory](#install-the-reverse-proxy), run the proxy without a [domain name](/web3/sites/domain).
+In the [working directory](#install-the-reverse-proxy), run the proxy without a [domain name](/web3/sites/domain).
 
 ```bash
-PROXY_PASS=http://127.0.0.1:8081/ LISTEN_PORT=3333 ./tonutils-reverse-proxy
+PROXY_PASS=http://127.0.0.1:8081/ LISTEN_PORT=3333 tonutils-reverse-proxy
 ```
 
 The first run creates [`config.json`](/web3/sites/reference#configuration-file). Look for `Server's ADNL address` and `Starting server`. Leave the proxy and the web server running.

@@ -10,21 +10,24 @@ This guide sets up a node on [testnet](/start-here#mainnet-and-testnet) and iden
 
 ## Prerequisites
 
-This guide uses [payment node v{{ ton_payment_network_version }}](https://github.com/xssnick/ton-payment-network/releases/tag/v\{\{ton_payment_network_version}}) on a 64-bit Linux machine. The host needs [`curl`](https://curl.se/), `sha256sum`, and [`jq`](https://jqlang.org/) 1.6 or later. The node needs a synchronized clock and outbound access to liteservers and [peers](/foundations/network/adnl#peer-identity).
+The x86-64 Linux host needs the following commands on `PATH`.
 
-## Install the payment node
+- [`payment-node-linux-amd64`](https://github.com/xssnick/ton-payment-network/releases/tag/v\{\{ton_payment_network_version}}) v{{ ton_payment_network_version }} or later, installed as `payment-node`.
+- [`jq`](https://jqlang.org/download/) 1.6 or later and [`sha256sum`](https://www.gnu.org/software/coreutils/).
 
-Use a new private directory for this node. Keep the executable, configuration, and database together.
+The node needs a synchronized clock and outbound access to liteservers and [peers](/foundations/network/adnl#peer-identity).
+
+## Prepare the working directory \[#install-the-payment-node]
+
+Create a private directory for the configuration and database, then verify the installed executable.
 
 ```bash
 umask 077
 mkdir payment-testnet && cd payment-testnet &&
-  curl -fL 'https://github.com/xssnick/ton-payment-network/releases/download/v{{ton_payment_network_version}}/payment-node-linux-amd64' -o payment-node &&
-  echo '720f1696e08471adaecc7ea6ee05352cc63a86a62d23c9a740eabe0d630f458c  payment-node' | sha256sum --check - &&
-  chmod +x payment-node
+  echo "720f1696e08471adaecc7ea6ee05352cc63a86a62d23c9a740eabe0d630f458c  $(command -v payment-node)" | sha256sum --check -
 ```
 
-Continue only if the check prints `payment-node: OK` and the last command succeeds.
+Continue only if the check prints the path to `payment-node` followed by `: OK`.
 
 ## Create a private configuration
 
@@ -35,7 +38,7 @@ Continue only if the check prints `payment-node: OK` and the last command succee
 Run the node with [`-web-conn-info`](/web3/payments/reference#web-conn-info) to generate `payment-network-config.json`. On first run, it contacts `tonutils.com` to test incoming TCP connections.
 
 ```bash
-./payment-node -log-disable-file -web-conn-info && chmod 600 payment-network-config.json
+payment-node -log-disable-file -web-conn-info && chmod 600 payment-network-config.json
 ```
 
 The node prints two public keys and exits before connecting to the blockchain. The first is the ADNL key. The second identifies the payment node.
@@ -68,14 +71,14 @@ The first-run check cannot confirm that UDP packets reach the node.
 
 ## Start the node
 
-Run this command from the [installation directory](#install-the-payment-node). The `jq` check tests the [network](#select-testnet), database path, and automatic balance settings.
+Run this command from the [working directory](#install-the-payment-node). The `jq` check tests the [network](#select-testnet), database path, and automatic balance settings.
 
 ```bash
 umask 077
 jq -e '.NetworkConfigUrl == "https://ton-blockchain.github.io/testnet-global.config.json" and
        .DBPath == "./testnet-db" and
        (.ChannelConfig.SupportedCoins.Ton | has("BalanceControl") and .BalanceControl == null)' payment-network-config.json &&
-  ./payment-node -log-disable-file
+  payment-node -log-disable-file
 ```
 
 If the check prints `false` or reports an error, correct the settings before retrying. The [logging option](/web3/payments/reference#log-disable-file) disables file logs. Keep the terminal private because some commands print secrets.

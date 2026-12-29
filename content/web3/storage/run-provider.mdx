@@ -10,13 +10,12 @@ A [storage provider](/web3/storage/overview#storage-providers) keeps copies of o
 
 Use a Linux host with a public IPv4 address, incoming UDP on ports `17555` and `18555`, and outbound access to TON liteservers. If the host is behind a router, forward both UDP ports to the host.
 
-The examples use `tonutils-storage` v{{ tonutils_storage_version }}, `tonutils-storage-provider` v{{ tonutils_storage_provider_version }}, [test coins](/onboarding/wallet-apps/get-coins), and [`curl`](https://curl.se/download.html).
+The host needs the following commands on `PATH`.
 
-Open a Bash terminal in a private directory and save these files there.
+- [`tonutils-storage-linux-amd64` or `tonutils-storage-linux-arm64`](https://github.com/xssnick/tonutils-storage/releases/tag/v\{\{tonutils_storage_version}}) v{{ tonutils_storage_version }} or later, depending on the host architecture. Make sure the binary is installed as `tonutils-storage`.
+- [`tonutils-storage-provider-linux-amd64` or `tonutils-storage-provider-linux-arm64`](https://github.com/xssnick/tonutils-storage-provider/releases/tag/v\{\{tonutils_storage_provider_version}}) v{{ tonutils_storage_provider_version }} or later, depending on the host architecture. Make sure the binary is installed as `tonutils-storage-provider`.
 
-- The [storage client](https://github.com/xssnick/tonutils-storage/releases/latest) as `tonutils-storage`.
-- The [provider](https://github.com/xssnick/tonutils-storage-provider/releases/latest) as `tonutils-storage-provider`.
-- The [testnet configuration](https://ton-blockchain.github.io/testnet-global.config.json) as `testnet.json`.
+The example also requires [test coins](/onboarding/wallet-apps/get-coins) and a private working directory containing the [testnet configuration](https://ton-blockchain.github.io/testnet-global.config.json) saved as `testnet.json`.
 
 ## 1. Prepare a dedicated storage directory \[#prepare-a-dedicated-storage-directory]
 
@@ -24,11 +23,10 @@ Open a Bash terminal in a private directory and save these files there.
   The provider can [delete files during cleanup](/web3/storage/reference#stopped-contracts-and-file-removal). Use a separate client and a new directory for the provider's bags. Keep backups and private keys elsewhere.
 </Callout>
 
-In the first terminal, prepare the binaries and the default storage directory.
+Open a Bash terminal in the private working directory and create the default storage directory.
 
 ```bash
 umask 077
-chmod +x tonutils-storage tonutils-storage-provider
 mkdir provider
 ```
 
@@ -42,7 +40,7 @@ Start the client in the first terminal. Enter a unique, nonempty password when p
 
 ```bash
 read -rs -p 'API password: ' storage_password && test -n "$storage_password" &&
-  ./tonutils-storage -db ./storage-db -network-config testnet.json -api 127.0.0.1:9955 -api-login provider -api-password "$storage_password"
+  tonutils-storage -db ./storage-db -network-config testnet.json -api 127.0.0.1:9955 -api-login provider -api-password "$storage_password"
 ```
 
 If the client cannot connect to a liteserver, check the [network configuration](#prerequisites) and outbound access.
@@ -63,7 +61,7 @@ Run this command in the second terminal to create the file.
 
 ```bash
 umask 077
-./tonutils-storage-provider -config provider.json -db ./provider-db -network-config testnet.json
+tonutils-storage-provider -config provider.json -db ./provider-db -network-config testnet.json
 ```
 
 The service exits if it cannot detect the public address. If it starts, press <kbd>Ctrl</kbd> + <kbd>C</kbd> to stop it before editing `provider.json`.

@@ -10,7 +10,13 @@ A new version of a static site in TON Storage has a new [bag ID](/web3/storage/o
 
 Save the current site files and the [direct address](/web3/sites/overview#domain-name-resolution). If the site has a TON DNS name, [record the current destination](/web3/sites/domain#prerequisites) before changing the record. An update to the record requires the owner's wallet.
 
-Choose a page with a visible change, such as a new version number. Use it to distinguish the two releases.
+Testing the updated site requires running a [local TON Proxy](/web3/proxy/run). For a static site, the publishing host also needs a [storage client](/web3/storage/create#prerequisites).
+
+To move a web server to another host, the new x86-64 Linux host needs [`tonutils-reverse-proxy-linux-amd64`](https://github.com/tonutils/reverse-proxy/releases/tag/v\{\{tonutils_reverse_proxy_version}}) v{{ tonutils_reverse_proxy_version }} or later, installed as `tonutils-reverse-proxy` on `PATH`, along with [`sha256sum`](https://www.gnu.org/software/coreutils/).
+
+<Callout type="tip">
+  When updating, check a page with a visible change, such as a new version number. Use it to distinguish the two releases.
+</Callout>
 
 ## Replace a static site
 
@@ -48,7 +54,7 @@ Deploy the update to the server and [test the local page](/web3/sites/web-server
   A new private key gives the site a different address. Keep the [original key](/web3/sites/reference#private-key) private during the move. Two proxies using the same key can publish conflicting addresses.
 </Callout>
 
-1. [Check the new server](/web3/sites/web-server#check-the-local-web-server) and [install the proxy](/web3/sites/web-server#install-the-reverse-proxy) on the new host. Leave the new proxy stopped.
+1. [Check the new server](/web3/sites/web-server#check-the-local-web-server) and [prepare the proxy working directory](/web3/sites/web-server#install-the-reverse-proxy) on the new host. Leave the new proxy stopped.
 1. Transfer `config.json` securely to the proxy's private directory. If [`PRIVATE_KEY`](/web3/sites/reference#env-private-key) overrides the saved key, transfer that secret separately.
 1. Update the [public address and UDP port](/web3/sites/web-server#set-the-public-address-and-port) for the new host. On restart the proxy reuses the saved address unless an environment variable overrides it.
 1. Stop the old proxy, [start the new one](/web3/sites/web-server#start-the-proxy), and compare [`ADNL_address`](/web3/sites/reference#adnl_address) with the saved value.

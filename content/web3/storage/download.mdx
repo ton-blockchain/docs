@@ -10,23 +10,22 @@ The storage client uses a [bag ID](/web3/storage/overview#bags) to verify each p
 
 Get the bag ID from a trusted source. Use its 64 hexadecimal digits in place of `<BAG_ID>` throughout the guide.
 
-This guide uses `tonutils-storage` v{{ tonutils_storage_version }}. Download the [Linux binary](https://github.com/xssnick/tonutils-storage/releases/latest) for the host's architecture and save it as `tonutils-storage` in a private working directory. The HTTP examples use [curl](https://curl.se/download.html) in a second terminal.
+The Linux host needs [`tonutils-storage-linux-amd64` or `tonutils-storage-linux-arm64`](https://github.com/xssnick/tonutils-storage/releases/tag/v\{\{tonutils_storage_version}}) v{{ tonutils_storage_version }} or later, depending on the host architecture. Make sure the binary is installed as `tonutils-storage` on `PATH`.
 
 ## 1. Start the client \[#start-the-client]
+
+Start the client from a new private working directory. To select individual files or use the other HTTP examples, append [`-api 127.0.0.1:9955`](/web3/storage/reference#api) to the last command.
+
+```bash
+umask 077
+tonutils-storage -db ./storage-db
+```
 
 <Callout type="caution">
   The client stores private keys in `storage-db/config.json`. Restrict access to this directory.
 
   Anyone with access to the [HTTP API](/web3/storage/http-api#listener-and-authentication) can publish and delete local files. Enable it only on a trusted host.
 </Callout>
-
-Start the client from the working directory. To select individual files or use the other HTTP examples, append [`-api 127.0.0.1:9955`](/web3/storage/reference#api) to the last command.
-
-```bash
-umask 077
-chmod +x tonutils-storage
-./tonutils-storage -db ./storage-db
-```
 
 ## 2. Choose what to download \[#choose-what-to-download]
 
@@ -44,7 +43,7 @@ download <BAG_ID>
 
 ### Select individual files
 
-For a new bag, request its [header](/web3/storage/reference#header-fields) to get the [file list](/web3/storage/http-api#get-bag-details). With the [API enabled](#start-the-client), run these [requests](/web3/storage/http-api#start-or-resume-a-download) in a shell.
+For a new bag, request its [header](/web3/storage/reference#header-fields) to get the [file list](/web3/storage/http-api#get-bag-details). With the [API enabled](#start-the-client), run these [requests](/web3/storage/http-api#start-or-resume-a-download) in a second terminal.
 
 ```bash
 curl -fsS http://127.0.0.1:9955/api/v1/add -H 'Content-Type: application/json' -d '{"bag_id":"<BAG_ID>"}'

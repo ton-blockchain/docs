@@ -8,9 +8,16 @@ This tutorial shows how to publish an HTML page with [TON Storage](/web3/storage
 
 ## Prerequisites
 
-The examples use `tonutils-storage` v{{ tonutils_storage_version }} and `tonutils-proxy` v{{ tonutils_proxy_version }} on a 64-bit x86 Linux machine.
+Each machine needs the following tools on `PATH`:
 
-The host must be reachable over UDP at a [public IPv4 address](/web3/storage/reference#client-and-server-modes), either directly or through a router that supports port forwarding.
+- **Publishing machine** — [`tonutils-storage-linux-amd64`](https://github.com/xssnick/tonutils-storage/releases/tag/v\{\{tonutils_storage_version}}) v{{ tonutils_storage_version }} or later, installed as `tonutils-storage`.
+- **Test machine** — [`tonutils-proxy-cli-linux-amd64`](https://github.com/xssnick/Tonutils-Proxy/releases/tag/v\{\{tonutils_proxy_version}}) v{{ tonutils_proxy_version }} or later, installed as `tonutils-proxy`.
+
+The publishing machine must be reachable over UDP at a [public IPv4 address](/web3/storage/reference#client-and-server-modes), either directly or through a router that supports port forwarding.
+
+<Callout type="note">
+  For an external test, use a machine on another network. For a local test, the publishing machine can serve both roles. However, in such case the machine must be able to reach its own public address.
+</Callout>
 
 ## 1. Create the HTML page \[#create-the-html-page]
 
@@ -32,8 +39,6 @@ Allow incoming UDP traffic on port `17555` so peers can reach the client. If the
 
 At startup, the client automatically connects to [liteservers](/nodes/overview#full-node-modes), which supply data from the TON blockchain. If the firewall restricts outgoing traffic, allow connections to liteservers.
 
-Download [`tonutils-storage-linux-amd64`](https://github.com/xssnick/tonutils-storage/releases/latest). Save it as `tonutils-storage` next to the `site` directory.
-
 <Callout type="caution">
   The client writes private keys to [`storage-db/config.json`](/web3/storage/reference#startup-and-data-directory). Keep `storage-db` outside `site` to avoid publishing the keys.
 </Callout>
@@ -42,8 +47,7 @@ From the directory that contains `site`, start the client with [`-db`](/web3/sto
 
 ```bash
 umask 077
-chmod +x tonutils-storage
-./tonutils-storage -db ./storage-db
+tonutils-storage -db ./storage-db
 ```
 
 ### Check the advertised address
@@ -80,22 +84,19 @@ The `.bag` suffix tells TON Proxy to retrieve files from the bag. The path `/` s
 
 ## 4. Test the site \[#test-the-site]
 
-TON Proxy retrieves the page from storage peers and returns it to [`curl`](https://curl.se/) over HTTP. To test access from outside the local network, run both programs on a 64-bit x86 Linux machine on another network.
-
-For a local test, run both programs on the machine sharing the page. If the storage client is the only source, the machine must be able to reach its own public address.
+TON Proxy retrieves the page from storage peers and returns it to `curl` over HTTP.
 
 ### Start TON Proxy
 
 Like the storage client, TON Proxy needs outbound access to liteservers at startup and UDP access to storage peers.
 
-Download [`tonutils-proxy-cli-linux-amd64`](https://github.com/xssnick/Tonutils-Proxy/releases/latest). Save it as `tonutils-proxy` in a new private directory for the proxy and its [keys](/web3/proxy/reference#configuration-file).
+On the test machine, open a terminal in a separate private directory for the proxy and its [keys](/web3/proxy/reference#configuration-file).
 
 From that directory, start the proxy with [`-no-http`](/web3/proxy/reference#no-http). This option blocks requests to ordinary websites but still allows HTTP requests to TON Sites.
 
 ```bash
 umask 077
-chmod +x tonutils-proxy
-./tonutils-proxy -no-http
+tonutils-proxy -no-http
 ```
 
 Look for `Starting proxy server` and leave the proxy running. By default, the proxy listens for HTTP requests on `127.0.0.1:8080`.
@@ -156,7 +157,7 @@ graph TD
   storage[Publisher or another peer] -->|File data| proxy
 ```
 
-[Start TON Proxy](/web3/proxy/run#start-the-local-proxy) on the machine running the browser. This example uses Firefox because it lets visitors set a proxy for Firefox alone:
+[Start TON Proxy](/web3/proxy/run) on the machine running the browser. This example uses Firefox because it lets visitors set a proxy for Firefox alone:
 
 1. In [Firefox's connection settings](/web3/proxy/run#configure-the-browsers-http-proxy), select <kbd>Manual proxy configuration</kbd>.
 1. Set the HTTP proxy to `127.0.0.1` and the port to `8080`. Leave <kbd>Also use this proxy for HTTPS</kbd> unchecked and save the settings.
