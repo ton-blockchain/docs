@@ -29,7 +29,47 @@ Both participants sign each new [channel state](/web3/payments/reference#balance
 
 A _direct payment_ uses a single [channel](#how-a-payment-channel-works) between the sender and the recipient. The sender can also choose a _route_ through other payment nodes. Each pair of neighboring nodes shares a channel.
 
-A node that forwards a payment is a _relay_. In the download example, the intermediary's node acts as a relay between the application and the service.
+A node that forwards a payment is a _relay_. In the following example, each line is a separate payment channel, yet Alice uses the same channel with John, who acts as a relay and forwards her payments to Bob or Carol:
+
+<Tabs
+  items={["Channels", "Alice → Bob", "Alice → Carol"]}
+  defaultIndex={1}
+>
+  <Tab
+    value="Channels"
+  >
+    ```mermaid
+    graph TD
+      alice[Alice] ---|Channel| john[John]
+      john ---|Channel| bob[Bob]
+      john ---|Channel| carol[Carol]
+    ```
+  </Tab>
+
+  <Tab
+    value="Alice → Bob"
+  >
+    ```mermaid
+    graph TD
+      alice[Alice] -->|Channel| john["John (relay)"]
+      john -->|Channel| bob[Bob]
+      john ---|Channel| carol[Carol]
+      linkStyle 0,1 stroke:#1165cb,stroke-width:2px
+    ```
+  </Tab>
+
+  <Tab
+    value="Alice → Carol"
+  >
+    ```mermaid
+    graph TD
+      alice[Alice] -->|Channel| john["John (relay)"]
+      john ---|Channel| bob[Bob]
+      john -->|Channel| carol[Carol]
+      linkStyle 0,2 stroke:#1165cb,stroke-width:2px
+    ```
+  </Tab>
+</Tabs>
 
 ### Capacity and relay fees
 

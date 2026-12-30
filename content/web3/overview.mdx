@@ -44,16 +44,22 @@ A client can download the whole bag as long as it can reach a source for every p
 
 ## TON Proxy
 
-[TON Proxy](/web3/proxy/overview) connects a visitor's browser to [TON Sites](#ton-sites): a browser sends HTTP requests to a [local proxy](/web3/proxy/run) on the visitor's machine, and the proxy communicates with peers over [ADNL](/foundations/network/adnl), which is the TON's peer-to-peer network protocol.
+[TON Proxy](/web3/proxy/overview) connects a visitor's browser to [TON Sites](#ton-sites): a browser sends HTTP requests to a [local proxy](/web3/proxy/run) on the visitor's machine, and the proxy communicates with peers over [ADNL](/foundations/network/adnl), which is TON's peer-to-peer network protocol.
 
 The proxy can contact peers directly or send traffic through other nodes called _relays_. Some relays forward traffic for free, while others charge per packet, and the proxy could [prepay for traffic](/web3/proxy/tunnel#check-payment-compatibility-and-costs) through the [TON Payment Network](#ton-payments).
 
 ```mermaid
 graph TD
-  dns[TON DNS] ---|Domain name| sites[TON Sites]
-  storage[TON Storage] ---|Static files| sites
-  sites ---|Browser access| proxy[TON Proxy]
-  proxy ---|Optional relay payments| payments[TON Payment Network]
+  browser[Browser] -->|"HTTP request<br>http://example.ton/"| proxy["**TON Proxy**"]
+  proxy -.->|Site record lookup| dns["**TON DNS**"]
+  dns -.-|"**TON Proxy** reads<br>the site record"| fork@{ shape: junction }
+  subgraph sites["**TON Sites**"]
+    storage["**TON Storage**<br>peers"]
+    reverse[Reverse proxy] -->|HTTP request| server[Web server]
+  end
+  fork -->|"Record holds<br>a bag ID"| storage
+  fork -->|"Record holds<br>an ADNL address"| reverse
+  proxy -...->|"Optional prepayments<br>for paid relays"| payments["**TON Payment**<br>**Network**"]
 ```
 
 For `http://example.ton/`, the proxy looks up the [`site` record](#ton-dns) in TON DNS. If the [record contains a bag ID](/web3/proxy/reference#domain-name-lookup), the proxy retrieves the requested file from [storage peers](#ton-storage).
