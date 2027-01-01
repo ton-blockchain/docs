@@ -73,7 +73,11 @@ export function HomeLayout(props: HomeLayoutProps) {
 
   return (
     <SnowContext value={snow}>
-      <FumadocsHomeLayout {...props} className="relative" slots={{ themeSwitch: HomeThemeSwitch }}>
+      <FumadocsHomeLayout
+        {...props}
+        className="relative isolate"
+        slots={{ themeSwitch: HomeThemeSwitch }}
+      >
         <script
           suppressHydrationWarning
           className={styles.mode}

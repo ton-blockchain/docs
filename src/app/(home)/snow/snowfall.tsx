@@ -116,7 +116,7 @@ export default function Snowfall() {
       <canvas
         ref={canvas}
         aria-hidden
-        className="pointer-events-none fixed inset-0 z-30 size-full"
+        className="pointer-events-none fixed inset-0 -z-10 size-full"
       />
       <div ref={layer} className="pointer-events-none absolute inset-0 z-30 overflow-clip" />
     </>
